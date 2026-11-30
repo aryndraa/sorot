@@ -1,0 +1,13 @@
+# SOROT — AI Coding Rules (Techomfest 2026)
+
+1. Always read `AGENTS.md`, `CONTRIBUTING.md`, `docs/design.md`, `docs/coding-standards.md`, and `docs/architecture.md` before writing or editing code.
+2. Product name is always **SOROT** (never *PantauBangun*).
+3. Respect folder ownership:
+   - Dev 1 (Arya): `src/app/government/`, `src/app/admin/`, `src/app/api/government/`, `src/app/api/admin/`, `src/components/government/`, `src/components/admin/`, `src/services/government/`, `src/services/admin/`, `supabase/`.
+   - Dev 2 (Sanjaya): `src/app/(public)/`, `src/app/(auth)/`, `src/app/user/`, `src/app/api/public/`, `src/app/api/user/`, `src/components/public/`, `src/components/auth/`, `src/components/user/`, `src/services/public/`, `src/services/user/`.
+   - Do NOT edit locked global/shared files (`src/app/globals.css`, `src/app/layout.tsx`, `src/components/ui/*`, `src/components/shared/*`, `src/lib/*`, `src/types/*`) unless explicitly requested.
+4. Place every new component inside its matching panel folder (`src/components/<panel>/`). Never place components directly in `src/components/` or put single-panel components in `shared/`.
+5. Enforce Single Light Theme (`#FFFFFF`, `#F4F4F6`, `#0D0D0F`, `#E62E2D`) — NO Dark Mode (`.dark`, `dark:*`, `next-themes`, `ThemeToggle`).
+6. Use `Manrope` (`font-medium` high-contrast body `#0D0D0F`/`#3F3F46`, `font-bold` headings) + `JetBrains Mono` (`tabular-nums`). No eyebrow badges above headings, no unnecessary `uppercase`, no emojis in UI, and Expo-Out `[0.16, 1, 0.3, 1]` GPU-only animations (`transform`/`opacity`, `once: true`, `prefers-reduced-motion`).
+7. Enforce Next.js App Router Server Components by default, `kebab-case` file names, Zod server validation, `{ success, message, data/error }` API responses, exact DB enums from `docs/architecture.md`, and graceful AI fallback (NFR-12).
+8. Run `npx tsc --noEmit` and `npm run lint` before finishing any task.
