@@ -24,6 +24,31 @@ interface ChartPoint {
   target: number | null;
 }
 
+function formatPointVarianceText(actual: number, target: number): {
+  text: string;
+  toneClass: string;
+} {
+  const diff = Math.round((actual - target) * 10) / 10;
+  const formattedDiff = Math.abs(diff).toLocaleString("id-ID", { maximumFractionDigits: 1 });
+
+  if (diff > 0) {
+    return {
+      text: `${formattedDiff} poin persentase di atas target progres`,
+      toneClass: "text-emerald-700",
+    };
+  }
+  if (diff < 0) {
+    return {
+      text: `${formattedDiff} poin persentase di bawah target progres`,
+      toneClass: diff <= -15 ? "text-primary" : "text-foreground",
+    };
+  }
+  return {
+    text: "Sesuai target progres jadwal",
+    toneClass: "text-emerald-700",
+  };
+}
+
 function CustomTooltip({
   active,
   payload,
@@ -35,45 +60,40 @@ function CustomTooltip({
   const point = payload[0]?.payload;
   if (!point) return null;
 
-  const delta =
-    point.actual !== null && point.target !== null ? point.actual - point.target : null;
+  const variance =
+    point.actual !== null && point.target !== null
+      ? formatPointVarianceText(point.actual, point.target)
+      : null;
 
   return (
-    <div className="max-w-[240px] rounded-xl border border-border bg-card p-3 shadow-md">
-      <p className="text-[11px] font-medium text-muted-foreground">{point.dateLabel}</p>
+    <div className="max-w-[260px] rounded-xl border border-border bg-card p-3 shadow-md">
+      <p className="text-[11px] font-medium text-muted-foreground">
+        Tanggal laporan: {point.dateLabel}
+      </p>
       <p className="mt-0.5 line-clamp-2 text-xs font-bold text-foreground">
         {point.milestoneTitle}
       </p>
+
       <div className="mt-2 space-y-1 border-t border-border/70 pt-2 text-xs tabular-nums">
         {point.actual !== null && (
           <div className="flex items-center justify-between gap-4">
-            <span className="text-muted-foreground">Progres Aktual</span>
+            <span className="text-muted-foreground">Progres Fisik Aktual</span>
             <span className="font-mono font-bold text-foreground">{point.actual}%</span>
           </div>
         )}
         {point.target !== null && (
           <div className="flex items-center justify-between gap-4">
-            <span className="text-muted-foreground">Target Jadwal</span>
+            <span className="text-muted-foreground">Target Progres Jadwal</span>
             <span className="font-mono font-semibold text-editorial-gray">{point.target}%</span>
           </div>
         )}
-        {delta !== null && (
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-muted-foreground">Selisih</span>
-            <span
-              className={
-                delta <= -15
-                  ? "font-mono font-bold text-primary"
-                  : delta >= 0
-                    ? "font-mono font-bold text-emerald-700"
-                    : "font-mono font-semibold text-foreground"
-              }
-            >
-              {delta > 0 ? `+${delta}%` : `${delta}%`}
-            </span>
-          </div>
-        )}
       </div>
+
+      {variance && (
+        <p className={`mt-2 border-t border-border/70 pt-1.5 text-[11px] font-semibold leading-snug ${variance.toneClass}`}>
+          {variance.text}
+        </p>
+      )}
     </div>
   );
 }
@@ -94,33 +114,33 @@ export function TimelineProgressChart({ milestones }: TimelineProgressChartProps
   }
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 md:p-5">
-      <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="mb-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
         <div>
           <h3 className="font-heading text-sm font-bold text-foreground">
-            Kurva Progres Aktual vs Target Jadwal
+            Riwayat Progres Fisik Aktual vs Target Progres Jadwal
           </h3>
           <p className="text-xs text-muted-foreground">
-            Perbandingan capaian fisik terhadap rencana jadwal pada setiap tanggal pelaporan.
+            Menunjukkan persentase pekerjaan selesai dibandingkan target jadwal pada tanggal laporan (selisih diukur dalam poin persentase, bukan durasi waktu).
           </p>
         </div>
 
-        <div className="flex items-center gap-4 text-xs">
+        <div className="flex shrink-0 items-center gap-4 text-xs">
           <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
             <span className="h-2 w-4 rounded-full bg-foreground" aria-hidden="true" />
-            Aktual
+            Progres Aktual
           </span>
           <span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">
             <span
               className="h-0.5 w-4 border-t-2 border-dashed border-editorial-gray"
               aria-hidden="true"
             />
-            Target
+            Target Jadwal
           </span>
         </div>
       </div>
 
-      <div className="h-52 w-full sm:h-60">
+      <div className="h-48 w-full sm:h-52">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
             <defs>

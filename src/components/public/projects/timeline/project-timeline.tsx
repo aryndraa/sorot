@@ -4,28 +4,17 @@ import * as React from "react";
 import Image from "next/image";
 import {
   Activity,
-  AlertTriangle,
   CalendarClock,
+  Camera,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Columns2,
-  Expand,
+  ChevronLeft,
+  ChevronRight,
   FileText,
-  TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import {
-  TimelinePhotoLightbox,
-  type LightboxPhotoItem,
-} from "@/components/public/projects/timeline/timeline-photo-lightbox";
+import { TimelineEventModal } from "@/components/public/projects/timeline/timeline-event-modal";
 import { TimelineProgressChart } from "@/components/public/projects/timeline/timeline-progress-chart";
-import type {
-  MilestoneStatus,
-  ProjectTimelineMilestone,
-  ScheduleAlignment,
-} from "@/types/project.types";
+import type { MilestoneStatus, ProjectTimelineMilestone } from "@/types/project.types";
 
 interface ProjectTimelineProps {
   milestones: ProjectTimelineMilestone[];
@@ -37,536 +26,266 @@ const STATUS_META: Record<
   {
     label: string;
     badgeClass: string;
+    nodeClass: string;
     Icon: typeof CheckCircle2;
   }
 > = {
   completed: {
     label: "Selesai",
     badgeClass: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    nodeClass: "border-emerald-600 bg-emerald-50 text-emerald-700",
     Icon: CheckCircle2,
   },
   active: {
-    label: "Sedang Berlangsung",
+    label: "Berlangsung",
     badgeClass: "border-zinc-900 bg-zinc-900 text-white",
+    nodeClass: "border-primary bg-primary text-white ring-4 ring-primary/15",
     Icon: Activity,
   },
   upcoming: {
     label: "Akan Datang",
     badgeClass: "border-zinc-200 bg-zinc-100 text-zinc-700",
+    nodeClass: "border-border bg-card text-muted-foreground",
     Icon: CalendarClock,
   },
 };
 
-const ALIGNMENT_META: Record<
-  ScheduleAlignment,
-  {
-    label: string;
-    className: string;
-    Icon: typeof CheckCircle2;
+function formatCompactVariance(actual: number, target: number): {
+  text: string;
+  toneClass: string;
+} {
+  const diff = Math.round((actual - target) * 10) / 10;
+  const absDiff = Math.abs(diff).toLocaleString("id-ID", { maximumFractionDigits: 1 });
+
+  if (diff > 0) {
+    return {
+      text: `${absDiff} poin di atas target`,
+      toneClass: "text-emerald-700",
+    };
   }
-> = {
-  ahead: {
-    label: "Lebih Cepat",
-    className: "text-emerald-700",
-    Icon: TrendingUp,
-  },
-  on_track: {
-    label: "Sesuai Jadwal",
-    className: "text-foreground",
-    Icon: CheckCircle2,
-  },
-  behind: {
-    label: "Tertinggal",
-    className: "text-primary",
-    Icon: AlertTriangle,
-  },
-};
+  if (diff < 0) {
+    return {
+      text: `${absDiff} poin di bawah target`,
+      toneClass: diff <= -15 ? "text-primary" : "text-muted-foreground",
+    };
+  }
+  return {
+    text: "Sesuai target progres",
+    toneClass: "text-emerald-700",
+  };
+}
 
 export function ProjectTimeline({ milestones, isMockTimeline = true }: ProjectTimelineProps) {
-  const defaultActiveId =
-    milestones.find((item) => item.status === "active")?.id ?? milestones[0]?.id ?? "";
+  const [selectedEventId, setSelectedEventId] = React.useState<string | null>(null);
+  const trackRef = React.useRef<HTMLDivElement | null>(null);
 
-  const [selectedNavId, setSelectedNavId] = React.useState<string>(defaultActiveId);
-  const [expandedIds, setExpandedIds] = React.useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {};
-    for (const item of milestones) {
-      if (item.status === "active") {
-        initial[item.id] = true;
-      }
-    }
-    return initial;
-  });
-  const [showComparison, setShowComparison] = React.useState(false);
-  const [lightboxIndex, setLightboxIndex] = React.useState<number | null>(null);
-
-  const milestoneRefs = React.useRef<Record<string, HTMLElement | null>>({});
-
-  // Flatten all chronological photos for Lightbox navigation & Before/After comparison
-  const allPhotos: LightboxPhotoItem[] = React.useMemo(() => {
-    const list: LightboxPhotoItem[] = [];
-    for (const milestone of milestones) {
-      for (const photo of milestone.photos) {
-        list.push({
-          ...photo,
-          milestoneTitle: milestone.title,
-        });
-      }
-    }
-    return list;
-  }, [milestones]);
-
-  const photoIndexById = React.useMemo(() => {
-    const map = new Map<string, number>();
-    allPhotos.forEach((photo, index) => {
-      map.set(photo.id, index);
-    });
-    return map;
-  }, [allPhotos]);
-
-  const earliestPhoto = allPhotos[0];
-  const latestPhoto = allPhotos.length >= 2 ? allPhotos[allPhotos.length - 1] : undefined;
-  const canComparePhotos =
-    earliestPhoto !== undefined &&
-    latestPhoto !== undefined &&
-    earliestPhoto.id !== latestPhoto.id;
-
-  const handleJumpToMilestone = (milestoneId: string) => {
-    setSelectedNavId(milestoneId);
-    setExpandedIds((prev) => ({ ...prev, [milestoneId]: true }));
-    const target = milestoneRefs.current[milestoneId];
-    if (target) {
-      target.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  };
-
-  const toggleExpand = (milestoneId: string) => {
-    setExpandedIds((prev) => ({
-      ...prev,
-      [milestoneId]: !prev[milestoneId],
-    }));
+  const scrollTrack = (direction: "left" | "right") => {
+    const container = trackRef.current;
+    if (!container) return;
+    const distance = direction === "left" ? -320 : 320;
+    container.scrollBy({ left: distance, behavior: "smooth" });
   };
 
   return (
     <section aria-label="Linimasa dan dokumentasi proyek" className="space-y-6">
-      {/* Section Header + Comparison Toggle */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      {/* Header + Desktop Scroll Controls */}
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div className="space-y-1">
           <h2 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
             Perjalanan &amp; Dokumentasi Proyek
           </h2>
           <p className="text-sm text-muted-foreground">
-            Riwayat tahapan, capaian progres aktual vs rencana jadwal, dan bukti foto lapangan.
+            Klik setiap titik tahapan untuk membuka uraian lengkap, galeri foto, dan dokumen
+            pendukung.
             {isMockTimeline && " (Data demonstrasi terstruktur)"}
           </p>
         </div>
 
-        {canComparePhotos && (
-          <Button
-            type="button"
-            variant={showComparison ? "dark" : "outline"}
-            size="sm"
-            onClick={() => setShowComparison((prev) => !prev)}
-            aria-expanded={showComparison}
-            className="self-start sm:self-auto"
-          >
-            <Columns2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>{showComparison ? "Tutup Perbandingan Foto" : "Bandingkan Kondisi Awal vs Terbaru"}</span>
-          </Button>
-        )}
-      </div>
-
-      {/* Optional Side-by-Side Photo Comparison (Earliest vs Latest) */}
-      {showComparison && earliestPhoto && latestPhoto && (
-        <div className="rounded-2xl border border-border bg-muted p-4 md:p-5">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="font-heading text-sm font-bold text-foreground">
-              Perbandingan Dokumentasi Lapangan
-            </h3>
-            <span className="text-xs text-muted-foreground">
-              Klik foto untuk memperbesar
-            </span>
-          </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {[
-              { label: "Kondisi Lebih Awal", item: earliestPhoto },
-              { label: "Kondisi Terbaru", item: latestPhoto },
-            ].map(({ label, item }) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setLightboxIndex(photoIndexById.get(item.id) ?? 0)}
-                className="group overflow-hidden rounded-2xl border border-border bg-card text-left transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
-                  <Image
-                    src={item.url}
-                    alt={item.caption}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 50vw"
-                    className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
-                  />
-                  <span className="absolute top-3 left-3 rounded-full bg-surface-dark/85 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
-                    {label} · {item.date}
-                  </span>
-                </div>
-                <div className="p-3.5">
-                  <p className="text-xs font-semibold text-foreground">{item.milestoneTitle}</p>
-                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.caption}</p>
-                </div>
-              </button>
-            ))}
+        <div className="flex items-center justify-between gap-3 sm:justify-end">
+          <span className="text-[11px] font-medium text-muted-foreground sm:hidden">
+            Geser ke samping untuk melihat tahapan →
+          </span>
+          <div className="hidden items-center gap-1.5 sm:flex">
+            <button
+              type="button"
+              onClick={() => scrollTrack("left")}
+              aria-label="Geser linimasa ke kiri"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollTrack("right")}
+              aria-label="Geser linimasa ke kanan"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            </button>
           </div>
         </div>
-      )}
-
-      {/* Historical Progress Visualization */}
-      <TimelineProgressChart milestones={milestones} />
-
-      {/* Compact Milestone Navigator */}
-      <div className="sticky top-16 z-30 -mx-4 border-y border-border/80 bg-background/95 px-4 py-2.5 backdrop-blur-md sm:mx-0 sm:rounded-2xl sm:border sm:px-3">
-        <nav
-          aria-label="Navigasi tahapan proyek"
-          className="flex items-center gap-2 overflow-x-auto pb-0.5"
-        >
-          {milestones.map((milestone, index) => {
-            const meta = STATUS_META[milestone.status];
-            const StatusIcon = meta.Icon;
-            const isSelected = selectedNavId === milestone.id;
-
-            return (
-              <button
-                key={milestone.id}
-                type="button"
-                onClick={() => handleJumpToMilestone(milestone.id)}
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  isSelected
-                    ? "border-foreground bg-foreground text-background"
-                    : milestone.status === "active"
-                      ? "border-primary/40 bg-card text-foreground hover:bg-muted"
-                      : "border-border bg-card text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <StatusIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span className="font-mono text-[11px] opacity-75 tabular-nums">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <span className="max-w-[160px] truncate">{milestone.stageLabel}</span>
-              </button>
-            );
-          })}
-        </nav>
       </div>
 
-      {/* Chronological Milestones & Updates */}
-      <div className="relative space-y-4">
-        {milestones.map((milestone, index) => {
-          const statusMeta = STATUS_META[milestone.status];
-          const StatusIcon = statusMeta.Icon;
-          const isExpanded = Boolean(expandedIds[milestone.id]);
-          const isMajor = milestone.importance === "major";
-          const isActive = milestone.status === "active";
-          const isUpcoming = milestone.status === "upcoming";
-          const alignmentMeta = milestone.scheduleAlignment
-            ? ALIGNMENT_META[milestone.scheduleAlignment]
-            : null;
-          const AlignmentIcon = alignmentMeta?.Icon;
+      {/* Historical Progress Visualization (Placed above Timeline) */}
+      <TimelineProgressChart milestones={milestones} />
 
-          const hasExpandableContent =
-            milestone.description !== milestone.summary ||
-            Boolean(milestone.notes) ||
-            milestone.photos.length > 1 ||
-            Boolean(milestone.documents && milestone.documents.length > 0);
+      {/* Compact Horizontal Timeline */}
+      <div className="rounded-3xl bg-muted/60 p-4 sm:p-5">
+        <div
+          ref={trackRef}
+          className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 scroll-smooth"
+        >
+          {milestones.map((milestone, index) => {
+            const statusMeta = STATUS_META[milestone.status];
+            const StatusIcon = statusMeta.Icon;
+            const coverPhoto = milestone.photos[0];
+            const isActive = milestone.status === "active";
+            const isUpcoming = milestone.status === "upcoming";
+            const hasLast = index === milestones.length - 1;
 
-          const progressGap =
-            milestone.actualProgress !== null && milestone.targetProgress !== null
-              ? milestone.actualProgress - milestone.targetProgress
-              : null;
+            const variance =
+              milestone.actualProgress !== null && milestone.targetProgress !== null
+                ? formatCompactVariance(milestone.actualProgress, milestone.targetProgress)
+                : null;
 
-          return (
-            <article
-              key={milestone.id}
-              ref={(element) => {
-                milestoneRefs.current[milestone.id] = element;
-              }}
-              aria-label={`${milestone.stageLabel}: ${milestone.title}`}
-              className={cn(
-                "rounded-2xl border transition-colors",
-                isActive
-                  ? "border-primary/45 bg-card ring-1 ring-primary/15"
-                  : isUpcoming
-                    ? "border-dashed border-border bg-muted/40"
-                    : isMajor
-                      ? "border-border bg-card"
-                      : "border-border/80 bg-muted/35",
-                isMajor ? "p-5 md:p-6" : "p-4 md:p-5"
-              )}
-            >
-              {/* Top Meta Row: Stage + Step Number + Date + Status */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
-                    <span className="font-mono tabular-nums">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    <span>·</span>
-                    <span>{milestone.stageLabel}</span>
-                  </span>
-
-                  {!isMajor && (
-                    <span className="text-[11px] font-medium text-muted-foreground">
-                      Pembaruan Lapangan
-                    </span>
-                  )}
-
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                    {milestone.dateLabel}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {milestone.progressDelta !== undefined &&
-                    milestone.progressDelta !== null &&
-                    milestone.progressDelta > 0 && (
-                      <span className="rounded-full border border-border bg-background px-2.5 py-0.5 font-mono text-[11px] font-semibold text-foreground tabular-nums">
-                        +{milestone.progressDelta}%
-                      </span>
-                    )}
-
+            return (
+              <div
+                key={milestone.id}
+                className="relative flex w-[228px] shrink-0 snap-start flex-col sm:w-[244px]"
+              >
+                {/* Horizontal Connector Line + Status Marker */}
+                <div className="relative mb-3 flex items-center">
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium",
-                      statusMeta.badgeClass
+                      "relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border",
+                      statusMeta.nodeClass
                     )}
+                    aria-hidden="true"
                   >
-                    <StatusIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    <span>{statusMeta.label}</span>
+                    <StatusIcon className="h-3.5 w-3.5" strokeWidth={2} />
                   </span>
+                  <span className="relative z-10 ml-2 rounded-full border border-border/70 bg-card px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums">
+                    {milestone.dateLabel}
+                  </span>
+                  {!hasLast && (
+                    <span
+                      className="absolute top-3.5 left-7 -right-4 z-0 h-px bg-border"
+                      aria-hidden="true"
+                    />
+                  )}
                 </div>
-              </div>
 
-              {/* Title & Summary */}
-              <div className={cn("mt-3 space-y-1.5", isMajor ? "max-w-3xl" : "max-w-4xl")}>
-                <h3
+                {/* Compact Clickable Event Card */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedEventId(milestone.id)}
                   className={cn(
-                    "font-heading font-bold text-foreground",
-                    isMajor ? "text-lg sm:text-xl" : "text-base"
+                    "group flex flex-1 flex-col overflow-hidden rounded-2xl border text-left transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    isActive
+                      ? "border-primary/45 bg-card ring-1 ring-primary/15"
+                      : isUpcoming
+                        ? "border-dashed border-border bg-card/70"
+                        : "border-border bg-card"
                   )}
                 >
-                  {milestone.title}
-                </h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {milestone.summary}
-                </p>
-              </div>
+                  {/* Thumbnail Photo Preview */}
+                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
+                    {coverPhoto ? (
+                      <>
+                        <Image
+                          src={coverPhoto.url}
+                          alt={coverPhoto.caption}
+                          fill
+                          sizes="244px"
+                          className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
+                        />
+                        {milestone.photos.length > 1 && (
+                          <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-surface-dark/80 px-2 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur-sm">
+                            <Camera className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                            {milestone.photos.length}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-1 px-3 text-center text-muted-foreground">
+                        <StatusIcon className="h-5 w-5 opacity-60" strokeWidth={1.5} aria-hidden="true" />
+                        <span className="text-[11px] font-medium">
+                          {isUpcoming ? "Tahap mendatang" : "Catatan progres"}
+                        </span>
+                      </div>
+                    )}
 
-              {/* Integrated Progress Comparison Strip (when progress data exists) */}
-              {(milestone.actualProgress !== null || milestone.targetProgress !== null) && (
-                <div className="mt-4 rounded-xl bg-muted/70 p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
-                      {milestone.actualProgress !== null && (
-                        <span className="text-muted-foreground">
-                          Progres Aktual:{" "}
+                    <span
+                      className={cn(
+                        "absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium shadow-sm backdrop-blur-sm",
+                        statusMeta.badgeClass
+                      )}
+                    >
+                      <StatusIcon className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{statusMeta.label}</span>
+                    </span>
+                  </div>
+
+                  {/* Card Body */}
+                  <div className="flex flex-1 flex-col justify-between gap-2.5 p-3.5">
+                    <div className="space-y-1">
+                      <p className="text-[11px] font-medium text-muted-foreground">
+                        {milestone.stageLabel}
+                      </p>
+                      <h3 className="line-clamp-2 font-heading text-sm font-bold leading-snug text-foreground transition-colors group-hover:text-primary">
+                        {milestone.title}
+                      </h3>
+                    </div>
+
+                    <div className="space-y-1 border-t border-border/70 pt-2">
+                      {milestone.actualProgress !== null ? (
+                        <div className="flex items-baseline justify-between gap-2 text-[11px] tabular-nums">
+                          <span className="text-muted-foreground">Progres aktual</span>
                           <span className="font-mono font-bold text-foreground">
                             {milestone.actualProgress}%
                           </span>
-                        </span>
-                      )}
-                      {milestone.targetProgress !== null && (
-                        <span className="text-muted-foreground">
-                          Target Jadwal:{" "}
+                        </div>
+                      ) : (
+                        <div className="flex items-baseline justify-between gap-2 text-[11px] tabular-nums">
+                          <span className="text-muted-foreground">Target tahap</span>
                           <span className="font-mono font-semibold text-foreground">
-                            {milestone.targetProgress}%
+                            {milestone.targetProgress ?? 100}%
                           </span>
-                        </span>
+                        </div>
                       )}
-                      {progressGap !== null && (
-                        <span
-                          className={cn(
-                            "font-mono font-semibold",
-                            progressGap <= -15
-                              ? "text-primary"
-                              : progressGap >= 0
-                                ? "text-emerald-700"
-                                : "text-foreground"
-                          )}
-                        >
-                          ({progressGap > 0 ? `+${progressGap}%` : `${progressGap}%`})
-                        </span>
+
+                      {variance ? (
+                        <p className={cn("text-[11px] font-medium", variance.toneClass)}>
+                          {variance.text}
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-muted-foreground">
+                          Klik untuk detail rencana
+                        </p>
+                      )}
+
+                      {milestone.documents && milestone.documents.length > 0 && (
+                        <p className="inline-flex items-center gap-1 pt-0.5 text-[10px] font-medium text-muted-foreground">
+                          <FileText className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{milestone.documents.length} dokumen pendukung</span>
+                        </p>
                       )}
                     </div>
-
-                    {alignmentMeta && AlignmentIcon && (
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1 text-xs font-semibold",
-                          alignmentMeta.className
-                        )}
-                      >
-                        <AlignmentIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        <span>{alignmentMeta.label}</span>
-                      </span>
-                    )}
                   </div>
-
-                  {milestone.actualProgress !== null && (
-                    <div className="relative mt-2 h-1.5 w-full rounded-full bg-background">
-                      <div
-                        className={cn(
-                          "h-full rounded-full transition-all duration-500",
-                          progressGap !== null && progressGap <= -15
-                            ? "bg-primary"
-                            : milestone.actualProgress >= 100
-                              ? "bg-emerald-600"
-                              : "bg-foreground"
-                        )}
-                        style={{ width: `${Math.min(100, Math.max(0, milestone.actualProgress))}%` }}
-                      />
-                      {milestone.targetProgress !== null &&
-                        milestone.targetProgress > 0 &&
-                        milestone.targetProgress < 100 && (
-                          <span
-                            className="absolute -top-0.5 h-2.5 w-0.5 rounded-full bg-foreground/70"
-                            style={{ left: `${milestone.targetProgress}%` }}
-                            title={`Target jadwal: ${milestone.targetProgress}%`}
-                            aria-hidden="true"
-                          />
-                        )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Primary Photo Preview (shown at a glance when available) */}
-              {milestone.photos.length > 0 && (
-                <div
-                  className={cn(
-                    "mt-4 grid gap-3",
-                    isExpanded && milestone.photos.length > 1
-                      ? "grid-cols-1 sm:grid-cols-2"
-                      : "grid-cols-1 sm:max-w-md"
-                  )}
-                >
-                  {(isExpanded ? milestone.photos : milestone.photos.slice(0, 1)).map((photo) => {
-                    const globalIndex = photoIndexById.get(photo.id) ?? 0;
-
-                    return (
-                      <button
-                        key={photo.id}
-                        type="button"
-                        onClick={() => setLightboxIndex(globalIndex)}
-                        className="group overflow-hidden rounded-2xl border border-border bg-card text-left transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
-                          <Image
-                            src={photo.url}
-                            alt={photo.caption}
-                            fill
-                            sizes="(max-width: 640px) 100vw, 448px"
-                            className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
-                          />
-                          <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-surface-dark/80 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
-                            <Expand className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                            <span>Perbesar</span>
-                          </span>
-                        </div>
-                        <div className="p-3">
-                          <p className="text-[11px] font-medium text-muted-foreground">
-                            {photo.date}
-                            {photo.phaseLabel ? ` · ${photo.phaseLabel}` : ""}
-                          </p>
-                          <p className="mt-0.5 line-clamp-2 text-xs font-medium text-foreground">
-                            {photo.caption}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Expandable Details Section */}
-              {isExpanded && (
-                <div className="mt-4 space-y-3 border-t border-border/70 pt-4">
-                  <p className="text-sm leading-relaxed text-foreground">
-                    {milestone.description}
-                  </p>
-
-                  {milestone.notes && (
-                    <div className="rounded-xl border border-border bg-muted/60 px-3.5 py-2.5">
-                      <p className="text-xs font-bold text-foreground">Catatan Lapangan</p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                        {milestone.notes}
-                      </p>
-                    </div>
-                  )}
-
-                  {milestone.documents && milestone.documents.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-xs font-bold text-foreground">Dokumen Pendukung</p>
-                      <div className="flex flex-wrap gap-2">
-                        {milestone.documents.map((doc) => (
-                          <span
-                            key={doc.id}
-                            className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground"
-                          >
-                            <FileText
-                              className="h-3.5 w-3.5 text-primary"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                            <span>{doc.title}</span>
-                            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                              {doc.fileType} · {doc.sizeLabel}
-                            </span>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Expand / Collapse Trigger */}
-              {hasExpandableContent && (
-                <div className="mt-3 flex items-center justify-between pt-1">
-                  <button
-                    type="button"
-                    aria-expanded={isExpanded}
-                    onClick={() => toggleExpand(milestone.id)}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {isExpanded ? (
-                      <>
-                        <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Sembunyikan detail</span>
-                      </>
-                    ) : (
-                      <>
-                        <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        <span>
-                          Lihat detail lengkap
-                          {milestone.photos.length > 1
-                            ? ` (+${milestone.photos.length - 1} foto)`
-                            : ""}
-                        </span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
-            </article>
-          );
-        })}
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Photo Lightbox */}
-      <TimelinePhotoLightbox
-        photos={allPhotos}
-        activeIndex={lightboxIndex}
-        onClose={() => setLightboxIndex(null)}
-        onSelectIndex={(index) => setLightboxIndex(index)}
+      {/* Event Full Documentation Modal */}
+      <TimelineEventModal
+        key={selectedEventId ?? "closed"}
+        milestones={milestones}
+        selectedId={selectedEventId}
+        onClose={() => setSelectedEventId(null)}
+        onSelectId={(id) => setSelectedEventId(id)}
       />
     </section>
   );
