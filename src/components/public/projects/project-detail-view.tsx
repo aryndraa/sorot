@@ -1,16 +1,15 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Building2, Calendar, FileText, MapPin, MessageSquare } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Building2, Calendar, MapPin, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ANOMALY_LABELS } from "@/lib/constants/project-status";
 import { formatCurrencyCompact, formatPercentage } from "@/lib/helpers/format-currency";
 import { formatDateId } from "@/lib/helpers/format-date";
 import { calculateProjectRisk } from "@/lib/helpers/project-risk";
 import { ProjectCard } from "@/components/public/project-card";
 import { ProjectBudgetSection } from "@/components/public/projects/budget/project-budget-section";
+import { ProjectOverviewSection } from "@/components/public/projects/overview/project-overview-section";
 import { ProjectTimeline } from "@/components/public/projects/timeline/project-timeline";
 import { ProgressComparison } from "@/components/shared/progress-comparison";
 import { ProjectStatusBadge, RiskLevelBadge } from "@/components/shared/status-badge";
@@ -32,9 +31,8 @@ interface ProjectDetailViewProps {
 }
 
 export function ProjectDetailView({ detail, relatedProjects }: ProjectDetailViewProps) {
-  const { project, milestones, feedbacks, budget, isMockTimeline } = detail;
+  const { project, milestones, feedbacks, budget, overview, isMockTimeline } = detail;
   const [activeTab, setActiveTab] = React.useState<DetailTab>("timeline");
-  const [showProposalNotice, setShowProposalNotice] = React.useState(false);
 
   const assessment = calculateProjectRisk({
     startDate: project.startDate,
@@ -170,77 +168,11 @@ export function ProjectDetailView({ detail, relatedProjects }: ProjectDetailView
       )}
 
       {activeTab === "overview" && (
-        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="space-y-4 rounded-2xl border border-border bg-card p-6 lg:col-span-7">
-            <h2 className="font-heading text-lg font-bold text-foreground">Deskripsi Proyek</h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">{project.description}</p>
-
-            {/* Supporting Document: Project Proposal */}
-            <div className="space-y-2 border-t border-border/70 pt-4">
-              <p className="text-xs font-bold text-foreground">Dokumen Pendukung</p>
-              <button
-                type="button"
-                onClick={() => setShowProposalNotice((prev) => !prev)}
-                className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-muted/50 px-4 py-3 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <FileText
-                    className="h-4 w-4 shrink-0 text-primary"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate text-xs font-semibold text-foreground">
-                    Proposal Proyek — {project.code}
-                  </span>
-                </span>
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
-                  PDF · 3,4 MB
-                </span>
-              </button>
-              {showProposalNotice && (
-                <p className="rounded-xl bg-muted px-3.5 py-2 text-[11px] text-muted-foreground">
-                  Dokumen Proposal Proyek ({project.code}) ditampilkan sebagai pratinjau simulasi;
-                  berkas PDF resmi tersedia setelah integrasi penyimpanan instansi.
-                </p>
-              )}
-            </div>
-
-            {assessment.anomalies.length > 0 && (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-4">
-                <p className="text-xs font-bold text-red-700">Indikator Pengawasan Terdeteksi</p>
-                <ul className="mt-1.5 list-inside list-disc space-y-1 text-xs text-red-700">
-                  {assessment.anomalies.map((anomaly) => (
-                    <li key={anomaly}>{ANOMALY_LABELS[anomaly]}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-
-          <div className="overflow-hidden rounded-2xl border border-border bg-card lg:col-span-5">
-            <div className="relative aspect-[16/10] w-full bg-muted">
-              <Image
-                src={project.imageUrl}
-                alt={project.name}
-                fill
-                sizes="(max-width: 1024px) 100vw, 40vw"
-                className="object-cover"
-              />
-            </div>
-            <div className="space-y-2 p-5 text-xs">
-              <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Sumber Dana</span>
-                <span className="font-semibold text-foreground">{project.fundingSource}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Pembaruan Terakhir</span>
-                <span className="font-mono font-semibold text-foreground tabular-nums">
-                  {formatDateId(project.updatedAt)}
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
+        <ProjectOverviewSection
+          project={project}
+          assessment={assessment}
+          overview={overview}
+        />
       )}
 
       {activeTab === "budget" && (

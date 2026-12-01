@@ -136,10 +136,37 @@ export interface ProjectBudgetTransparency {
   isMockData: boolean;
 }
 
+export interface ProjectStakeholder {
+  role: string;
+  name: string;
+}
+
+export interface ProjectContractInfo {
+  contractNumber?: string;
+  procurementMethod?: string;
+  contractValue?: number;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface ProjectLocationDetail {
+  addressOrArea?: string;
+  administrativeArea: string;
+  corridorOrSegment?: string;
+}
+
+export interface ProjectOverviewAccountability {
+  scopeOfWork: string[];
+  stakeholders: ProjectStakeholder[];
+  contract?: ProjectContractInfo;
+  location?: ProjectLocationDetail;
+}
+
 export interface PublicProjectDetail {
   project: PublicProjectSummary;
   milestones: ProjectTimelineMilestone[];
   feedbacks: ProjectFeedbackItem[];
   budget: ProjectBudgetTransparency;
+  overview: ProjectOverviewAccountability;
   isMockTimeline: boolean;
 }

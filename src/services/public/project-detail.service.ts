@@ -1,5 +1,6 @@
 import { MOCK_PROJECTS } from "@/lib/constants/mock-projects";
 import { MOCK_PROJECT_BUDGETS } from "@/lib/constants/mock-project-budgets";
+import { MOCK_PROJECT_OVERVIEWS } from "@/lib/constants/mock-project-overviews";
 import {
   MOCK_PROJECT_FEEDBACKS,
   MOCK_PROJECT_TIMELINES,
@@ -10,6 +11,7 @@ import type {
   BudgetAllocationCategory,
   BudgetExpenditureRecord,
   ProjectBudgetTransparency,
+  ProjectOverviewAccountability,
   ProjectTimelineMilestone,
   PublicProjectDetail,
   PublicProjectSummary,
@@ -295,9 +297,46 @@ function buildDerivedBudgetTransparency(
   };
 }
 
+function buildDerivedOverview(project: PublicProjectSummary): ProjectOverviewAccountability {
+  const stakeholders = [
+    {
+      role: "Instansi Penanggung Jawab",
+      name: project.agency,
+    },
+  ];
+
+  if (project.contractor && project.contractor !== "Dalam Proses Tender") {
+    stakeholders.push({
+      role: "Pelaksana Kontrak",
+      name: project.contractor,
+    });
+  }
+
+  return {
+    scopeOfWork: [],
+    stakeholders,
+    contract:
+      project.status === "planned"
+        ? {
+            procurementMethod: "Dalam Proses Pengadaan",
+            contractValue: project.budgetCeiling,
+            startDate: project.startDate,
+            endDate: project.endDate,
+          }
+        : {
+            contractValue: project.budgetCeiling,
+            startDate: project.startDate,
+            endDate: project.endDate,
+          },
+    location: {
+      administrativeArea: project.region,
+    },
+  };
+}
+
 /**
  * Retrieves public project detail along with chronological timeline milestones,
- * budget transparency records, and citizen feedback from local mock data.
+ * budget transparency records, overview accountability, and citizen feedback.
  */
 export function getPublicProjectDetail(projectId: string): PublicProjectDetail | null {
   const project = MOCK_PROJECTS.find((item) => item.id === projectId);
@@ -307,12 +346,14 @@ export function getPublicProjectDetail(projectId: string): PublicProjectDetail |
   const milestones = curatedMilestones ?? buildDerivedTimeline(project);
   const feedbacks = MOCK_PROJECT_FEEDBACKS[project.id] ?? [];
   const budget = MOCK_PROJECT_BUDGETS[project.id] ?? buildDerivedBudgetTransparency(project);
+  const overview = MOCK_PROJECT_OVERVIEWS[project.id] ?? buildDerivedOverview(project);
 
   return {
     project,
     milestones,
     feedbacks,
     budget,
+    overview,
     isMockTimeline: true,
   };
 }
