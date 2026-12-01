@@ -6,10 +6,11 @@ import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Building2, Calendar, FileText, MapPin, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ANOMALY_LABELS } from "@/lib/constants/project-status";
-import { formatCurrencyCompact, formatCurrencyFull, formatPercentage } from "@/lib/helpers/format-currency";
+import { formatCurrencyCompact, formatPercentage } from "@/lib/helpers/format-currency";
 import { formatDateId } from "@/lib/helpers/format-date";
 import { calculateProjectRisk } from "@/lib/helpers/project-risk";
 import { ProjectCard } from "@/components/public/project-card";
+import { ProjectBudgetSection } from "@/components/public/projects/budget/project-budget-section";
 import { ProjectTimeline } from "@/components/public/projects/timeline/project-timeline";
 import { ProgressComparison } from "@/components/shared/progress-comparison";
 import { ProjectStatusBadge, RiskLevelBadge } from "@/components/shared/status-badge";
@@ -31,7 +32,7 @@ interface ProjectDetailViewProps {
 }
 
 export function ProjectDetailView({ detail, relatedProjects }: ProjectDetailViewProps) {
-  const { project, milestones, feedbacks, isMockTimeline } = detail;
+  const { project, milestones, feedbacks, budget, isMockTimeline } = detail;
   const [activeTab, setActiveTab] = React.useState<DetailTab>("timeline");
   const [showProposalNotice, setShowProposalNotice] = React.useState(false);
 
@@ -42,8 +43,6 @@ export function ProjectDetailView({ detail, relatedProjects }: ProjectDetailView
     budgetCeiling: project.budgetCeiling,
     realization: project.realization,
   });
-
-  const remainingBudget = Math.max(0, project.budgetCeiling - project.realization);
 
   return (
     <div className="space-y-8">
@@ -245,26 +244,13 @@ export function ProjectDetailView({ detail, relatedProjects }: ProjectDetailView
       )}
 
       {activeTab === "budget" && (
-        <section className="grid grid-cols-1 gap-4 rounded-2xl border border-border bg-card p-6 sm:grid-cols-3">
-          <div>
-            <p className="text-xs text-muted-foreground">Pagu Anggaran</p>
-            <p className="mt-1 font-mono text-xl font-bold text-foreground tabular-nums">
-              {formatCurrencyFull(project.budgetCeiling)}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Realisasi Anggaran</p>
-            <p className="mt-1 font-mono text-xl font-bold text-foreground tabular-nums">
-              {formatCurrencyFull(project.realization)}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Sisa Pagu</p>
-            <p className="mt-1 font-mono text-xl font-bold text-foreground tabular-nums">
-              {formatCurrencyFull(remainingBudget)}
-            </p>
-          </div>
-        </section>
+        <ProjectBudgetSection
+          projectCode={project.code}
+          budgetCeiling={project.budgetCeiling}
+          realization={project.realization}
+          fundingSource={project.fundingSource}
+          budget={budget}
+        />
       )}
 
       {activeTab === "feedback" && (

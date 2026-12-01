@@ -1,4 +1,5 @@
 import { MOCK_PROJECTS } from "@/lib/constants/mock-projects";
+import { MOCK_PROJECT_BUDGETS } from "@/lib/constants/mock-project-budgets";
 import {
   MOCK_PROJECT_FEEDBACKS,
   MOCK_PROJECT_TIMELINES,
@@ -6,6 +7,9 @@ import {
 import { formatDateId } from "@/lib/helpers/format-date";
 import { calculateProjectRisk } from "@/lib/helpers/project-risk";
 import type {
+  BudgetAllocationCategory,
+  BudgetExpenditureRecord,
+  ProjectBudgetTransparency,
   ProjectTimelineMilestone,
   PublicProjectDetail,
   PublicProjectSummary,
@@ -186,9 +190,114 @@ function buildDerivedTimeline(project: PublicProjectSummary): ProjectTimelineMil
   return milestones;
 }
 
+function buildDerivedBudgetTransparency(
+  project: PublicProjectSummary
+): ProjectBudgetTransparency {
+  const weights = [
+    { id: "cat-main", name: "Pekerjaan Konstruksi & Material Utama", share: 0.48 },
+    { id: "cat-labor", name: "Tenaga Kerja & Pelaksanaan Lapangan", share: 0.22 },
+    { id: "cat-equip", name: "Peralatan & Operasional", share: 0.16 },
+    { id: "cat-support", name: "Infrastruktur Pendukung & Utilitas", share: 0.09 },
+    { id: "cat-admin", name: "Pengawasan Teknis & Administrasi", share: 0.05 },
+  ];
+
+  let allocatedAcc = 0;
+  let realizedAcc = 0;
+
+  const categories: BudgetAllocationCategory[] = weights.map((item, index) => {
+    const isLast = index === weights.length - 1;
+    const allocated = isLast
+      ? project.budgetCeiling - allocatedAcc
+      : Math.round(project.budgetCeiling * item.share);
+    const realized = isLast
+      ? project.realization - realizedAcc
+      : Math.round(project.realization * item.share);
+
+    allocatedAcc += allocated;
+    realizedAcc += realized;
+
+    return {
+      id: item.id,
+      name: item.name,
+      allocated,
+      realized,
+    };
+  });
+
+  const expenditures: BudgetExpenditureRecord[] =
+    project.realization > 0
+      ? [
+          {
+            id: `${project.id}-exp-1`,
+            title: "Pencairan Tahap Awal & Mobilisasi Pekerjaan",
+            date: project.startDate,
+            amount: Math.round(project.realization * 0.4),
+            categoryId: "cat-main",
+            categoryName: "Pekerjaan Konstruksi & Material Utama",
+            description: `Pembayaran uang muka dan pengadaan material awal untuk ${project.name}.`,
+            vendor: project.contractor,
+            documentTitle: "Ringkasan Pencairan Tahap Awal",
+            documentType: "Laporan Realisasi",
+          },
+          {
+            id: `${project.id}-exp-2`,
+            title: "Realisasi Pekerjaan Lapangan Terkini",
+            date: project.updatedAt,
+            amount: project.realization - Math.round(project.realization * 0.4),
+            categoryId: "cat-labor",
+            categoryName: "Tenaga Kerja & Pelaksanaan Lapangan",
+            description: `Pencairan termin pelaksanaan sesuai laporan progres ${project.progress}% dari ${project.agency}.`,
+            vendor: project.contractor,
+            documentTitle: "Berita Acara Kemajuan Pembayaran",
+            documentType: "Bukti Pengeluaran",
+          },
+        ]
+      : [];
+
+  return {
+    isMockData: true,
+    categories,
+    expenditures,
+    documents: [
+      {
+        id: `${project.id}-doc-rab`,
+        title: `Rencana Anggaran Biaya (RAB) — ${project.code}`,
+        docType: "RAB",
+        format: "PDF",
+        sizeLabel: "2,1 MB",
+        publishedAt: project.startDate,
+        summary: `Rincian alokasi pagu anggaran ${project.fundingSource} untuk ${project.name}.`,
+      },
+      {
+        id: `${project.id}-doc-real`,
+        title: `Laporan Realisasi Anggaran — ${formatDateId(project.updatedAt)}`,
+        docType: "Laporan Realisasi",
+        format: "PDF",
+        sizeLabel: "1,3 MB",
+        publishedAt: project.updatedAt,
+        summary: `Catatan realisasi dana proyek oleh ${project.agency} hingga pembaruan terakhir.`,
+      },
+    ],
+    revisions:
+      project.realization > project.budgetCeiling
+        ? [
+            {
+              id: `${project.id}-rev-1`,
+              revisionDate: project.updatedAt,
+              previousCeiling: project.budgetCeiling,
+              revisedCeiling: project.realization,
+              reason:
+                "Penyesuaian realisasi melebihi pagu awal — memerlukan verifikasi addendum anggaran instansi.",
+              documentTitle: "Catatan Evaluasi Pagu & Realisasi",
+            },
+          ]
+        : [],
+  };
+}
+
 /**
- * Retrieves public project detail along with chronological timeline milestones
- * and citizen feedback from local mock data.
+ * Retrieves public project detail along with chronological timeline milestones,
+ * budget transparency records, and citizen feedback from local mock data.
  */
 export function getPublicProjectDetail(projectId: string): PublicProjectDetail | null {
   const project = MOCK_PROJECTS.find((item) => item.id === projectId);
@@ -197,11 +306,13 @@ export function getPublicProjectDetail(projectId: string): PublicProjectDetail |
   const curatedMilestones = MOCK_PROJECT_TIMELINES[project.id];
   const milestones = curatedMilestones ?? buildDerivedTimeline(project);
   const feedbacks = MOCK_PROJECT_FEEDBACKS[project.id] ?? [];
+  const budget = MOCK_PROJECT_BUDGETS[project.id] ?? buildDerivedBudgetTransparency(project);
 
   return {
     project,
     milestones,
     feedbacks,
+    budget,
     isMockTimeline: true,
   };
 }

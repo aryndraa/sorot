@@ -88,9 +88,58 @@ export interface ProjectFeedbackItem {
   respondedBy?: string;
 }
 
+export interface BudgetAllocationCategory {
+  id: string;
+  name: string;
+  allocated: number;
+  realized: number;
+  notes?: string;
+}
+
+export interface BudgetExpenditureRecord {
+  id: string;
+  title: string;
+  date: string;
+  amount: number;
+  categoryId: string;
+  categoryName: string;
+  description: string;
+  vendor?: string;
+  documentTitle?: string;
+  documentType?: string;
+}
+
+export interface BudgetDocumentItem {
+  id: string;
+  title: string;
+  docType: string;
+  format: string;
+  sizeLabel: string;
+  publishedAt: string;
+  summary: string;
+}
+
+export interface BudgetRevisionRecord {
+  id: string;
+  revisionDate: string;
+  previousCeiling: number;
+  revisedCeiling: number;
+  reason: string;
+  documentTitle?: string;
+}
+
+export interface ProjectBudgetTransparency {
+  categories: BudgetAllocationCategory[];
+  expenditures: BudgetExpenditureRecord[];
+  documents: BudgetDocumentItem[];
+  revisions: BudgetRevisionRecord[];
+  isMockData: boolean;
+}
+
 export interface PublicProjectDetail {
   project: PublicProjectSummary;
   milestones: ProjectTimelineMilestone[];
   feedbacks: ProjectFeedbackItem[];
+  budget: ProjectBudgetTransparency;
   isMockTimeline: boolean;
 }
