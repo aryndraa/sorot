@@ -2,9 +2,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function PublicProjectsLoading() {
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 md:py-12 lg:px-8">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6 md:py-12 lg:px-8">
       {/* Header & Summary Strip Skeleton */}
-      <div className="space-y-6">
+      <div className="space-y-5">
         <div className="max-w-2xl space-y-2">
           <Skeleton className="h-9 w-56 rounded-xl" />
           <Skeleton className="h-5 w-full max-w-lg rounded-lg" />
@@ -20,12 +20,12 @@ export default function PublicProjectsLoading() {
         </div>
       </div>
 
-      {/* Filter Bar Skeleton */}
-      <Skeleton className="h-44 w-full rounded-2xl" />
+      {/* Compact Sticky Filter Bar Skeleton */}
+      <Skeleton className="h-28 w-full rounded-2xl" />
 
-      {/* 6 Project Card Skeletons */}
+      {/* 8 Project Card Skeletons (Initial Batch) */}
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, index) => (
+        {Array.from({ length: 8 }).map((_, index) => (
           <div key={index} className="rounded-3xl bg-muted p-2.5">
             <Skeleton className="aspect-[16/10] w-full rounded-2xl bg-card" />
             <div className="mt-2.5 space-y-3 rounded-2xl bg-card p-4">
@@ -44,4 +44,3 @@ export default function PublicProjectsLoading() {
     </div>
   );
 }
-

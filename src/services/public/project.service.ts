@@ -2,6 +2,8 @@ import { MOCK_PROJECTS } from "@/lib/constants/mock-projects";
 import { BALI_REGIONS, PROJECT_CATEGORIES } from "@/lib/constants/project-status";
 import type { ProjectStatus, PublicProjectSummary } from "@/types/project.types";
 
+export const PROJECTS_BATCH_SIZE = 8;
+
 export type ProjectSortOption =
   | "newest"
   | "oldest"
@@ -14,8 +16,6 @@ export interface PublicProjectsFilter {
   category?: string;
   status?: string;
   sort?: ProjectSortOption;
-  page?: number;
-  pageSize?: number;
 }
 
 export interface PublicProjectsSummaryMetrics {
@@ -28,9 +28,6 @@ export interface PublicProjectsSummaryMetrics {
 export interface PublicProjectsResult {
   items: PublicProjectSummary[];
   totalItems: number;
-  totalPages: number;
-  currentPage: number;
-  pageSize: number;
   summary: PublicProjectsSummaryMetrics;
 }
 
@@ -78,7 +75,8 @@ export function normalizeStatusFilter(status?: string): string {
 }
 
 /**
- * Filters, sorts, and paginates public Bali development projects from local mock data.
+ * Filters and sorts public Bali development projects from local mock data.
+ * Client infinite scroll progressively slices batches of PROJECTS_BATCH_SIZE.
  */
 export function getPublicProjects(
   filter: PublicProjectsFilter = {},
@@ -90,8 +88,6 @@ export function getPublicProjects(
     category = "all",
     status = "all",
     sort = "newest",
-    page = 1,
-    pageSize = 6,
   } = filter;
 
   const filtered = sourceProjects.filter((project) => {
@@ -116,13 +112,6 @@ export function getPublicProjects(
     }
   });
 
-  const totalItems = sorted.length;
-  const safePageSize = Math.max(1, pageSize);
-  const totalPages = Math.max(1, Math.ceil(totalItems / safePageSize));
-  const currentPage = Math.min(Math.max(1, page), totalPages);
-  const startIndex = (currentPage - 1) * safePageSize;
-  const items = sorted.slice(startIndex, startIndex + safePageSize);
-
   const summary: PublicProjectsSummaryMetrics = {
     totalProjects: sourceProjects.length,
     ongoingCount: sourceProjects.filter((item) => item.status === "ongoing").length,
@@ -131,11 +120,8 @@ export function getPublicProjects(
   };
 
   return {
-    items,
-    totalItems,
-    totalPages,
-    currentPage,
-    pageSize: safePageSize,
+    items: sorted,
+    totalItems: sorted.length,
     summary,
   };
 }
@@ -144,4 +130,3 @@ export const PUBLIC_PROJECT_FILTER_OPTIONS = {
   regions: BALI_REGIONS,
   categories: PROJECT_CATEGORIES,
 } as const;
-

@@ -21,16 +21,12 @@ function getSingleParam(value: string | string[] | undefined): string {
 export default async function PublicProjectsPage({ searchParams }: PublicProjectsPageProps) {
   const params = await searchParams;
 
-  const rawPage = Number.parseInt(getSingleParam(params.page), 10);
-  const initialPage = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
-
   const initialFilter = {
     q: getSingleParam(params.q),
     region: getSingleParam(params.region) || "all",
     category: getSingleParam(params.category) || "all",
     status: normalizeStatusFilter(getSingleParam(params.status)),
     sort: normalizeSortOption(getSingleParam(params.sort)),
-    page: initialPage,
   };
 
   return (
@@ -39,4 +35,3 @@ export default async function PublicProjectsPage({ searchParams }: PublicProject
     </div>
   );
 }
-
