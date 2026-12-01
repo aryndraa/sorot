@@ -11,9 +11,16 @@ import type { PublicProjectSummary } from "@/types/project.types";
 interface ProjectCardProps {
   project: PublicProjectSummary;
   showRiskFocus?: boolean;
+  showCategory?: boolean;
+  showDescription?: boolean;
 }
 
-export function ProjectCard({ project, showRiskFocus = false }: ProjectCardProps) {
+export function ProjectCard({
+  project,
+  showRiskFocus = false,
+  showCategory = false,
+  showDescription = false,
+}: ProjectCardProps) {
   const assessment = calculateProjectRisk({
     startDate: project.startDate,
     endDate: project.endDate,
@@ -63,6 +70,16 @@ export function ProjectCard({ project, showRiskFocus = false }: ProjectCardProps
           <h3 className="line-clamp-2 font-heading text-base font-bold leading-snug text-foreground transition-colors group-hover:text-primary">
             {project.name}
           </h3>
+
+          {showCategory && (
+            <p className="text-xs font-medium text-muted-foreground">{project.category}</p>
+          )}
+
+          {showDescription && (
+            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+              {project.description}
+            </p>
+          )}
 
           <ProgressComparison
             actualProgress={project.progress}
