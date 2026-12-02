@@ -10,7 +10,6 @@ import {
   LayoutDashboard,
   Menu,
   MessageSquare,
-  Settings,
   User,
   X,
 } from "lucide-react";
@@ -22,8 +21,7 @@ const USER_NAV_ITEMS = [
   { label: "Laporan Saya", href: "/user/reports", icon: FileText },
   { label: "Buat Laporan", href: "/user/reports/create", icon: FilePlus2 },
   { label: "Masukan Warga", href: "/user/feedbacks", icon: MessageSquare },
-  { label: "Profil", href: "/user/profile", icon: User },
-  { label: "Pengaturan", href: "/user/settings", icon: Settings },
+  { label: "Profil & Pengaturan", href: "/user/profile", icon: User },
 ] as const;
 
 function getBreadcrumbLabel(pathname: string): string {
