@@ -250,7 +250,7 @@ export function ProjectOverviewSection({
       </div>
 
       {/* Right Column: Preserved Project Image & Metadata + Compact Location */}
-      <div className="overflow-hidden rounded-2xl border border-border bg-card lg:col-span-5">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card lg:sticky lg:top-20 lg:col-span-5">
         <div className="relative aspect-[16/10] w-full bg-muted">
           <Image
             src={project.imageUrl}
@@ -262,21 +262,8 @@ export function ProjectOverviewSection({
         </div>
 
         <div className="space-y-4 p-5 text-xs">
+          {/* Compact Project Location (Placed first for immediate visibility) */}
           <div className="space-y-2">
-            <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Sumber Dana</span>
-              <span className="text-right font-semibold text-foreground">{project.fundingSource}</span>
-            </div>
-            <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Pembaruan Terakhir</span>
-              <span className="font-mono font-semibold text-foreground tabular-nums">
-                {formatDateId(project.updatedAt)}
-              </span>
-            </div>
-          </div>
-
-          {/* Compact Project Location */}
-          <div className="space-y-2 border-t border-border/70 pt-3.5">
             <div className="flex items-center gap-1.5 font-bold text-foreground">
               <MapPin className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} aria-hidden="true" />
               <span>Lokasi Proyek</span>
@@ -311,6 +298,13 @@ export function ProjectOverviewSection({
                 </Link>
               </div>
             )}
+          </div>
+
+          <div className="flex justify-between gap-4 border-t border-border/70 pt-3.5">
+            <span className="text-muted-foreground">Pembaruan Terakhir</span>
+            <span className="font-mono font-semibold text-foreground tabular-nums">
+              {formatDateId(project.updatedAt)}
+            </span>
           </div>
         </div>
       </div>
