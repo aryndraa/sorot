@@ -24,6 +24,7 @@ export const projectFormSchema = z
       .trim()
       .min(2, "Nama kontraktor wajib diisi")
       .max(120, "Nama kontraktor maksimal 120 karakter"),
+    supervisorConsultant: z.string().trim().max(120).optional(),
     fundingSource: z
       .string()
       .trim()
@@ -32,6 +33,11 @@ export const projectFormSchema = z
     budgetCeiling: z.coerce
       .number()
       .min(1_000_000, "Pagu anggaran minimal Rp 1.000.000"),
+    contractNumber: z.string().trim().max(80).optional(),
+    procurementMethod: z.string().trim().max(80).optional(),
+    addressOrArea: z.string().trim().max(200).optional(),
+    corridorOrSegment: z.string().trim().max(160).optional(),
+    scopeOfWorkText: z.string().trim().max(1500).optional(),
     startDate: z.string().min(1, "Tanggal mulai wajib diisi"),
     endDate: z.string().min(1, "Tanggal selesai wajib diisi"),
     latitude: z.coerce
@@ -54,6 +60,12 @@ export const projectFormSchema = z
   );
 
 export const projectProgressSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(5, "Judul tahapan progres minimal 5 karakter")
+    .max(140, "Judul tahapan maksimal 140 karakter"),
+  stageLabel: z.enum(["Perencanaan", "Pelaksanaan", "Penyelesaian"]),
   progress: z.coerce
     .number()
     .min(0, "Progres minimal 0%")
@@ -80,6 +92,26 @@ export const projectBudgetSchema = z.object({
     .max(500, "Catatan maksimal 500 karakter"),
 });
 
+export const budgetExpenditureSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(5, "Judul pencairan/pengeluaran minimal 5 karakter")
+    .max(140, "Judul maksimal 140 karakter"),
+  date: z.string().min(1, "Tanggal pencairan wajib diisi"),
+  amount: z.coerce.number().min(1, "Nominal pengeluaran harus lebih dari Rp 0"),
+  categoryId: z.string().min(1, "Kategori anggaran wajib dipilih"),
+  vendor: z.string().trim().max(120).optional(),
+  description: z
+    .string()
+    .trim()
+    .min(8, "Keterangan pencairan minimal 8 karakter")
+    .max(400, "Keterangan maksimal 400 karakter"),
+  documentTitle: z.string().trim().max(140).optional(),
+  documentType: z.string().trim().max(80).optional(),
+});
+
 export type ProjectFormValues = z.infer<typeof projectFormSchema>;
 export type ProjectProgressValues = z.infer<typeof projectProgressSchema>;
 export type ProjectBudgetValues = z.infer<typeof projectBudgetSchema>;
+export type BudgetExpenditureValues = z.infer<typeof budgetExpenditureSchema>;

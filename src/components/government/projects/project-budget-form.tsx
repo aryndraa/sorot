@@ -8,7 +8,14 @@ import { z } from "zod";
 import {
   AlertTriangle,
   ArrowLeft,
+  Calculator,
   CheckCircle2,
+  FileText,
+  History,
+  Plus,
+  Receipt,
+  Trash2,
+  Upload,
   Wallet,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -18,23 +25,59 @@ import {
   formatCurrencyFull,
   formatPercentage,
 } from "@/lib/helpers/format-currency";
+import { formatDateId } from "@/lib/helpers/format-date";
 import {
+  budgetExpenditureSchema,
   projectBudgetSchema,
+  type BudgetExpenditureValues,
   type ProjectBudgetValues,
 } from "@/lib/validations/project.schema";
-import { updateGovernmentProjectBudget } from "@/services/government/government-demo.service";
+import {
+  addGovernmentBudgetDocument,
+  addGovernmentBudgetExpenditure,
+  removeGovernmentBudgetDocument,
+  removeGovernmentBudgetExpenditure,
+  updateGovernmentProjectBudget,
+} from "@/services/government/government-demo.service";
 import { useGovernmentDemoStore } from "@/services/government/use-government-demo";
 import type { GovernmentProject } from "@/services/government/government-demo.types";
+import type { BudgetAllocationCategory } from "@/types/project.types";
 
 type BudgetFormInput = z.input<typeof projectBudgetSchema>;
+type ExpenditureFormInput = z.input<typeof budgetExpenditureSchema>;
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const BUDGET_DOC_TYPES = ["DPA", "Laporan Realisasi", "Adendum Anggaran", "SP2D / BAPP"];
+
+function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
 
 function BudgetFormInner({ project }: { project: GovernmentProject }) {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [categories, setCategories] = useState<BudgetAllocationCategory[]>(
+    project.budgetData.categories
+  );
+  const [newCategoryName, setNewCategoryName] = useState("");
+
+  // Budget document local form state
+  const [bDocTitle, setBDocTitle] = useState("");
+  const [bDocType, setBDocType] = useState("Laporan Realisasi");
+  const [bDocSummary, setBDocSummary] = useState("");
+  const [bDocFileMeta, setBDocFileMeta] = useState<{
+    format: string;
+    sizeLabel: string;
+  } | null>(null);
+  const [bDocError, setBDocError] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
     control,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<BudgetFormInput, unknown, ProjectBudgetValues>({
     resolver: zodResolver(projectBudgetSchema),
@@ -42,6 +85,25 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
       budgetCeiling: project.budgetCeiling,
       realization: project.realization,
       notes: "",
+    },
+  });
+
+  const {
+    register: registerExp,
+    handleSubmit: handleSubmitExp,
+    reset: resetExp,
+    formState: { errors: expErrors },
+  } = useForm<ExpenditureFormInput, unknown, BudgetExpenditureValues>({
+    resolver: zodResolver(budgetExpenditureSchema),
+    defaultValues: {
+      title: "",
+      date: new Date().toISOString().slice(0, 10),
+      amount: 500_000_000,
+      categoryId: project.budgetData.categories[0]?.id ?? "cat-main",
+      vendor: project.contractor,
+      description: "",
+      documentTitle: "",
+      documentType: "BAPP",
     },
   });
 
@@ -54,142 +116,644 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
   const hasMismatch =
     watchedCeiling > 0 && absorptionRate - project.progress >= 25;
 
-  const onSubmit = (values: ProjectBudgetValues) => {
-    const updated = updateGovernmentProjectBudget(project.id, values);
+  const totalCategoryAllocated = categories.reduce((acc, item) => acc + item.allocated, 0);
+  const totalCategoryRealized = categories.reduce((acc, item) => acc + item.realized, 0);
+
+  const handleCategoryChange = (
+    catId: string,
+    field: "name" | "allocated" | "realized",
+    value: string
+  ) => {
+    setCategories((prev) =>
+      prev.map((cat) => {
+        if (cat.id !== catId) return cat;
+        if (field === "name") return { ...cat, name: value };
+        return { ...cat, [field]: Math.max(0, Number(value) || 0) };
+      })
+    );
+  };
+
+  const handleAddCategory = () => {
+    if (!newCategoryName.trim()) return;
+    setCategories((prev) => [
+      ...prev,
+      {
+        id: `cat-${Date.now()}`,
+        name: newCategoryName.trim(),
+        allocated: 0,
+        realized: 0,
+      },
+    ]);
+    setNewCategoryName("");
+  };
+
+  const handleRemoveCategory = (catId: string) => {
+    if (categories.length <= 1) return;
+    setCategories((prev) => prev.filter((cat) => cat.id !== catId));
+  };
+
+  const handleSyncFromCategories = () => {
+    setValue("budgetCeiling", totalCategoryAllocated, { shouldValidate: true });
+    setValue("realization", totalCategoryRealized, { shouldValidate: true });
+  };
+
+  const onSubmitBudget = (values: ProjectBudgetValues) => {
+    const updated = updateGovernmentProjectBudget(project.id, values, categories);
     if (updated) {
       setSuccessMessage(
-        "Data pagu dan realisasi anggaran berhasil diperbarui pada catatan proyek."
+        "Pagu, realisasi anggaran, dan rincian alokasi per kategori berhasil diperbarui."
       );
     }
   };
 
+  const onSubmitExpenditure = (values: BudgetExpenditureValues) => {
+    const updated = addGovernmentBudgetExpenditure(project.id, values, true);
+    if (updated) {
+      setCategories(updated.budgetData.categories);
+      setValue("realization", updated.realization, { shouldValidate: true });
+      setSuccessMessage(
+        `Catatan pencairan "${values.title}" berhasil ditambahkan dan realisasi anggaran diperbarui.`
+      );
+      resetExp({
+        title: "",
+        date: new Date().toISOString().slice(0, 10),
+        amount: 500_000_000,
+        categoryId: updated.budgetData.categories[0]?.id ?? "cat-main",
+        vendor: project.contractor,
+        description: "",
+        documentTitle: "",
+        documentType: "BAPP",
+      });
+    }
+  };
+
+  const handleRemoveExpenditure = (expenditureId: string) => {
+    const updated = removeGovernmentBudgetExpenditure(project.id, expenditureId);
+    if (updated) {
+      setCategories(updated.budgetData.categories);
+      setValue("realization", updated.realization, { shouldValidate: true });
+    }
+  };
+
+  const handleBudgetDocFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setBDocError(null);
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setBDocError("Ukuran dokumen anggaran maksimal 5 MB.");
+      return;
+    }
+
+    const ext = file.name.split(".").pop()?.toUpperCase() || "PDF";
+    setBDocFileMeta({
+      format: ext,
+      sizeLabel: formatFileSize(file.size),
+    });
+
+    if (!bDocTitle.trim()) {
+      setBDocTitle(file.name.replace(/\.[^.]+$/, ""));
+    }
+  };
+
+  const handleAddBudgetDoc = () => {
+    setBDocError(null);
+    if (bDocTitle.trim().length < 4) {
+      setBDocError("Judul dokumen anggaran minimal 4 karakter.");
+      return;
+    }
+
+    addGovernmentBudgetDocument(project.id, {
+      title: bDocTitle.trim(),
+      docType: bDocType,
+      format: bDocFileMeta?.format ?? "PDF",
+      sizeLabel: bDocFileMeta?.sizeLabel ?? "1,1 MB",
+      summary:
+        bDocSummary.trim() ||
+        `Dokumen ${bDocType} resmi yang diterbitkan untuk transparansi anggaran proyek.`,
+    });
+
+    setBDocTitle("");
+    setBDocSummary("");
+    setBDocFileMeta(null);
+    setSuccessMessage("Dokumen anggaran berhasil ditambahkan.");
+  };
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-6 lg:col-span-2"
-        noValidate
-      >
-        <div>
-          <h2 className="text-base font-bold text-foreground">
-            Formulir Pagu &amp; Realisasi Anggaran
-          </h2>
-          <p className="mt-1 text-xs font-medium text-zinc-600">
-            Perbarui nilai pagu kontrak atau realisasi pencairan termin untuk perhitungan serapan
-            otomatis.
-          </p>
-        </div>
-
+      <div className="space-y-6 lg:col-span-2">
         {successMessage && (
           <div
             role="status"
-            className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+            className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
           >
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
             <span>{successMessage}</span>
           </div>
         )}
 
-        {isOverrun && (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm font-medium text-red-900"
-          >
-            <AlertTriangle
-              className="mt-0.5 h-5 w-5 shrink-0 text-primary"
-              strokeWidth={1.75}
-            />
+        {/* 1. Pagu, Realisasi & Alokasi Kategori */}
+        <form
+          onSubmit={handleSubmit(onSubmitBudget)}
+          className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-6"
+          noValidate
+        >
+          <div>
+            <h2 className="text-base font-bold text-foreground">
+              Pagu, Realisasi &amp; Rincian Alokasi per Kategori
+            </h2>
+            <p className="mt-1 text-xs font-medium text-zinc-600">
+              Selaras dengan tab Anggaran &amp; Serapan di halaman publik. Perubahan pagu otomatis
+              dicatat pada Riwayat Revisi Pagu.
+            </p>
+          </div>
+
+          {isOverrun && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm font-medium text-red-900"
+            >
+              <AlertTriangle
+                className="mt-0.5 h-5 w-5 shrink-0 text-primary"
+                strokeWidth={1.75}
+              />
+              <div>
+                <p className="font-bold text-red-900">
+                  Peringatan Anomali: Realisasi Melebihi Pagu (Budget Overrun)
+                </p>
+                <p className="mt-0.5 text-xs font-medium text-red-800 tabular-nums">
+                  Realisasi melebihi pagu sebesar{" "}
+                  <span className="font-bold">
+                    {formatCurrencyFull(Math.abs(budgetDifference))}
+                  </span>{" "}
+                  ({formatPercentage(absorptionRate, 1)}). Proyek akan otomatis ditandai Risiko
+                  Tinggi di portal publik.
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <p className="font-bold text-red-900">
-                Peringatan Anomali: Realisasi Melebihi Pagu (Budget Overrun)
-              </p>
-              <p className="mt-0.5 text-xs font-medium text-red-800 tabular-nums">
-                Realisasi melebihi pagu sebesar{" "}
-                <span className="font-bold">
-                  {formatCurrencyFull(Math.abs(budgetDifference))}
-                </span>{" "}
-                ({formatPercentage(absorptionRate, 1)}). Proyek akan otomatis ditandai Risiko Tinggi
-                di portal publik.
-              </p>
+              <label
+                htmlFor="budgetCeiling"
+                className="mb-1.5 block text-xs font-bold text-foreground"
+              >
+                Pagu Anggaran Total (Rp)
+              </label>
+              <Input
+                id="budgetCeiling"
+                type="number"
+                step={1000000}
+                className="font-bold tabular-nums"
+                {...register("budgetCeiling")}
+              />
+              {errors.budgetCeiling && (
+                <p className="mt-1 text-xs font-medium text-primary">
+                  {errors.budgetCeiling.message}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="realization"
+                className="mb-1.5 block text-xs font-bold text-foreground"
+              >
+                Realisasi Anggaran Total (Rp)
+              </label>
+              <Input
+                id="realization"
+                type="number"
+                step={1000000}
+                className="font-bold tabular-nums"
+                {...register("realization")}
+              />
+              {errors.realization && (
+                <p className="mt-1 text-xs font-medium text-primary">
+                  {errors.realization.message}
+                </p>
+              )}
             </div>
           </div>
-        )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="budgetCeiling"
-              className="mb-1.5 block text-xs font-bold text-foreground"
-            >
-              Pagu Anggaran (Rp)
-            </label>
-            <Input
-              id="budgetCeiling"
-              type="number"
-              step={1000000}
-              className="font-bold tabular-nums"
-              {...register("budgetCeiling")}
-            />
-            {errors.budgetCeiling && (
-              <p className="mt-1 text-xs font-medium text-primary">
-                {errors.budgetCeiling.message}
-              </p>
-            )}
+          {/* Editor Rincian Kategori */}
+          <div className="space-y-3 rounded-xl border border-border bg-secondary/40 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-foreground">
+                  Rincian Pos Belanja / Kategori Anggaran
+                </p>
+                <p className="text-[11px] font-medium text-zinc-600 tabular-nums">
+                  Jumlah alokasi: {formatCurrencyFull(totalCategoryAllocated)} · Jumlah realisasi:{" "}
+                  {formatCurrencyFull(totalCategoryRealized)}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleSyncFromCategories}
+              >
+                <Calculator className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Hitung Total dari Kategori
+              </Button>
+            </div>
+
+            <div className="space-y-2.5">
+              {categories.map((cat) => (
+                <div
+                  key={cat.id}
+                  className="grid grid-cols-1 gap-2 rounded-xl border border-border bg-card p-3 sm:grid-cols-12 sm:items-center"
+                >
+                  <div className="sm:col-span-5">
+                    <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                      Nama Pos Anggaran
+                    </label>
+                    <Input
+                      value={cat.name}
+                      onChange={(event) =>
+                        handleCategoryChange(cat.id, "name", event.target.value)
+                      }
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                      Alokasi (Rp)
+                    </label>
+                    <Input
+                      type="number"
+                      step={1000000}
+                      value={cat.allocated}
+                      onChange={(event) =>
+                        handleCategoryChange(cat.id, "allocated", event.target.value)
+                      }
+                      className="h-9 text-xs tabular-nums"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                      Realisasi (Rp)
+                    </label>
+                    <Input
+                      type="number"
+                      step={1000000}
+                      value={cat.realized}
+                      onChange={(event) =>
+                        handleCategoryChange(cat.id, "realized", event.target.value)
+                      }
+                      className="h-9 text-xs tabular-nums"
+                    />
+                  </div>
+                  <div className="flex justify-end sm:col-span-1 sm:pt-4">
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCategory(cat.id)}
+                      disabled={categories.length <= 1}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-red-50 hover:text-primary disabled:opacity-40"
+                      aria-label={`Hapus kategori ${cat.name}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+              <Input
+                value={newCategoryName}
+                onChange={(event) => setNewCategoryName(event.target.value)}
+                placeholder="Tambah pos kategori anggaran baru..."
+                className="h-9 bg-card text-xs"
+              />
+              <Button type="button" variant="dark" size="sm" onClick={handleAddCategory}>
+                <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Tambah Pos
+              </Button>
+            </div>
           </div>
 
           <div>
-            <label
-              htmlFor="realization"
-              className="mb-1.5 block text-xs font-bold text-foreground"
-            >
-              Realisasi Anggaran (Rp)
+            <label htmlFor="notes" className="mb-1.5 block text-xs font-bold text-foreground">
+              Catatan Pembaruan / Alasan Revisi Pagu
             </label>
-            <Input
-              id="realization"
-              type="number"
-              step={1000000}
-              className="font-bold tabular-nums"
-              {...register("realization")}
+            <textarea
+              id="notes"
+              rows={3}
+              placeholder="Contoh: Penyesuaian serapan termin ke-3 sesuai Berita Acara Pemeriksaan Pekerjaan (BAPP)..."
+              {...register("notes")}
+              className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             />
-            {errors.realization && (
-              <p className="mt-1 text-xs font-medium text-primary">
-                {errors.realization.message}
-              </p>
+            {errors.notes && (
+              <p className="mt-1 text-xs font-medium text-primary">{errors.notes.message}</p>
             )}
           </div>
-        </div>
 
-        <div>
-          <label htmlFor="notes" className="mb-1.5 block text-xs font-bold text-foreground">
-            Catatan Pembaruan / Referensi Termin
-          </label>
-          <textarea
-            id="notes"
-            rows={4}
-            placeholder="Contoh: Pencairan termin ke-3 sesuai Berita Acara Pemeriksaan Pekerjaan (BAPP) bulan November 2026..."
-            {...register("notes")}
-            className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-          />
-          {errors.notes && (
-            <p className="mt-1 text-xs font-medium text-primary">{errors.notes.message}</p>
-          )}
-        </div>
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
+            <Link
+              href={`/government/projects/${project.id}`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Kembali
+            </Link>
+            <Button type="submit" disabled={isSubmitting}>
+              <Wallet className="h-4 w-4" strokeWidth={1.75} />
+              Simpan Pagu &amp; Kategori
+            </Button>
+          </div>
+        </form>
 
-        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
-          <Link
-            href={`/government/projects/${project.id}`}
-            className={buttonVariants({ variant: "outline" })}
+        {/* 2. Catatan Pencairan / Pengeluaran Termin */}
+        <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
+          <div>
+            <h2 className="text-base font-bold text-foreground">
+              Catatan Pencairan &amp; Pengeluaran Termin
+            </h2>
+            <p className="mt-1 text-xs font-medium text-zinc-600">
+              Setiap pencairan yang ditambahkan akan otomatis memperbarui total realisasi dan
+              tampil pada rincian pengeluaran publik.
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleSubmitExp(onSubmitExpenditure)}
+            className="space-y-3 rounded-xl border border-border bg-secondary/40 p-4"
+            noValidate
           >
-            Kembali
-          </Link>
-          <Button type="submit" disabled={isSubmitting}>
-            <Wallet className="h-4 w-4" strokeWidth={1.75} />
-            Simpan Data Anggaran
-          </Button>
-        </div>
-      </form>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-bold text-foreground">
+                  Judul Pencairan / Termin
+                </label>
+                <Input
+                  placeholder="Contoh: Pencairan Termin III Pekerjaan U-Ditch Segmen Timur"
+                  {...registerExp("title")}
+                />
+                {expErrors.title && (
+                  <p className="mt-1 text-xs font-medium text-primary">
+                    {expErrors.title.message}
+                  </p>
+                )}
+              </div>
 
-      {/* Live Absorption Preview */}
+              <div>
+                <label className="mb-1 block text-xs font-bold text-foreground">
+                  Tanggal Pencairan
+                </label>
+                <Input type="date" {...registerExp("date")} />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-foreground">
+                  Nominal Pencairan (Rp)
+                </label>
+                <Input
+                  type="number"
+                  step={1000000}
+                  className="tabular-nums"
+                  {...registerExp("amount")}
+                />
+                {expErrors.amount && (
+                  <p className="mt-1 text-xs font-medium text-primary">
+                    {expErrors.amount.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-foreground">
+                  Pos Kategori Anggaran
+                </label>
+                <select
+                  {...registerExp("categoryId")}
+                  className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                >
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-foreground">
+                  Penerima / Vendor
+                </label>
+                <Input placeholder="Nama penyedia jasa" {...registerExp("vendor")} />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-foreground">
+                  Nomor / Judul Bukti Pencairan (Opsional)
+                </label>
+                <Input
+                  placeholder="Contoh: SP2D No. 0421 / BAPP Termin III"
+                  {...registerExp("documentTitle")}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-foreground">
+                  Jenis Bukti
+                </label>
+                <Input placeholder="Contoh: BAPP / SP2D" {...registerExp("documentType")} />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-bold text-foreground">
+                  Keterangan Pencairan
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Uraikan lingkup pekerjaan yang dibayarkan pada termin ini..."
+                  {...registerExp("description")}
+                  className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                />
+                {expErrors.description && (
+                  <p className="mt-1 text-xs font-medium text-primary">
+                    {expErrors.description.message}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <Button type="submit" variant="dark" size="sm">
+                <Receipt className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Catat Pencairan Termin
+              </Button>
+            </div>
+          </form>
+
+          {project.budgetData.expenditures.length === 0 ? (
+            <p className="text-xs font-medium text-zinc-600">
+              Belum ada catatan pencairan termin pada proyek ini.
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {project.budgetData.expenditures.map((exp) => (
+                <li
+                  key={exp.id}
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-background p-4 sm:flex-row sm:items-start"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-bold text-foreground">{exp.title}</p>
+                      <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[11px] font-medium text-zinc-700">
+                        {exp.categoryName}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs font-medium text-zinc-600">
+                      {formatDateId(exp.date)} · {exp.vendor ?? project.contractor}
+                      {exp.documentTitle ? ` · ${exp.documentTitle}` : ""}
+                    </p>
+                    <p className="mt-1 text-xs font-medium text-zinc-700">{exp.description}</p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-3 self-end sm:self-start">
+                    <span className="font-mono text-sm font-bold text-foreground tabular-nums">
+                      {formatCurrencyFull(exp.amount)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveExpenditure(exp.id)}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-red-50 hover:text-primary"
+                      aria-label={`Hapus pencairan ${exp.title}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* 3. Dokumen Anggaran (DPA, Laporan Realisasi, Adendum) */}
+        <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
+          <div>
+            <h2 className="text-base font-bold text-foreground">
+              Dokumen Anggaran (DPA, Laporan Realisasi, Adendum)
+            </h2>
+            <p className="mt-1 text-xs font-medium text-zinc-600">
+              Unggah berkas dokumen anggaran resmi yang tampil pada bagian Transparansi Anggaran
+              publik.
+            </p>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-border bg-secondary/40 p-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-foreground">
+                  Judul Dokumen Anggaran
+                </label>
+                <Input
+                  value={bDocTitle}
+                  onChange={(event) => setBDocTitle(event.target.value)}
+                  placeholder="Contoh: Laporan Realisasi Triwulan IV Tahun 2026"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-foreground">
+                  Jenis Dokumen
+                </label>
+                <select
+                  value={bDocType}
+                  onChange={(event) => setBDocType(event.target.value)}
+                  className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                >
+                  {BUDGET_DOC_TYPES.map((typeOption) => (
+                    <option key={typeOption} value={typeOption}>
+                      {typeOption}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-bold text-foreground">
+                  Ringkasan Dokumen (Opsional)
+                </label>
+                <Input
+                  value={bDocSummary}
+                  onChange={(event) => setBDocSummary(event.target.value)}
+                  placeholder="Ringkasan singkat isi DPA, laporan realisasi, atau adendum..."
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary">
+                  <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>Pilih Berkas (PDF/XLSX, maks 5 MB)</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.xls,.xlsx,.doc,.docx"
+                    onChange={handleBudgetDocFileChange}
+                    className="sr-only"
+                  />
+                </label>
+                {bDocFileMeta && (
+                  <span className="text-xs font-medium text-zinc-700">
+                    {bDocFileMeta.format} · {bDocFileMeta.sizeLabel}
+                  </span>
+                )}
+              </div>
+
+              <Button type="button" variant="dark" size="sm" onClick={handleAddBudgetDoc}>
+                <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Tambah Dokumen Anggaran
+              </Button>
+            </div>
+            {bDocError && <p className="text-xs font-medium text-primary">{bDocError}</p>}
+          </div>
+
+          {project.budgetData.documents.length === 0 ? (
+            <p className="text-xs font-medium text-zinc-600">
+              Belum ada dokumen anggaran yang dilampirkan.
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {project.budgetData.documents.map((doc) => (
+                <li
+                  key={doc.id}
+                  className="flex flex-col justify-between gap-2 rounded-xl border border-border bg-background p-3.5 sm:flex-row sm:items-center"
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-50 text-primary">
+                      <FileText className="h-4 w-4" strokeWidth={1.75} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-foreground">{doc.title}</p>
+                      <p className="mt-0.5 text-xs font-medium text-zinc-600">
+                        {doc.docType} · {doc.format} ({doc.sizeLabel}) ·{" "}
+                        {formatDateId(doc.publishedAt)}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => removeGovernmentBudgetDocument(project.id, doc.id)}
+                    className="self-end text-primary hover:bg-red-50 hover:text-primary sm:self-center"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    Hapus
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      {/* Sidebar Live Absorption Preview & Revisions */}
       <aside className="space-y-4">
         <div className="rounded-2xl border border-border bg-card p-5">
           <p className="text-xs font-medium text-zinc-600">Simulasi Serapan Anggaran</p>
@@ -248,6 +812,28 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
             </p>
           )}
         </div>
+
+        {/* Riwayat Revisi Pagu */}
+        {project.budgetData.revisions.length > 0 && (
+          <div className="rounded-2xl border border-border bg-card p-5">
+            <div className="flex items-center gap-2">
+              <History className="h-4 w-4 text-zinc-600" strokeWidth={1.75} />
+              <h3 className="text-sm font-bold text-foreground">Riwayat Revisi Pagu</h3>
+            </div>
+            <ul className="mt-3 space-y-2.5 text-xs">
+              {project.budgetData.revisions.map((rev) => (
+                <li key={rev.id} className="rounded-xl border border-border bg-background p-3">
+                  <p className="font-medium text-zinc-600">{formatDateId(rev.revisionDate)}</p>
+                  <p className="mt-1 font-bold text-foreground tabular-nums">
+                    {formatCurrencyFull(rev.previousCeiling)} →{" "}
+                    {formatCurrencyFull(rev.revisedCeiling)}
+                  </p>
+                  <p className="mt-1 text-zinc-700">{rev.reason}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </aside>
     </div>
   );
@@ -292,7 +878,7 @@ export function ProjectBudgetForm({ projectId }: { projectId: string }) {
           Kembali ke Detail Proyek
         </Link>
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-          Perbarui Anggaran &amp; Realisasi
+          Kelola Anggaran, Serapan &amp; Dokumen Keuangan
         </h1>
         <p className="mt-1 text-sm font-medium text-zinc-600">
           {project.code} — {project.name}

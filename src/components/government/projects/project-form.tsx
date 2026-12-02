@@ -6,7 +6,16 @@ import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowLeft, CheckCircle2, Save } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  FileText,
+  ImagePlus,
+  Plus,
+  Save,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,10 +33,29 @@ import {
   updateGovernmentProject,
 } from "@/services/government/government-demo.service";
 import { useGovernmentDemoStore } from "@/services/government/use-government-demo";
-import type { GovernmentProject } from "@/services/government/government-demo.types";
+import type {
+  GovernmentProject,
+  GovernmentProjectDocument,
+} from "@/services/government/government-demo.types";
 import type { ProjectStatus } from "@/types/project.types";
 
 type ProjectFormInput = z.input<typeof projectFormSchema>;
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const DOC_TYPES: GovernmentProjectDocument["docType"][] = [
+  "Proposal Proyek",
+  "Dokumen Kontrak",
+  "DED / Teknis",
+  "Adendum",
+  "Lainnya",
+];
+
+function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
 
 interface ProjectFormInnerProps {
   mode: "create" | "edit";
@@ -37,6 +65,28 @@ interface ProjectFormInnerProps {
 function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
   const router = useRouter();
   const [submitMessage, setSubmitMessage] = useState<string | null>(null);
+  const [coverImageUrl, setCoverImageUrl] = useState<string>(
+    initialProject?.imageUrl ?? "/assets/images/hero-bali-infra.jpg"
+  );
+  const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
+
+  const [supportingDocs, setSupportingDocs] = useState<GovernmentProjectDocument[]>(
+    initialProject?.supportingDocuments ?? []
+  );
+  const [docTitle, setDocTitle] = useState("");
+  const [docType, setDocType] =
+    useState<GovernmentProjectDocument["docType"]>("Proposal Proyek");
+  const [docSummary, setDocSummary] = useState("");
+  const [docFileMeta, setDocFileMeta] = useState<{
+    name: string;
+    sizeLabel: string;
+  } | null>(null);
+  const [docError, setDocError] = useState<string | null>(null);
+
+  const existingSupervisor =
+    initialProject?.stakeholders.find((s) =>
+      s.role.toLowerCase().includes("konsultan")
+    )?.name ?? "";
 
   const {
     register,
@@ -53,8 +103,14 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
           region: initialProject.region,
           description: initialProject.description,
           contractor: initialProject.contractor,
+          supervisorConsultant: existingSupervisor,
           fundingSource: initialProject.fundingSource,
           budgetCeiling: initialProject.budgetCeiling,
+          contractNumber: initialProject.contract?.contractNumber ?? "",
+          procurementMethod: initialProject.contract?.procurementMethod ?? "",
+          addressOrArea: initialProject.locationDetail?.addressOrArea ?? "",
+          corridorOrSegment: initialProject.locationDetail?.corridorOrSegment ?? "",
+          scopeOfWorkText: initialProject.scopeOfWork.join("\n"),
           startDate: initialProject.startDate,
           endDate: initialProject.endDate,
           latitude: initialProject.latitude,
@@ -69,8 +125,14 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
           region: BALI_REGIONS[0],
           description: "",
           contractor: "",
+          supervisorConsultant: "",
           fundingSource: "APBD Provinsi Bali 2026",
           budgetCeiling: 5_000_000_000,
+          contractNumber: "",
+          procurementMethod: "Tender Terbuka (LPSE Provinsi Bali)",
+          addressOrArea: "",
+          corridorOrSegment: "",
+          scopeOfWorkText: "",
           startDate: "2026-12-01",
           endDate: "2027-08-31",
           latitude: -8.65,
@@ -82,16 +144,95 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
 
   const isPlannedChecked = Boolean(useWatch({ control, name: "isPlanned" }));
 
+  const handleCoverFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setCoverUploadError(null);
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setCoverUploadError("File harus berupa gambar (JPG, PNG, atau WebP).");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setCoverUploadError("Ukuran foto maksimal 5 MB.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setCoverImageUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleDocFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setDocError(null);
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setDocError("Ukuran dokumen maksimal 5 MB.");
+      return;
+    }
+
+    setDocFileMeta({
+      name: file.name,
+      sizeLabel: formatFileSize(file.size),
+    });
+
+    if (!docTitle.trim()) {
+      setDocTitle(file.name.replace(/\.[^.]+$/, ""));
+    }
+  };
+
+  const handleAddDocument = () => {
+    setDocError(null);
+    if (docTitle.trim().length < 4) {
+      setDocError("Judul dokumen minimal 4 karakter.");
+      return;
+    }
+
+    const newDoc: GovernmentProjectDocument = {
+      id: `doc-${Date.now()}`,
+      title: docTitle.trim(),
+      docType,
+      fileName:
+        docFileMeta?.name ??
+        `${docTitle.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pdf`,
+      fileSizeLabel: docFileMeta?.sizeLabel ?? "1,2 MB",
+      publishedAt: new Date().toISOString().slice(0, 10),
+      summary:
+        docSummary.trim() ||
+        `Dokumen ${docType.toLowerCase()} resmi yang diunggah instansi untuk transparansi publik.`,
+    };
+
+    setSupportingDocs((prev) => [newDoc, ...prev]);
+    setDocTitle("");
+    setDocSummary("");
+    setDocFileMeta(null);
+  };
+
+  const handleRemoveDocument = (docId: string) => {
+    setSupportingDocs((prev) => prev.filter((item) => item.id !== docId));
+  };
+
   const onSubmit = (values: ProjectFormValues) => {
+    const extras = {
+      imageUrl: coverImageUrl,
+      supportingDocuments: supportingDocs,
+    };
+
     if (mode === "create") {
-      const created = createGovernmentProject(values);
+      const created = createGovernmentProject(values, extras);
       setSubmitMessage("Proyek baru berhasil ditambahkan ke data instansi.");
       router.push(`/government/projects/${created.id}`);
       return;
     }
 
     if (initialProject) {
-      updateGovernmentProject(initialProject.id, values);
+      updateGovernmentProject(initialProject.id, values, extras);
       setSubmitMessage("Perubahan data proyek berhasil disimpan.");
       router.push(`/government/projects/${initialProject.id}`);
     }
@@ -109,12 +250,43 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
         </div>
       )}
 
-      {/* Informasi Utama */}
+      {/* 1. Informasi Utama & Foto Sampul */}
       <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-        <h2 className="text-base font-bold text-foreground">Informasi Utama Proyek</h2>
+        <h2 className="text-base font-bold text-foreground">Informasi Utama &amp; Foto Proyek</h2>
         <p className="mt-1 text-xs font-medium text-zinc-600">
-          Identitas resmi paket pekerjaan yang akan tampil di portal transparansi publik.
+          Identitas resmi paket pekerjaan dan foto sampul yang tampil di portal transparansi publik.
         </p>
+
+        {/* Cover Image Upload */}
+        <div className="mt-5 flex flex-col gap-4 rounded-xl border border-border bg-secondary/40 p-4 sm:flex-row sm:items-center">
+          <div className="h-24 w-40 shrink-0 overflow-hidden rounded-xl border border-border bg-card">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={coverImageUrl}
+              alt="Preview foto sampul proyek"
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <div className="flex-1 space-y-2">
+            <p className="text-xs font-bold text-foreground">Foto Utama Proyek</p>
+            <p className="text-xs font-medium text-zinc-600">
+              Unggah foto kondisi lokasi atau papan proyek (JPG/PNG/WebP, maks 5 MB).
+            </p>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary">
+              <ImagePlus className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>Unggah Foto Proyek</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleCoverFileChange}
+                className="sr-only"
+              />
+            </label>
+            {coverUploadError && (
+              <p className="text-xs font-medium text-primary">{coverUploadError}</p>
+            )}
+          </div>
+        </div>
 
         <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
@@ -187,6 +359,77 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
           </div>
 
           <div>
+            <label htmlFor="addressOrArea" className="mb-1.5 block text-xs font-bold text-foreground">
+              Alamat / Area Lokasi Proyek
+            </label>
+            <Input
+              id="addressOrArea"
+              placeholder="Contoh: Jl. Imam Bonjol KM 1,5 s.d. Simpang Teuku Umar"
+              {...register("addressOrArea")}
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="corridorOrSegment"
+              className="mb-1.5 block text-xs font-bold text-foreground"
+            >
+              Koridor / Segmen Pekerjaan (Opsional)
+            </label>
+            <Input
+              id="corridorOrSegment"
+              placeholder="Contoh: Segmen Utara — Selatan (2,4 km)"
+              {...register("corridorOrSegment")}
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label htmlFor="description" className="mb-1.5 block text-xs font-bold text-foreground">
+              Deskripsi Ringkas Proyek
+            </label>
+            <textarea
+              id="description"
+              rows={3}
+              placeholder="Uraikan tujuan dan manfaat utama proyek bagi masyarakat Bali..."
+              {...register("description")}
+              className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            />
+            {errors.description && (
+              <p className="mt-1 text-xs font-medium text-primary">
+                {errors.description.message}
+              </p>
+            )}
+          </div>
+
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="scopeOfWorkText"
+              className="mb-1.5 block text-xs font-bold text-foreground"
+            >
+              Poin Lingkup Pekerjaan (1 baris = 1 poin, tampil di halaman publik)
+            </label>
+            <textarea
+              id="scopeOfWorkText"
+              rows={4}
+              placeholder={"Pembersihan sedimentasi saluran sepanjang 2,4 km\nPemasangan precast U-ditch bertulang\nPengembalian trotoar dan bahu jalan"}
+              {...register("scopeOfWorkText")}
+              className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Kontrak, Pihak Terlibat, Anggaran & Jadwal */}
+      <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <h2 className="text-base font-bold text-foreground">
+          Kontrak, Pihak Terlibat, Anggaran &amp; Jadwal
+        </h2>
+        <p className="mt-1 text-xs font-medium text-zinc-600">
+          Selaras dengan tab Ringkasan Akuntabilitas di portal publik dan perhitungan risiko otomatis.
+        </p>
+
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
             <label htmlFor="contractor" className="mb-1.5 block text-xs font-bold text-foreground">
               Kontraktor Pelaksana
             </label>
@@ -200,41 +443,55 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
             )}
           </div>
 
-          <div className="sm:col-span-2">
-            <label htmlFor="description" className="mb-1.5 block text-xs font-bold text-foreground">
-              Deskripsi Lingkup Pekerjaan
+          <div>
+            <label
+              htmlFor="supervisorConsultant"
+              className="mb-1.5 block text-xs font-bold text-foreground"
+            >
+              Konsultan Pengawas (Opsional)
             </label>
-            <textarea
-              id="description"
-              rows={4}
-              placeholder="Uraikan panjang ruas, volume pekerjaan, dan manfaat proyek bagi masyarakat Bali..."
-              {...register("description")}
-              className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            <Input
+              id="supervisorConsultant"
+              placeholder="Contoh: PT Cipta Engineering Bali"
+              {...register("supervisorConsultant")}
             />
-            {errors.description && (
-              <p className="mt-1 text-xs font-medium text-primary">
-                {errors.description.message}
-              </p>
-            )}
           </div>
-        </div>
-      </section>
 
-      {/* Anggaran, Jadwal & Status */}
-      <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-        <h2 className="text-base font-bold text-foreground">Anggaran, Jadwal &amp; Koordinat</h2>
-        <p className="mt-1 text-xs font-medium text-zinc-600">
-          Jadwal dan pagu digunakan sistem untuk menghitung target progres serta indikator risiko
-          otomatis.
-        </p>
+          <div>
+            <label
+              htmlFor="contractNumber"
+              className="mb-1.5 block text-xs font-bold text-foreground"
+            >
+              Nomor Kontrak Resmi
+            </label>
+            <Input
+              id="contractNumber"
+              placeholder="Contoh: 600.2/KTR-PUPR/DPS/2026/004"
+              className="font-mono"
+              {...register("contractNumber")}
+            />
+          </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="procurementMethod"
+              className="mb-1.5 block text-xs font-bold text-foreground"
+            >
+              Metode Pengadaan
+            </label>
+            <Input
+              id="procurementMethod"
+              placeholder="Contoh: Tender Terbuka (LPSE Provinsi Bali)"
+              {...register("procurementMethod")}
+            />
+          </div>
+
           <div>
             <label
               htmlFor="budgetCeiling"
               className="mb-1.5 block text-xs font-bold text-foreground"
             >
-              Pagu Anggaran (Rp)
+              Pagu / Nilai Kontrak (Rp)
             </label>
             <Input
               id="budgetCeiling"
@@ -352,6 +609,135 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
         </div>
       </section>
 
+      {/* 3. Dokumen Pendukung (Proposal Proyek, Kontrak, DED) */}
+      <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <h2 className="text-base font-bold text-foreground">
+          Dokumen Pendukung Proyek (Proposal, Kontrak, DED)
+        </h2>
+        <p className="mt-1 text-xs font-medium text-zinc-600">
+          Unggah dokumen pendukung yang dapat diakses publik pada bagian Dokumen Pendukung proyek.
+        </p>
+
+        <div className="mt-4 rounded-xl border border-border bg-secondary/40 p-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="docTitle" className="mb-1 block text-xs font-bold text-foreground">
+                Judul Dokumen
+              </label>
+              <Input
+                id="docTitle"
+                value={docTitle}
+                onChange={(event) => setDocTitle(event.target.value)}
+                placeholder="Contoh: Proposal Teknis & KAK Proyek 2026"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="docType" className="mb-1 block text-xs font-bold text-foreground">
+                Jenis Dokumen
+              </label>
+              <select
+                id="docType"
+                value={docType}
+                onChange={(event) =>
+                  setDocType(event.target.value as GovernmentProjectDocument["docType"])
+                }
+                className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              >
+                {DOC_TYPES.map((typeOption) => (
+                  <option key={typeOption} value={typeOption}>
+                    {typeOption}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="docSummary" className="mb-1 block text-xs font-bold text-foreground">
+                Ringkasan Isi Dokumen (Opsional)
+              </label>
+              <Input
+                id="docSummary"
+                value={docSummary}
+                onChange={(event) => setDocSummary(event.target.value)}
+                placeholder="Ringkasan singkat isi proposal, kontrak, atau dokumen teknis..."
+              />
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary">
+                <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>Pilih Berkas (PDF/DOCX/XLSX, maks 5 MB)</span>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,.xls,.xlsx"
+                  onChange={handleDocFileChange}
+                  className="sr-only"
+                />
+              </label>
+              {docFileMeta && (
+                <span className="text-xs font-medium text-zinc-700">
+                  {docFileMeta.name} ({docFileMeta.sizeLabel})
+                </span>
+              )}
+            </div>
+
+            <Button type="button" variant="dark" size="sm" onClick={handleAddDocument}>
+              <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Tambahkan Dokumen
+            </Button>
+          </div>
+
+          {docError && <p className="mt-2 text-xs font-medium text-primary">{docError}</p>}
+        </div>
+
+        {/* Attached Documents List */}
+        {supportingDocs.length === 0 ? (
+          <p className="mt-4 text-xs font-medium text-zinc-600">
+            Belum ada dokumen pendukung dilampirkan pada proyek ini.
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-2.5">
+            {supportingDocs.map((doc) => (
+              <li
+                key={doc.id}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-background p-3.5 sm:flex-row sm:items-center"
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-50 text-primary">
+                    <FileText className="h-4 w-4" strokeWidth={1.75} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-bold text-foreground">{doc.title}</p>
+                      <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[11px] font-medium text-zinc-700">
+                        {doc.docType}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs font-medium text-zinc-600">
+                      {doc.fileName} · {doc.fileSizeLabel}
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleRemoveDocument(doc.id)}
+                  className="self-end text-primary hover:bg-red-50 hover:text-primary sm:self-center"
+                >
+                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  Hapus
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       {/* Form Actions */}
       <div className="flex flex-wrap items-center justify-end gap-3">
         <Link
@@ -415,28 +801,26 @@ export function ProjectForm({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Link
-            href={
-              initialProject
-                ? `/government/projects/${initialProject.id}`
-                : "/government/projects"
-            }
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 transition-colors duration-150 hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
-            {initialProject ? "Kembali ke Detail Proyek" : "Kembali ke Daftar Proyek"}
-          </Link>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-            {mode === "create" ? "Tambah Proyek Pembangunan Baru" : "Edit Data Proyek"}
-          </h1>
-          <p className="mt-1 text-sm font-medium text-zinc-600">
-            {mode === "create"
-              ? "Lengkapi informasi kontrak, pagu anggaran, jadwal, dan koordinat wilayah Bali."
-              : `Memperbarui data paket ${initialProject?.code}.`}
-          </p>
-        </div>
+      <div>
+        <Link
+          href={
+            initialProject
+              ? `/government/projects/${initialProject.id}`
+              : "/government/projects"
+          }
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 transition-colors duration-150 hover:text-foreground"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
+          {initialProject ? "Kembali ke Detail Proyek" : "Kembali ke Daftar Proyek"}
+        </Link>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">
+          {mode === "create" ? "Tambah Proyek Pembangunan Baru" : "Edit Data Proyek"}
+        </h1>
+        <p className="mt-1 text-sm font-medium text-zinc-600">
+          {mode === "create"
+            ? "Lengkapi profil proyek, informasi kontrak, foto utama, dan dokumen pendukung."
+            : `Memperbarui data lengkap paket ${initialProject?.code}.`}
+        </p>
       </div>
 
       <ProjectFormInner

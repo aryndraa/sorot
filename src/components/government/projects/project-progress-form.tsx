@@ -8,8 +8,13 @@ import { z } from "zod";
 import {
   AlertTriangle,
   ArrowLeft,
+  Camera,
   CheckCircle2,
+  FileText,
+  ImagePlus,
+  Trash2,
   TrendingUp,
+  Upload,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,12 +29,25 @@ import {
 import { updateGovernmentProjectProgress } from "@/services/government/government-demo.service";
 import { useGovernmentDemoStore } from "@/services/government/use-government-demo";
 import type { GovernmentProject } from "@/services/government/government-demo.types";
+import type { TimelineDocument, TimelinePhoto } from "@/types/project.types";
 
 type ProgressFormInput = z.input<typeof projectProgressSchema>;
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
 
 function ProgressFormInner({ project }: { project: GovernmentProject }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [uploadedPhotos, setUploadedPhotos] = useState<TimelinePhoto[]>([]);
+  const [uploadedDocs, setUploadedDocs] = useState<TimelineDocument[]>([]);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const {
     register,
@@ -40,6 +58,8 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
   } = useForm<ProgressFormInput, unknown, ProjectProgressValues>({
     resolver: zodResolver(projectProgressSchema),
     defaultValues: {
+      title: "",
+      stageLabel: project.progress >= 95 ? "Penyelesaian" : "Pelaksanaan",
       progress: Math.min(project.progress + 5, 100),
       notes: "",
       evidenceCaption: "",
@@ -58,6 +78,80 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
     realization: project.realization,
   });
 
+  const handlePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setUploadError(null);
+    const files = Array.from(event.target.files ?? []);
+    if (files.length === 0) return;
+
+    for (const file of files) {
+      if (!file.type.startsWith("image/")) {
+        setUploadError("Semua file foto harus berformat gambar (JPG, PNG, atau WebP).");
+        continue;
+      }
+      if (file.size > MAX_UPLOAD_BYTES) {
+        setUploadError(`Foto "${file.name}" melebihi batas 5 MB.`);
+        continue;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") {
+          const nextPhoto: TimelinePhoto = {
+            id: `ph-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            url: reader.result,
+            caption: file.name.replace(/\.[^.]+$/, ""),
+            date: formatDateId(new Date()),
+            phaseLabel: `Progres ${Number.isNaN(watchedProgress) ? project.progress : watchedProgress}%`,
+          };
+          setUploadedPhotos((prev) => [...prev, nextPhoto]);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    event.target.value = "";
+  };
+
+  const handlePhotoCaptionChange = (photoId: string, caption: string) => {
+    setUploadedPhotos((prev) =>
+      prev.map((photo) => (photo.id === photoId ? { ...photo, caption } : photo))
+    );
+  };
+
+  const handleRemovePhoto = (photoId: string) => {
+    setUploadedPhotos((prev) => prev.filter((photo) => photo.id !== photoId));
+  };
+
+  const handleDocumentUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setUploadError(null);
+    const files = Array.from(event.target.files ?? []);
+    if (files.length === 0) return;
+
+    const added: TimelineDocument[] = [];
+    for (const file of files) {
+      if (file.size > MAX_UPLOAD_BYTES) {
+        setUploadError(`Dokumen "${file.name}" melebihi batas 5 MB.`);
+        continue;
+      }
+      const ext = file.name.split(".").pop()?.toUpperCase() || "PDF";
+      added.push({
+        id: `tdoc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title: file.name.replace(/\.[^.]+$/, ""),
+        fileType: ext,
+        sizeLabel: formatFileSize(file.size),
+      });
+    }
+
+    if (added.length > 0) {
+      setUploadedDocs((prev) => [...prev, ...added]);
+    }
+    event.target.value = "";
+  };
+
+  const handleRemoveDoc = (docId: string) => {
+    setUploadedDocs((prev) => prev.filter((doc) => doc.id !== docId));
+  };
+
   const onSubmit = (values: ProjectProgressValues) => {
     setServerError(null);
     setSuccessMessage(null);
@@ -69,16 +163,29 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
       return;
     }
 
-    const result = updateGovernmentProjectProgress(project.id, values);
+    const normalizedPhotos = uploadedPhotos.map((photo) => ({
+      ...photo,
+      phaseLabel: `Progres ${values.progress}%`,
+    }));
+
+    const result = updateGovernmentProjectProgress(project.id, values, {
+      photos: normalizedPhotos,
+      documents: uploadedDocs,
+    });
+
     if (result.error || !result.project) {
       setServerError(result.error ?? "Gagal memperbarui progres proyek.");
       return;
     }
 
     setSuccessMessage(
-      `Progres fisik berhasil diperbarui menjadi ${result.project.progress}% dan tercatat di riwayat proyek.`
+      `Progres fisik berhasil diperbarui menjadi ${result.project.progress}% beserta ${normalizedPhotos.length} foto dokumentasi dan ${uploadedDocs.length} dokumen pendukung.`
     );
+    setUploadedPhotos([]);
+    setUploadedDocs([]);
     reset({
+      title: "",
+      stageLabel: result.project.progress >= 100 ? "Penyelesaian" : "Pelaksanaan",
       progress: Math.min(result.project.progress + 5, 100),
       notes: "",
       evidenceCaption: "",
@@ -95,11 +202,11 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
         >
           <div>
             <h2 className="text-base font-bold text-foreground">
-              Formulir Pembaruan Progres Fisik
+              Formulir Pembaruan Progres &amp; Dokumentasi Lapangan
             </h2>
             <p className="mt-1 text-xs font-medium text-zinc-600">
-              Sesuai aturan transparansi proyek, nilai progres baru tidak dapat lebih rendah dari
-              capaian terakhir ({project.progress}%).
+              Data ini akan tampil pada linimasa &amp; galeri dokumentasi proyek publik. Nilai
+              progres tidak dapat lebih rendah dari capaian terakhir ({project.progress}%).
             </p>
           </div>
 
@@ -126,28 +233,65 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
             </div>
           )}
 
-          <div>
-            <label htmlFor="progress" className="mb-1.5 block text-xs font-bold text-foreground">
-              Progres Fisik Terbaru (%) — Minimal {project.progress}%
-            </label>
-            <Input
-              id="progress"
-              type="number"
-              min={0}
-              max={100}
-              step={1}
-              className="max-w-xs font-bold tabular-nums"
-              {...register("progress")}
-            />
-            {errors.progress && (
-              <p className="mt-1 text-xs font-medium text-primary">{errors.progress.message}</p>
-            )}
-            {isLowerThanCurrent && (
-              <p className="mt-1.5 text-xs font-bold text-primary">
-                Peringatan: Nilai {watchedProgress}% lebih rendah dari progres saat ini (
-                {project.progress}%) dan tidak dapat disimpan.
-              </p>
-            )}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label htmlFor="title" className="mb-1.5 block text-xs font-bold text-foreground">
+                Judul Tahapan / Pembaruan Progres
+              </label>
+              <Input
+                id="title"
+                placeholder="Contoh: Pengecoran Penutup Saluran & Uji Alir Segmen Timur"
+                {...register("title")}
+              />
+              {errors.title && (
+                <p className="mt-1 text-xs font-medium text-primary">{errors.title.message}</p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="progress"
+                className="mb-1.5 block text-xs font-bold text-foreground"
+              >
+                Progres Fisik Terbaru (%) — Minimal {project.progress}%
+              </label>
+              <Input
+                id="progress"
+                type="number"
+                min={0}
+                max={100}
+                step={1}
+                className="font-bold tabular-nums"
+                {...register("progress")}
+              />
+              {errors.progress && (
+                <p className="mt-1 text-xs font-medium text-primary">{errors.progress.message}</p>
+              )}
+              {isLowerThanCurrent && (
+                <p className="mt-1.5 text-xs font-bold text-primary">
+                  Peringatan: Nilai {watchedProgress}% lebih rendah dari progres saat ini (
+                  {project.progress}%) dan tidak dapat disimpan.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="stageLabel"
+                className="mb-1.5 block text-xs font-bold text-foreground"
+              >
+                Fase Pelaksanaan
+              </label>
+              <select
+                id="stageLabel"
+                {...register("stageLabel")}
+                className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              >
+                <option value="Perencanaan">Perencanaan</option>
+                <option value="Pelaksanaan">Pelaksanaan</option>
+                <option value="Penyelesaian">Penyelesaian</option>
+              </select>
+            </div>
           </div>
 
           <div>
@@ -166,19 +310,121 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
             )}
           </div>
 
-          <div>
-            <label
-              htmlFor="evidenceCaption"
-              className="mb-1.5 block text-xs font-bold text-foreground"
-            >
-              Keterangan Dokumentasi Lapangan (Opsional)
-            </label>
-            <Input
-              id="evidenceCaption"
-              placeholder="Contoh: Foto pengecoran segmen timur STA 1+600"
-              {...register("evidenceCaption")}
-            />
+          {/* Upload Multi-Foto Dokumentasi Lapangan */}
+          <div className="space-y-3 rounded-xl border border-border bg-secondary/40 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-foreground">
+                  Upload Foto Dokumentasi Lapangan
+                </p>
+                <p className="mt-0.5 text-xs font-medium text-zinc-600">
+                  Unggah satu atau beberapa foto progres (JPG/PNG/WebP, maks 5 MB per foto).
+                </p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-3.5 py-1.5 text-xs font-medium text-background transition-colors duration-150 hover:bg-zinc-800">
+                <ImagePlus className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>Pilih Foto</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handlePhotoUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
+            {uploadedPhotos.length > 0 && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {uploadedPhotos.map((photo) => (
+                  <div
+                    key={photo.id}
+                    className="overflow-hidden rounded-xl border border-border bg-card"
+                  >
+                    <div className="relative aspect-[16/10] w-full bg-secondary">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={photo.url}
+                        alt={photo.caption}
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePhoto(photo.id)}
+                        className="absolute top-2 right-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-foreground/85 text-background transition-colors duration-150 hover:bg-primary"
+                        aria-label="Hapus foto dokumentasi"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      </button>
+                    </div>
+                    <div className="p-2.5">
+                      <Input
+                        value={photo.caption}
+                        onChange={(event) =>
+                          handlePhotoCaptionChange(photo.id, event.target.value)
+                        }
+                        placeholder="Keterangan foto lapangan..."
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
+
+          {/* Upload Dokumen Pendukung Tahapan */}
+          <div className="space-y-3 rounded-xl border border-border bg-secondary/40 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-foreground">
+                  Dokumen Pendukung Tahapan (Opsional)
+                </p>
+                <p className="mt-0.5 text-xs font-medium text-zinc-600">
+                  Lampirkan Laporan Mingguan, Berita Acara Pemeriksaan (BAPP), atau PHO (maks 5 MB).
+                </p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary">
+                <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>Unggah Dokumen</span>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,.xls,.xlsx"
+                  multiple
+                  onChange={handleDocumentUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
+            {uploadedDocs.length > 0 && (
+              <ul className="space-y-2">
+                {uploadedDocs.map((doc) => (
+                  <li
+                    key={doc.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs"
+                  >
+                    <span className="flex min-w-0 items-center gap-2 font-medium text-foreground">
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={1.75} />
+                      <span className="truncate">{doc.title}</span>
+                      <span className="shrink-0 text-zinc-500">
+                        ({doc.fileType} · {doc.sizeLabel})
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveDoc(doc.id)}
+                      className="text-primary hover:underline"
+                    >
+                      Hapus
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {uploadError && <p className="text-xs font-medium text-primary">{uploadError}</p>}
 
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
             <Link
@@ -194,33 +440,77 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
           </div>
         </form>
 
-        {/* Riwayat Progres Terbaru */}
+        {/* Riwayat Progres Tercatat */}
         <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-          <h2 className="text-base font-bold text-foreground">Riwayat Progres Tercatat</h2>
+          <h2 className="text-base font-bold text-foreground">
+            Riwayat Progres &amp; Dokumentasi Tercatat
+          </h2>
           {project.updates.length === 0 ? (
             <p className="mt-3 text-sm font-medium text-zinc-600">
               Belum ada riwayat pembaruan progres pada proyek ini.
             </p>
           ) : (
-            <ol className="mt-4 space-y-3">
+            <ol className="mt-4 space-y-4">
               {project.updates.map((update) => (
                 <li
                   key={update.id}
                   className="rounded-xl border border-border bg-background p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-full bg-foreground px-2.5 py-0.5 text-xs font-bold text-background tabular-nums">
-                      {update.progress}%
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-foreground px-2.5 py-0.5 text-xs font-bold text-background tabular-nums">
+                        {update.progress}%
+                      </span>
+                      <span className="rounded-full border border-border bg-secondary px-2.5 py-0.5 text-[11px] font-medium text-zinc-700">
+                        {update.stageLabel}
+                      </span>
+                    </div>
                     <span className="text-xs font-medium text-zinc-600">
                       {formatDateId(update.createdAt)} · {update.updatedByName}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm font-medium text-foreground">{update.notes}</p>
-                  {update.evidenceCaption && (
-                    <p className="mt-1 text-xs font-medium text-zinc-600">
-                      Dokumentasi: {update.evidenceCaption}
-                    </p>
+
+                  <p className="mt-2 text-sm font-bold text-foreground">{update.title}</p>
+                  <p className="mt-1 text-sm font-medium leading-relaxed text-zinc-700">
+                    {update.notes}
+                  </p>
+
+                  {update.photos.length > 0 && (
+                    <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                      {update.photos.map((photo) => (
+                        <figure
+                          key={photo.id}
+                          className="overflow-hidden rounded-xl border border-border bg-card"
+                        >
+                          <div className="aspect-[16/10] w-full bg-secondary">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={photo.url}
+                              alt={photo.caption}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <figcaption className="truncate px-2 py-1.5 text-[11px] font-medium text-zinc-600">
+                            {photo.caption}
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  )}
+
+                  {update.documents.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {update.documents.map((doc) => (
+                        <span
+                          key={doc.id}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/70 px-3 py-1 text-xs font-medium text-foreground"
+                        >
+                          <FileText className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} />
+                          <span>{doc.title}</span>
+                          <span className="text-zinc-500">({doc.sizeLabel})</span>
+                        </span>
+                      ))}
+                    </div>
                   )}
                 </li>
               ))}
@@ -242,16 +532,25 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
               targetProgress={risk.targetProgress}
             />
           </div>
-          <div className="mt-4 border-t border-border pt-3 text-xs font-medium text-zinc-600">
+          <div className="mt-4 space-y-1 border-t border-border pt-3 text-xs font-medium text-zinc-600">
             <p>
               Target jadwal hari ini:{" "}
               <span className="font-bold text-foreground tabular-nums">
                 {Math.round(risk.targetProgress)}%
               </span>
             </p>
-            <p className="mt-1">
+            <p>
               Tenggat kontrak:{" "}
               <span className="font-bold text-foreground">{formatDateId(project.endDate)}</span>
+            </p>
+            <p className="flex items-center gap-1.5 pt-1 text-zinc-700">
+              <Camera className="h-3.5 w-3.5 text-zinc-500" strokeWidth={1.75} />
+              <span>
+                Total foto tercatat:{" "}
+                <strong className="tabular-nums">
+                  {project.updates.reduce((acc, u) => acc + u.photos.length, 0)}
+                </strong>
+              </span>
             </p>
           </div>
         </div>
@@ -299,7 +598,7 @@ export function ProjectProgressForm({ projectId }: { projectId: string }) {
           Kembali ke Detail Proyek
         </Link>
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">
-          Perbarui Progres Fisik
+          Perbarui Progres &amp; Dokumentasi Lapangan
         </h1>
         <p className="mt-1 text-sm font-medium text-zinc-600">
           {project.code} — {project.name}

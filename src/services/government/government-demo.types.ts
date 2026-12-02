@@ -1,18 +1,51 @@
-import type { ProjectStatus } from "@/types/project.types";
+import type {
+  BudgetAllocationCategory,
+  BudgetDocumentItem,
+  BudgetExpenditureRecord,
+  BudgetRevisionRecord,
+  ProjectContractInfo,
+  ProjectLocationDetail,
+  ProjectStakeholder,
+  ProjectStatus,
+  TimelineDocument,
+  TimelinePhoto,
+} from "@/types/project.types";
 import type {
   ReportModerationStatus,
   ReportPriority,
   ReportStatus,
 } from "@/lib/constants/report-status";
 
+export interface GovernmentProjectDocument {
+  id: string;
+  title: string;
+  docType: "Proposal Proyek" | "Dokumen Kontrak" | "DED / Teknis" | "Adendum" | "Lainnya";
+  fileName: string;
+  fileSizeLabel: string;
+  publishedAt: string;
+  summary: string;
+  fileDataUrl?: string;
+}
+
 export interface GovernmentProjectUpdate {
   id: string;
   projectId: string;
+  title: string;
+  stageLabel: "Perencanaan" | "Pelaksanaan" | "Penyelesaian";
   progress: number;
   notes: string;
   evidenceCaption?: string;
+  photos: TimelinePhoto[];
+  documents: TimelineDocument[];
   updatedByName: string;
   createdAt: string;
+}
+
+export interface GovernmentProjectBudgetData {
+  categories: BudgetAllocationCategory[];
+  expenditures: BudgetExpenditureRecord[];
+  documents: BudgetDocumentItem[];
+  revisions: BudgetRevisionRecord[];
 }
 
 export interface GovernmentProject {
@@ -36,6 +69,12 @@ export interface GovernmentProject {
   imageUrl: string;
   isPlanned: boolean;
   updatedAt: string;
+  scopeOfWork: string[];
+  stakeholders: ProjectStakeholder[];
+  contract: ProjectContractInfo;
+  locationDetail: ProjectLocationDetail;
+  supportingDocuments: GovernmentProjectDocument[];
+  budgetData: GovernmentProjectBudgetData;
   updates: GovernmentProjectUpdate[];
 }
 

@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import {
   AlertTriangle,
   ArrowLeft,
   Building2,
   Calendar,
+  CheckCircle2,
   Clock,
+  FileText,
   MapPin,
   Pencil,
   ShieldAlert,
@@ -113,21 +114,21 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Edit Proyek
+            Edit Proyek &amp; Dokumen
           </Link>
           <Link
             href={`/government/projects/${project.id}/budget`}
             className={buttonVariants({ variant: "dark", size: "sm" })}
           >
             <Wallet className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Perbarui Anggaran
+            Kelola Anggaran
           </Link>
           <Link
             href={`/government/projects/${project.id}/progress`}
             className={buttonVariants({ size: "sm" })}
           >
             <TrendingUp className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Perbarui Progres
+            Perbarui Progres &amp; Foto
           </Link>
         </div>
       </div>
@@ -169,7 +170,7 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
 
       {/* Main Grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Left 2 columns: Progress, Budget, History */}
+        {/* Left 2 columns */}
         <div className="space-y-6 lg:col-span-2">
           {/* Progress & Budget Summary */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -180,7 +181,7 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
                   href={`/government/projects/${project.id}/progress`}
                   className="text-xs font-medium text-primary hover:underline"
                 >
-                  Perbarui
+                  Perbarui &amp; Upload Foto
                 </Link>
               </div>
               <p className="mt-3 text-3xl font-bold text-foreground tabular-nums">
@@ -201,7 +202,7 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
                   href={`/government/projects/${project.id}/budget`}
                   className="text-xs font-medium text-primary hover:underline"
                 >
-                  Perbarui
+                  Kelola Rincian
                 </Link>
               </div>
               <p
@@ -236,23 +237,166 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
             </section>
           </div>
 
-          {/* Description */}
-          <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-            <h2 className="text-base font-bold text-foreground">Lingkup Pekerjaan</h2>
-            <p className="mt-2 text-sm font-medium leading-relaxed text-zinc-700">
-              {project.description}
-            </p>
+          {/* Deskripsi, Lingkup Pekerjaan & Pihak Terlibat */}
+          <section className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-6">
+            <div>
+              <h2 className="text-base font-bold text-foreground">Deskripsi &amp; Lingkup Pekerjaan</h2>
+              <p className="mt-2 text-sm font-medium leading-relaxed text-zinc-700">
+                {project.description}
+              </p>
+            </div>
+
+            {project.scopeOfWork.length > 0 && (
+              <div className="border-t border-border pt-4">
+                <h3 className="text-xs font-bold text-foreground">Poin Lingkup Pekerjaan</h3>
+                <ul className="mt-2.5 space-y-2">
+                  {project.scopeOfWork.map((item, idx) => (
+                    <li
+                      key={idx}
+                      className="flex items-start gap-2 text-sm font-medium text-zinc-700"
+                    >
+                      <CheckCircle2
+                        className="mt-0.5 h-4 w-4 shrink-0 text-foreground"
+                        strokeWidth={1.75}
+                      />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {project.stakeholders.length > 0 && (
+              <div className="border-t border-border pt-4">
+                <h3 className="text-xs font-bold text-foreground">Pihak yang Terlibat</h3>
+                <dl className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {project.stakeholders.map((party) => (
+                    <div
+                      key={`${party.role}-${party.name}`}
+                      className="rounded-xl border border-border bg-secondary/45 px-3.5 py-2.5"
+                    >
+                      <dt className="text-[11px] font-medium text-zinc-600">{party.role}</dt>
+                      <dd className="mt-0.5 text-xs font-bold text-foreground">{party.name}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
           </section>
 
-          {/* Riwayat Pembaruan Proyek */}
+          {/* Dokumen Pendukung Proyek (Proposal, RAB, Kontrak) */}
+          <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-foreground">
+                  Dokumen Pendukung Proyek
+                </h2>
+                <p className="mt-0.5 text-xs font-medium text-zinc-600">
+                  Proposal proyek, dokumen kontrak, dan berkas teknis yang tampil di halaman publik.
+                </p>
+              </div>
+              <Link
+                href={`/government/projects/${project.id}/edit`}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Kelola Dokumen
+              </Link>
+            </div>
+
+            {project.supportingDocuments.length === 0 ? (
+              <p className="mt-3 text-xs font-medium text-zinc-600">
+                Belum ada dokumen pendukung. Klik Kelola Dokumen untuk mengunggah Proposal Proyek
+                atau kontrak.
+              </p>
+            ) : (
+              <ul className="mt-4 space-y-2.5">
+                {project.supportingDocuments.map((doc) => (
+                  <li
+                    key={doc.id}
+                    className="flex items-start gap-3 rounded-xl border border-border bg-background p-3.5"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-50 text-primary">
+                      <FileText className="h-4 w-4" strokeWidth={1.75} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-bold text-foreground">{doc.title}</p>
+                        <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[11px] font-medium text-zinc-700">
+                          {doc.docType}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs font-medium text-zinc-600">
+                        {doc.fileName} · {doc.fileSizeLabel} · {formatDateId(doc.publishedAt)}
+                      </p>
+                      <p className="mt-1 text-xs font-medium text-zinc-700">{doc.summary}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Ringkasan Rincian Kategori Anggaran & Termin */}
+          <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-foreground">
+                  Rincian Pos Anggaran &amp; Serapan
+                </h2>
+                <p className="mt-0.5 text-xs font-medium text-zinc-600">
+                  {project.budgetData.categories.length} pos belanja ·{" "}
+                  {project.budgetData.expenditures.length} catatan pencairan ·{" "}
+                  {project.budgetData.documents.length} dokumen keuangan
+                </p>
+              </div>
+              <Link
+                href={`/government/projects/${project.id}/budget`}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Edit Anggaran &amp; Termin
+              </Link>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {project.budgetData.categories.map((cat) => {
+                const catRate = cat.allocated > 0 ? (cat.realized / cat.allocated) * 100 : 0;
+                return (
+                  <div
+                    key={cat.id}
+                    className="rounded-xl border border-border bg-background p-3.5"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                      <span className="font-bold text-foreground">{cat.name}</span>
+                      <span className="font-mono font-bold text-zinc-700 tabular-nums">
+                        {formatCurrencyFull(cat.realized)} / {formatCurrencyFull(cat.allocated)} (
+                        {formatPercentage(catRate, 1)})
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                      <div
+                        className={
+                          catRate > 100
+                            ? "h-full rounded-full bg-primary"
+                            : "h-full rounded-full bg-foreground"
+                        }
+                        style={{ width: `${Math.min(catRate, 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Riwayat Pembaruan Proyek & Galeri Foto */}
           <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
             <div className="mb-4 flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-bold text-foreground">
-                  Riwayat Pembaruan Proyek
+                  Riwayat Pembaruan Progres &amp; Dokumentasi
                 </h2>
                 <p className="mt-0.5 text-xs font-medium text-zinc-600">
-                  Log kronologis pembaruan progres fisik dan penyesuaian anggaran.
+                  Log kronologis capaian fisik, foto lapangan, dan dokumen tahapan.
                 </p>
               </div>
               <span className="text-xs font-medium text-zinc-600 tabular-nums">
@@ -271,7 +415,7 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
                   Belum ada riwayat pembaruan
                 </p>
                 <p className="mt-1 text-xs font-medium text-zinc-600">
-                  Tambahkan pembaruan progres fisik pertama untuk mencatat perkembangan proyek ini.
+                  Tambahkan pembaruan progres fisik beserta foto dokumentasi lapangan.
                 </p>
               </div>
             ) : (
@@ -282,20 +426,59 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
                     className="relative rounded-xl border border-border bg-background p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center rounded-full bg-foreground px-2.5 py-0.5 text-xs font-bold text-background tabular-nums">
-                        Progres {update.progress}%
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center rounded-full bg-foreground px-2.5 py-0.5 text-xs font-bold text-background tabular-nums">
+                          Progres {update.progress}%
+                        </span>
+                        <span className="rounded-full border border-border bg-secondary px-2.5 py-0.5 text-[11px] font-medium text-zinc-700">
+                          {update.stageLabel}
+                        </span>
+                      </div>
                       <span className="text-xs font-medium text-zinc-600">
                         {formatDateId(update.createdAt)} · {update.updatedByName}
                       </span>
                     </div>
-                    <p className="mt-2.5 text-sm font-medium leading-relaxed text-foreground">
+                    <p className="mt-2 text-sm font-bold text-foreground">{update.title}</p>
+                    <p className="mt-1 text-sm font-medium leading-relaxed text-zinc-700">
                       {update.notes}
                     </p>
-                    {update.evidenceCaption && (
-                      <p className="mt-1.5 text-xs font-medium text-zinc-600">
-                        Bukti lapangan: {update.evidenceCaption}
-                      </p>
+
+                    {update.photos.length > 0 && (
+                      <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                        {update.photos.map((photo) => (
+                          <figure
+                            key={photo.id}
+                            className="overflow-hidden rounded-xl border border-border bg-card"
+                          >
+                            <div className="aspect-[16/10] w-full bg-secondary">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={photo.url}
+                                alt={photo.caption}
+                                className="h-full w-full object-cover"
+                              />
+                            </div>
+                            <figcaption className="truncate px-2 py-1.5 text-[11px] font-medium text-zinc-600">
+                              {photo.caption}
+                            </figcaption>
+                          </figure>
+                        ))}
+                      </div>
+                    )}
+
+                    {update.documents.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {update.documents.map((doc) => (
+                          <span
+                            key={doc.id}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/70 px-3 py-1 text-xs font-medium text-foreground"
+                          >
+                            <FileText className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} />
+                            <span>{doc.title}</span>
+                            <span className="text-zinc-500">({doc.sizeLabel})</span>
+                          </span>
+                        ))}
+                      </div>
                     )}
                   </li>
                 ))}
@@ -304,16 +487,15 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
           </section>
         </div>
 
-        {/* Right column: Photo, Metadata & Linked Reports */}
+        {/* Right column: Photo, Contract Metadata & Linked Reports */}
         <div className="space-y-6">
           <div className="overflow-hidden rounded-2xl border border-border bg-card">
-            <div className="relative aspect-[16/10] w-full bg-secondary">
-              <Image
+            <div className="aspect-[16/10] w-full bg-secondary">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
                 src={project.imageUrl}
                 alt={project.name}
-                fill
-                className="object-cover"
-                sizes="(max-width: 1024px) 100vw, 33vw"
+                className="h-full w-full object-cover"
               />
             </div>
             <div className="space-y-3 p-5 text-sm">
@@ -327,6 +509,26 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
                   <p className="font-bold text-foreground">{project.contractor}</p>
                 </div>
               </div>
+
+              {project.contract?.contractNumber && (
+                <div className="flex items-start gap-2.5">
+                  <FileText
+                    className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500"
+                    strokeWidth={1.75}
+                  />
+                  <div>
+                    <p className="text-xs font-medium text-zinc-600">Nomor Kontrak</p>
+                    <p className="font-mono text-xs font-bold text-foreground tabular-nums">
+                      {project.contract.contractNumber}
+                    </p>
+                    {project.contract.procurementMethod && (
+                      <p className="text-xs font-medium text-zinc-600">
+                        {project.contract.procurementMethod}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-start gap-2.5">
                 <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" strokeWidth={1.75} />
@@ -352,8 +554,13 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
               <div className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" strokeWidth={1.75} />
                 <div>
-                  <p className="text-xs font-medium text-zinc-600">Koordinat Lokasi</p>
-                  <p className="font-mono text-xs font-bold text-foreground tabular-nums">
+                  <p className="text-xs font-medium text-zinc-600">Lokasi &amp; Koordinat</p>
+                  {project.locationDetail?.addressOrArea && (
+                    <p className="text-xs font-bold text-foreground">
+                      {project.locationDetail.addressOrArea}
+                    </p>
+                  )}
+                  <p className="font-mono text-xs font-medium text-zinc-600 tabular-nums">
                     {project.latitude.toFixed(4)}, {project.longitude.toFixed(4)}
                   </p>
                 </div>
