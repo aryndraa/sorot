@@ -99,6 +99,10 @@
   background-color: var(--card);
 }
 
+.leaflet-container .leaflet-interactive:focus {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
