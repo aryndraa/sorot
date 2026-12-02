@@ -13,6 +13,7 @@ export const MOCK_USER_PROFILE: UserProfileSummary = {
   email: "warga.demo@sorot.id",
   region: "Kota Denpasar",
   initials: "NA",
+  joinedAt: "2026-08-14",
 };
 
 export const MOCK_USER_REPORTS: UserReportSummary[] = [

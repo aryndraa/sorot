@@ -38,6 +38,7 @@ export interface UserProfileSummary {
   email: string;
   region: string;
   initials: string;
+  joinedAt?: string;
 }
 
 export interface UserDashboardData {
