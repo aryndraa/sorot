@@ -10,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 const PUBLIC_NAV_ITEMS = [
   { label: "Beranda", href: "/" },
   { label: "Proyek", href: "/projects" },
+  { label: "Planned", href: "/planned" },
   { label: "Alokasi Dana", href: "/#alokasi-dana" },
   { label: "Peta Bali", href: "/map" },
   { label: "Berita", href: "/#berita" },
