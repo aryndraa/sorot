@@ -95,6 +95,11 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
   const [activeTab, setActiveTab] = React.useState<DetailTab>("overview");
   const [failedMediaIds, setFailedMediaIds] = React.useState<Record<string, boolean>>({});
 
+  const isPlannedProject = project.isPlanned || project.status === "planned";
+  const plannedBudgetYear = project.startDate
+    ? String(new Date(project.startDate).getFullYear())
+    : "Belum tersedia";
+
   const clampedProgress = Math.min(Math.max(project.progress, 0), 100);
   const absorptionRate =
     project.budgetCeiling > 0 ? (project.realization / project.budgetCeiling) * 100 : null;
@@ -171,60 +176,87 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
             </span>
           </div>
 
-          {/* C. Progress Summary (all 4 slots preserved without fabricating target values) */}
-          <div className="space-y-2.5 rounded-2xl bg-muted/60 p-3.5">
-            <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-              <div>
-                <p className="text-[11px] text-muted-foreground">Progres Aktual</p>
-                <p className="mt-0.5 font-mono text-sm font-bold text-foreground tabular-nums">
-                  {formatPercentage(clampedProgress, clampedProgress % 1 === 0 ? 0 : 1)}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] text-muted-foreground">Target Progres</p>
-                <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-                  {availability.hasTargetProgress ? "-" : "Belum tersedia"}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] text-muted-foreground">Selisih Progres</p>
-                <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-                  {availability.hasTargetProgress ? "-" : "Belum tersedia"}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] text-muted-foreground">Status Jadwal</p>
-                <p
-                  className={cn(
-                    "mt-0.5 text-xs font-semibold",
-                    project.status === "delayed" ? "text-primary" : "text-foreground"
-                  )}
-                >
-                  {delayStatusLabel}
-                </p>
+          {/* C. Planning Summary (for Planned) or Progress Summary (for Active/Completed) */}
+          {isPlannedProject ? (
+            <div className="space-y-2 rounded-2xl bg-muted/60 p-3.5">
+              <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+                <div>
+                  <p className="text-[11px] text-muted-foreground">Status Tahapan</p>
+                  <p className="mt-0.5 text-xs font-bold text-foreground">
+                    Dalam Perencanaan
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground">Tahun Anggaran</p>
+                  <p className="mt-0.5 font-mono text-xs font-bold text-foreground tabular-nums">
+                    TA {plannedBudgetYear}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground">Pelaksanaan Fisik</p>
+                  <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                    Belum dimulai
+                  </p>
+                </div>
               </div>
             </div>
+          ) : (
+            <div className="space-y-2.5 rounded-2xl bg-muted/60 p-3.5">
+              <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                <div>
+                  <p className="text-[11px] text-muted-foreground">Progres Aktual</p>
+                  <p className="mt-0.5 font-mono text-sm font-bold text-foreground tabular-nums">
+                    {formatPercentage(clampedProgress, clampedProgress % 1 === 0 ? 0 : 1)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground">Target Progres</p>
+                  <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                    {availability.hasTargetProgress ? "-" : "Belum tersedia"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground">Selisih Progres</p>
+                  <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                    {availability.hasTargetProgress ? "-" : "Belum tersedia"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground">Status Jadwal</p>
+                  <p
+                    className={cn(
+                      "mt-0.5 text-xs font-semibold",
+                      project.status === "delayed" ? "text-primary" : "text-foreground"
+                    )}
+                  >
+                    {delayStatusLabel}
+                  </p>
+                </div>
+              </div>
 
-            <div
-              className="h-2 w-full overflow-hidden rounded-full bg-background"
-              role="progressbar"
-              aria-label="Progres fisik aktual proyek"
-              aria-valuenow={Math.round(clampedProgress)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
               <div
-                className={cn("h-full rounded-full transition-all duration-500", progressBarClass)}
-                style={{ width: `${clampedProgress}%` }}
-              />
+                className="h-2 w-full overflow-hidden rounded-full bg-background"
+                role="progressbar"
+                aria-label="Progres fisik aktual proyek"
+                aria-valuenow={Math.round(clampedProgress)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className={cn("h-full rounded-full transition-all duration-500", progressBarClass)}
+                  style={{ width: `${clampedProgress}%` }}
+                />
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <div className="flex flex-col justify-between gap-4 rounded-2xl bg-muted p-4 lg:col-span-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-[11px] font-medium text-muted-foreground">Pagu Anggaran</p>
+              <p className="text-[11px] font-medium text-muted-foreground">
+                {isPlannedProject ? "Pagu Rencana" : "Pagu Anggaran"}
+              </p>
               <p className="mt-0.5 font-mono text-base font-bold text-foreground tabular-nums">
                 {project.budgetCeiling > 0
                   ? formatCurrencyCompact(project.budgetCeiling)
@@ -232,9 +264,15 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-muted-foreground">Serapan Dana</p>
+              <p className="text-[11px] font-medium text-muted-foreground">
+                {isPlannedProject ? "Tahun Anggaran" : "Serapan Dana"}
+              </p>
               <p className="mt-0.5 font-mono text-base font-bold text-foreground tabular-nums">
-                {absorptionRate !== null ? formatPercentage(absorptionRate, 1) : "Belum tersedia"}
+                {isPlannedProject
+                  ? `TA ${plannedBudgetYear}`
+                  : absorptionRate !== null
+                    ? formatPercentage(absorptionRate, 1)
+                    : "Belum tersedia"}
               </p>
             </div>
           </div>
@@ -500,7 +538,38 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
       {activeTab === "budget" && (
         <section aria-label="Anggaran dan serapan" className="space-y-6">
           <div className="rounded-2xl border border-border bg-card p-6">
-            {project.budgetCeiling <= 0 && project.realization <= 0 ? (
+            {isPlannedProject ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Pagu Anggaran Rencana</p>
+                    <p className="mt-1 font-mono text-xl font-bold text-foreground tabular-nums">
+                      {project.budgetCeiling > 0
+                        ? formatCurrencyFull(project.budgetCeiling)
+                        : "Belum tersedia"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Tahun Anggaran</p>
+                    <p className="mt-1 font-mono text-xl font-bold text-foreground tabular-nums">
+                      TA {plannedBudgetYear}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Sumber Dana</p>
+                    <p className="mt-1 text-sm font-semibold text-foreground">
+                      {availability.hasFundingSource
+                        ? project.fundingSource
+                        : "Informasi belum tersedia"}
+                    </p>
+                  </div>
+                </div>
+                <p className="rounded-xl border border-dashed border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
+                  Proyek masih berada pada tahap perencanaan sehingga belum memasuki tahap
+                  pencairan atau realisasi anggaran.
+                </p>
+              </div>
+            ) : project.budgetCeiling <= 0 && project.realization <= 0 ? (
               <SectionEmptyState
                 icon={FileText}
                 title="Data anggaran belum tersedia"
@@ -601,29 +670,33 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-heading text-lg font-bold text-foreground">
-                Progres Pelaksanaan Fisik
+                {isPlannedProject ? "Informasi Perencanaan" : "Progres Pelaksanaan Fisik"}
               </h2>
               <p className="text-xs text-muted-foreground">
-                Data capaian progres aktual langsung dari catatan proyek di database.
+                {isPlannedProject
+                  ? "Proyek ini masih berada dalam tahap perencanaan dan belum memasuki pelaksanaan fisik."
+                  : "Data capaian progres aktual langsung dari catatan proyek di database."}
               </p>
             </div>
             <ProjectStatusBadge status={project.status} />
           </div>
 
-          <div className="space-y-2 rounded-xl bg-muted p-4">
-            <div className="flex items-baseline justify-between text-xs">
-              <span className="font-medium text-muted-foreground">Progres Fisik Aktual</span>
-              <span className="font-mono text-lg font-bold text-foreground tabular-nums">
-                {formatPercentage(clampedProgress, clampedProgress % 1 === 0 ? 0 : 1)}
-              </span>
+          {!isPlannedProject && (
+            <div className="space-y-2 rounded-xl bg-muted p-4">
+              <div className="flex items-baseline justify-between text-xs">
+                <span className="font-medium text-muted-foreground">Progres Fisik Aktual</span>
+                <span className="font-mono text-lg font-bold text-foreground tabular-nums">
+                  {formatPercentage(clampedProgress, clampedProgress % 1 === 0 ? 0 : 1)}
+                </span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-background">
+                <div
+                  className={cn("h-full rounded-full", progressBarClass)}
+                  style={{ width: `${clampedProgress}%` }}
+                />
+              </div>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-background">
-              <div
-                className={cn("h-full rounded-full", progressBarClass)}
-                style={{ width: `${clampedProgress}%` }}
-              />
-            </div>
-          </div>
+          )}
 
           <dl className="grid grid-cols-1 gap-4 pt-1 text-xs sm:grid-cols-2 lg:grid-cols-4">
             <div>
@@ -704,8 +777,16 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
           ) : updates.length === 0 ? (
             <SectionEmptyState
               icon={Clock}
-              title="Belum ada riwayat pembaruan proyek"
-              description="Instansi pelaksana belum mencatat pembaruan progres berkala untuk proyek ini."
+              title={
+                isPlannedProject
+                  ? "Proyek masih dalam tahap perencanaan"
+                  : "Belum ada riwayat pembaruan proyek"
+              }
+              description={
+                isPlannedProject
+                  ? "Riwayat pelaksanaan fisik belum tersedia karena proyek ini belum dimulai."
+                  : "Instansi pelaksana belum mencatat pembaruan progres berkala untuk proyek ini."
+              }
             />
           ) : (
             <ol className="space-y-3">

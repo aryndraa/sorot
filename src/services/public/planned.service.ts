@@ -1,4 +1,3 @@
-import { MOCK_PROJECTS } from "@/lib/constants/mock-projects";
 import type { PublicProjectSummary } from "@/types/project.types";
 
 export type PlannedSortOption =
@@ -9,20 +8,22 @@ export type PlannedSortOption =
 
 export interface PlannedProjectsFilter {
   q?: string;
+  year?: string;
   region?: string;
   category?: string;
   sort?: PlannedSortOption;
 }
 
-export interface PlannedYearBreakdown {
-  year: string;
+export interface PlannedRegionBreakdown {
+  region: string;
   count: number;
 }
 
 export interface PlannedProjectsSummary {
   totalPlanned: number;
-  totalEstimatedBudget: number;
-  byYear: PlannedYearBreakdown[];
+  totalBudgetCeiling: number | null;
+  regionDistribution: PlannedRegionBreakdown[];
+  budgetYears: string[];
 }
 
 export interface PlannedProjectsResult {
@@ -45,15 +46,10 @@ export function normalizePlannedSortOption(sort?: string): PlannedSortOption {
   return "newest";
 }
 
-export function getPlannedBudgetYear(project: PublicProjectSummary): string {
+export function getPlannedBudgetYear(project: PublicProjectSummary): string | null {
+  if (!project.startDate) return null;
   const year = new Date(project.startDate).getFullYear();
-  return Number.isNaN(year) ? "2027" : String(year);
-}
-
-export function getAllPlannedSourceProjects(
-  sourceProjects: PublicProjectSummary[] = MOCK_PROJECTS
-): PublicProjectSummary[] {
-  return sourceProjects.filter((project) => project.isPlanned || project.status === "planned");
+  return Number.isNaN(year) ? null : String(year);
 }
 
 function matchesSearchQuery(project: PublicProjectSummary, query: string): boolean {
@@ -72,19 +68,38 @@ function matchesSearchQuery(project: PublicProjectSummary, query: string): boole
   return searchableFields.some((field) => field.toLowerCase().includes(normalized));
 }
 
+export function getDynamicPlannedFilterOptions(projects: PublicProjectSummary[]) {
+  const years = new Set<string>();
+  const regions = new Set<string>();
+  const categories = new Set<string>();
+
+  for (const project of projects) {
+    const budgetYear = getPlannedBudgetYear(project);
+    if (budgetYear) years.add(budgetYear);
+    if (project.region && project.region !== "Belum tersedia") regions.add(project.region);
+    if (project.category && project.category !== "Belum tersedia") categories.add(project.category);
+  }
+
+  return {
+    years: Array.from(years).sort((a, b) => Number(a) - Number(b)),
+    regions: Array.from(regions).sort((a, b) => a.localeCompare(b, "id")),
+    categories: Array.from(categories).sort((a, b) => a.localeCompare(b, "id")),
+  };
+}
+
 /**
- * Filters and sorts planned development projects by search query, region, and category,
- * and computes summary statistics directly from the available planned dataset.
+ * Filters and sorts planned projects fetched from Supabase,
+ * and computes summary statistics directly from that dataset.
  */
 export function getPlannedProjects(
-  filter: PlannedProjectsFilter = {},
-  sourceProjects: PublicProjectSummary[] = MOCK_PROJECTS
+  filter: PlannedProjectsFilter,
+  sourceProjects: PublicProjectSummary[]
 ): PlannedProjectsResult {
-  const { q = "", region = "all", category = "all", sort = "newest" } = filter;
-  const allPlanned = getAllPlannedSourceProjects(sourceProjects);
+  const { q = "", year = "all", region = "all", category = "all", sort = "newest" } = filter;
 
-  const filtered = allPlanned.filter((project) => {
+  const filtered = sourceProjects.filter((project) => {
     if (!matchesSearchQuery(project, q)) return false;
+    if (year !== "all" && getPlannedBudgetYear(project) !== year) return false;
     if (region !== "all" && project.region !== region) return false;
     if (category !== "all" && project.category !== category) return false;
     return true;
@@ -104,23 +119,36 @@ export function getPlannedProjects(
     }
   });
 
-  const yearCounts = new Map<string, number>();
-  for (const project of allPlanned) {
+  const regionCounts = new Map<string, number>();
+  const yearSet = new Set<string>();
+  let hasPositiveBudget = false;
+  let totalBudget = 0;
+
+  for (const project of sourceProjects) {
+    const reg = project.region || "Belum tersedia";
+    regionCounts.set(reg, (regionCounts.get(reg) ?? 0) + 1);
+
     const budgetYear = getPlannedBudgetYear(project);
-    yearCounts.set(budgetYear, (yearCounts.get(budgetYear) ?? 0) + 1);
+    if (budgetYear) yearSet.add(budgetYear);
+
+    if (project.budgetCeiling > 0) {
+      hasPositiveBudget = true;
+      totalBudget += project.budgetCeiling;
+    }
   }
 
-  const byYear: PlannedYearBreakdown[] = Array.from(yearCounts.entries())
-    .sort((a, b) => Number(a[0]) - Number(b[0]))
-    .map(([yr, count]) => ({ year: yr, count }));
+  const regionDistribution: PlannedRegionBreakdown[] = Array.from(regionCounts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "id"))
+    .map(([reg, count]) => ({ region: reg, count }));
 
   return {
     items: sorted,
-    totalAllPlanned: allPlanned.length,
+    totalAllPlanned: sourceProjects.length,
     summary: {
-      totalPlanned: allPlanned.length,
-      totalEstimatedBudget: allPlanned.reduce((sum, item) => sum + item.budgetCeiling, 0),
-      byYear,
+      totalPlanned: sourceProjects.length,
+      totalBudgetCeiling: hasPositiveBudget ? totalBudget : null,
+      regionDistribution,
+      budgetYears: Array.from(yearSet).sort((a, b) => Number(a) - Number(b)),
     },
   };
 }

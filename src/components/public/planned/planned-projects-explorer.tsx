@@ -7,14 +7,16 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   CalendarClock,
+  FolderOpen,
+  MapPin,
   RotateCcw,
   Search,
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { BALI_REGIONS, PROJECT_CATEGORIES } from "@/lib/constants/project-status";
 import { formatCurrencyCompact } from "@/lib/helpers/format-currency";
 import {
+  getDynamicPlannedFilterOptions,
   getPlannedBudgetYear,
   getPlannedProjects,
   type PlannedProjectsFilter,
@@ -24,16 +26,20 @@ import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import type { PublicProjectSummary } from "@/types/project.types";
 
+const FALLBACK_PROJECT_IMAGE = "/assets/images/hero-bali-infra.jpg";
+
 const SORT_OPTIONS: { value: PlannedSortOption; label: string }[] = [
   { value: "newest", label: "Terbaru" },
   { value: "oldest", label: "Terlama" },
-  { value: "budget_desc", label: "Estimasi Terbesar" },
-  { value: "budget_asc", label: "Estimasi Terkecil" },
+  { value: "budget_desc", label: "Pagu Terbesar" },
+  { value: "budget_asc", label: "Pagu Terkecil" },
 ];
 
 interface PlannedProjectsExplorerProps {
   projects: PublicProjectSummary[];
-  initialFilter: Required<Pick<PlannedProjectsFilter, "q" | "region" | "category" | "sort">>;
+  initialFilter: Required<
+    Pick<PlannedProjectsFilter, "q" | "year" | "region" | "category" | "sort">
+  >;
 }
 
 const SELECT_CLASSES =
@@ -47,14 +53,28 @@ export function PlannedProjectsExplorer({
   const pathname = usePathname();
 
   const [query, setQuery] = React.useState(initialFilter.q);
+  const [year, setYear] = React.useState(initialFilter.year);
   const [region, setRegion] = React.useState(initialFilter.region);
   const [category, setCategory] = React.useState(initialFilter.category);
   const [sort, setSort] = React.useState<PlannedSortOption>(initialFilter.sort);
+  const [failedImageIds, setFailedImageIds] = React.useState<Record<string, boolean>>({});
+
+  const filterOptions = React.useMemo(
+    () => getDynamicPlannedFilterOptions(projects),
+    [projects]
+  );
 
   const syncUrl = React.useCallback(
-    (next: { q: string; region: string; category: string; sort: PlannedSortOption }) => {
+    (next: {
+      q: string;
+      year: string;
+      region: string;
+      category: string;
+      sort: PlannedSortOption;
+    }) => {
       const params = new URLSearchParams();
       if (next.q.trim()) params.set("q", next.q.trim());
+      if (next.year !== "all") params.set("year", next.year);
       if (next.region !== "all") params.set("region", next.region);
       if (next.category !== "all") params.set("category", next.category);
       if (next.sort !== "newest") params.set("sort", next.sort);
@@ -66,15 +86,23 @@ export function PlannedProjectsExplorer({
   );
 
   const updateFilter = (
-    patch: Partial<{ q: string; region: string; category: string; sort: PlannedSortOption }>
+    patch: Partial<{
+      q: string;
+      year: string;
+      region: string;
+      category: string;
+      sort: PlannedSortOption;
+    }>
   ) => {
     const next = {
       q: patch.q ?? query,
+      year: patch.year ?? year,
       region: patch.region ?? region,
       category: patch.category ?? category,
       sort: patch.sort ?? sort,
     };
     setQuery(next.q);
+    setYear(next.year);
     setRegion(next.region);
     setCategory(next.category);
     setSort(next.sort);
@@ -82,7 +110,7 @@ export function PlannedProjectsExplorer({
   };
 
   const handleResetFilters = () => {
-    updateFilter({ q: "", region: "all", category: "all", sort: "newest" });
+    updateFilter({ q: "", year: "all", region: "all", category: "all", sort: "newest" });
   };
 
   const result = React.useMemo(
@@ -90,16 +118,31 @@ export function PlannedProjectsExplorer({
       getPlannedProjects(
         {
           q: query,
+          year,
           region,
           category,
           sort,
         },
         projects
       ),
-    [category, projects, query, region, sort]
+    [category, projects, query, region, sort, year]
   );
 
-  const hasActiveFilters = query.trim() !== "" || region !== "all" || category !== "all";
+  const hasActiveFilters =
+    query.trim() !== "" || year !== "all" || region !== "all" || category !== "all";
+
+  const budgetYearsLabel =
+    result.summary.budgetYears.length > 0
+      ? result.summary.budgetYears.join(", ")
+      : "Belum tersedia";
+
+  const regionSummaryLabel =
+    result.summary.regionDistribution.length > 0
+      ? result.summary.regionDistribution
+          .slice(0, 2)
+          .map((item) => `${item.region.replace("Kabupaten ", "")} (${item.count})`)
+          .join(", ")
+      : "Belum tersedia";
 
   return (
     <div className="space-y-6">
@@ -110,14 +153,16 @@ export function PlannedProjectsExplorer({
             Planned Projects
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Daftar rencana proyek pembangunan publik di Provinsi Bali untuk tahun anggaran
-            mendatang. Proyek pada halaman ini masih berada pada tahap perencanaan dan belum
-            memasuki pelaksanaan konstruksi.
+            Daftar proyek pembangunan publik di Provinsi Bali yang masih berada pada tahap
+            perencanaan dan belum memasuki pelaksanaan konstruksi.
+            {result.summary.budgetYears.length > 0 && (
+              <span> Tahun anggaran terdata: {budgetYearsLabel}.</span>
+            )}
           </p>
         </div>
 
-        {/* B. Planned Project Statistics */}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {/* B. Dynamic Planning Statistics */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="border-t border-dashed border-border pt-3">
             <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
               {result.summary.totalPlanned}
@@ -127,147 +172,184 @@ export function PlannedProjectsExplorer({
 
           <div className="border-t border-dashed border-border pt-3">
             <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {formatCurrencyCompact(result.summary.totalEstimatedBudget)}
+              {result.summary.totalBudgetCeiling !== null
+                ? formatCurrencyCompact(result.summary.totalBudgetCeiling)
+                : "Belum tersedia"}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">Estimasi Total Anggaran</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Total Pagu Rencana (kolom budget_ceiling)
+            </p>
           </div>
 
-          {result.summary.byYear.slice(0, 2).map((item) => (
-            <div key={item.year} className="border-t border-dashed border-border pt-3">
-              <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-                {item.count}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Tahun Anggaran {item.year}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* C. Sticky Search, Filter & Sort Bar */}
-      <section
-        aria-label="Pencarian dan filter rencana proyek"
-        className="sticky top-16 z-40 -mx-4 border-b border-border/80 bg-background/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
-      >
-        <div className="rounded-2xl bg-muted p-3 md:p-3.5">
-          <div className="space-y-2.5">
-            {/* Search & Sort Row */}
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <div className="relative flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => updateFilter({ q: e.target.value })}
-                  placeholder="Cari nama proyek, lokasi, instansi, atau deskripsi..."
-                  aria-label="Cari rencana proyek"
-                  className="h-9 w-full rounded-xl border border-border bg-card pr-9 pl-10 text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                {query && (
-                  <button
-                    type="button"
-                    onClick={() => updateFilter({ q: "" })}
-                    aria-label="Hapus kata kunci pencarian"
-                    className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-
-              <div className="relative sm:w-52">
-                <select
-                  id="planned-sort"
-                  aria-label="Urutkan rencana proyek"
-                  value={sort}
-                  onChange={(e) => updateFilter({ sort: e.target.value as PlannedSortOption })}
-                  className={SELECT_CLASSES}
-                >
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      Urutkan: {option.label}
-                    </option>
-                  ))}
-                </select>
-                <SlidersHorizontal
-                  className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              </div>
-            </div>
-
-            {/* Region & Category Filter Row */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2 overflow-x-auto pb-0.5 sm:grid sm:flex-1 sm:grid-cols-2 sm:overflow-visible sm:pb-0">
-                <div className="min-w-[175px] shrink-0 sm:min-w-0">
-                  <select
-                    id="planned-filter-region"
-                    aria-label="Filter wilayah rencana proyek"
-                    value={region}
-                    onChange={(e) => updateFilter({ region: e.target.value })}
-                    className={SELECT_CLASSES}
-                  >
-                    <option value="all">Semua Wilayah Bali</option>
-                    {BALI_REGIONS.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="min-w-[165px] shrink-0 sm:min-w-0">
-                  <select
-                    id="planned-filter-category"
-                    aria-label="Filter kategori rencana proyek"
-                    value={category}
-                    onChange={(e) => updateFilter({ category: e.target.value })}
-                    className={SELECT_CLASSES}
-                  >
-                    <option value="all">Semua Kategori</option>
-                    {PROJECT_CATEGORIES.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  <span className="font-semibold text-foreground">{result.items.length}</span> dari{" "}
-                  <span className="font-semibold text-foreground">{result.totalAllPlanned}</span>{" "}
-                  rencana
-                </p>
-
-                {hasActiveFilters && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleResetFilters}
-                    className="h-8 gap-1.5 px-3 text-xs"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Reset</span>
-                  </Button>
-                )}
-              </div>
-            </div>
+          <div className="border-t border-dashed border-border pt-3">
+            <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
+              {result.summary.regionDistribution.length > 0
+                ? `${result.summary.regionDistribution.length} wilayah`
+                : "Belum tersedia"}
+            </p>
+            <p className="mt-1 truncate text-xs text-muted-foreground">{regionSummaryLabel}</p>
           </div>
         </div>
       </section>
 
-      {/* D. Planned Project List */}
+      {/* C. Sticky Search & Dynamic Filters */}
+      {projects.length > 0 && (
+        <section
+          aria-label="Pencarian dan filter rencana proyek"
+          className="sticky top-16 z-40 -mx-4 border-b border-border/80 bg-background/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+        >
+          <div className="rounded-2xl bg-muted p-3 md:p-3.5">
+            <div className="space-y-2.5">
+              {/* Search & Sort Row */}
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                <div className="relative flex-1">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => updateFilter({ q: e.target.value })}
+                    placeholder="Cari nama proyek, kode, instansi, atau wilayah..."
+                    aria-label="Cari rencana proyek"
+                    className="h-9 w-full rounded-xl border border-border bg-card pr-9 pl-10 text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      onClick={() => updateFilter({ q: "" })}
+                      aria-label="Hapus kata kunci pencarian"
+                      className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="relative sm:w-52">
+                  <select
+                    id="planned-sort"
+                    aria-label="Urutkan rencana proyek"
+                    value={sort}
+                    onChange={(e) => updateFilter({ sort: e.target.value as PlannedSortOption })}
+                    className={SELECT_CLASSES}
+                  >
+                    {SORT_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        Urutkan: {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <SlidersHorizontal
+                    className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+
+              {/* Dynamic Year, Region & Category Filters */}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2 overflow-x-auto pb-0.5 sm:grid sm:flex-1 sm:grid-cols-3 sm:overflow-visible sm:pb-0">
+                  <div className="min-w-[140px] shrink-0 sm:min-w-0">
+                    <select
+                      id="planned-filter-year"
+                      aria-label="Filter tahun anggaran"
+                      value={year}
+                      onChange={(e) => updateFilter({ year: e.target.value })}
+                      className={SELECT_CLASSES}
+                    >
+                      <option value="all">Semua Tahun</option>
+                      {filterOptions.years.map((yr) => (
+                        <option key={yr} value={yr}>
+                          TA {yr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="min-w-[175px] shrink-0 sm:min-w-0">
+                    <select
+                      id="planned-filter-region"
+                      aria-label="Filter wilayah rencana proyek"
+                      value={region}
+                      onChange={(e) => updateFilter({ region: e.target.value })}
+                      className={SELECT_CLASSES}
+                    >
+                      <option value="all">Semua Wilayah</option>
+                      {filterOptions.regions.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="min-w-[165px] shrink-0 sm:min-w-0">
+                    <select
+                      id="planned-filter-category"
+                      aria-label="Filter kategori rencana proyek"
+                      value={category}
+                      onChange={(e) => updateFilter({ category: e.target.value })}
+                      className={SELECT_CLASSES}
+                    >
+                      <option value="all">Semua Kategori</option>
+                      {filterOptions.categories.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    <span className="font-semibold text-foreground">{result.items.length}</span>{" "}
+                    dari{" "}
+                    <span className="font-semibold text-foreground">{result.totalAllPlanned}</span>{" "}
+                    rencana
+                  </p>
+
+                  {hasActiveFilters && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleResetFilters}
+                      className="h-8 gap-1.5 px-3 text-xs"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Reset</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* D. Planned Project List or Empty States */}
       <section aria-label="Daftar proyek direncanakan" className="pt-2">
-        {result.items.length === 0 ? (
+        {projects.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-4 rounded-2xl bg-muted px-6 py-16 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-card text-foreground shadow-sm">
+              <FolderOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <div className="max-w-md space-y-1.5">
+              <h2 className="font-heading text-lg font-bold text-foreground">
+                Belum ada proyek dalam tahap perencanaan
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Saat ini belum terdapat proyek dengan status perencanaan (is_planned = true) pada
+                database.
+              </p>
+            </div>
+          </div>
+        ) : result.items.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-4 rounded-2xl bg-muted px-6 py-16 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-card text-foreground shadow-sm">
               <CalendarClock className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
@@ -277,8 +359,8 @@ export function PlannedProjectsExplorer({
                 Tidak ada rencana proyek yang sesuai
               </h2>
               <p className="text-sm text-muted-foreground">
-                Tidak ditemukan rencana pembangunan untuk kata kunci, wilayah, atau kategori yang
-                dipilih.
+                Tidak ditemukan rencana pembangunan untuk kata kunci, tahun anggaran, wilayah, atau
+                kategori yang dipilih.
               </p>
             </div>
             <Button type="button" variant="dark" size="default" onClick={handleResetFilters}>
@@ -290,35 +372,39 @@ export function PlannedProjectsExplorer({
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {result.items.map((project) => {
               const budgetYear = getPlannedBudgetYear(project);
+              const isBrokenImage = Boolean(failedImageIds[project.id]);
+              const imageSrc =
+                isBrokenImage || !project.imageUrl ? FALLBACK_PROJECT_IMAGE : project.imageUrl;
 
               return (
                 <Link
                   key={project.id}
-                  href={`/projects/${project.id}`}
+                  href={`/projects/${project.code}`}
                   className="group flex h-full flex-col rounded-3xl bg-muted p-2.5 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-card">
                     <Image
-                      src={project.imageUrl}
+                      src={imageSrc}
                       alt={project.name}
                       fill
                       sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      onError={() =>
+                        setFailedImageIds((prev) => ({ ...prev, [project.id]: true }))
+                      }
                       className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
                     />
                     <div className="absolute top-3 right-3 left-3 flex items-center justify-between gap-2">
                       <ProjectStatusBadge status="planned" className="shadow-sm backdrop-blur-sm" />
                       <span className="rounded-full border border-border bg-card/95 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-foreground shadow-sm tabular-nums backdrop-blur-sm">
-                        TA {budgetYear}
+                        {budgetYear ? `TA ${budgetYear}` : "TA Belum tersedia"}
                       </span>
                     </div>
                   </div>
 
                   <div className="mt-2.5 flex flex-1 flex-col justify-between space-y-3 rounded-2xl bg-card p-4">
-                    <div className="space-y-2">
+                    <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                        <span className="truncate">
-                          {project.region.replace("Kabupaten ", "")} · {project.agency}
-                        </span>
+                        <span className="truncate font-medium">{project.agency}</span>
                         <span className="shrink-0 font-mono tabular-nums">{project.code}</span>
                       </div>
 
@@ -326,20 +412,38 @@ export function PlannedProjectsExplorer({
                         {project.name}
                       </h2>
 
-                      <p className="text-[11px] font-medium text-muted-foreground">
-                        {project.category}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                        <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+                          {project.category}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px]">
+                          <MapPin
+                            className="h-3 w-3 shrink-0"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{project.region}</span>
+                        </span>
+                      </div>
 
-                      <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                        {project.description}
-                      </p>
+                      {project.description ? (
+                        <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                          {project.description}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          Deskripsi perencanaan belum tersedia.
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
                       <div className="min-w-0">
-                        <p className="text-[11px] text-muted-foreground">Estimasi Anggaran</p>
+                        <p className="text-[11px] text-muted-foreground">Pagu Rencana</p>
                         <p className="font-mono text-sm font-bold text-foreground tabular-nums">
-                          {formatCurrencyCompact(project.budgetCeiling)}
+                          {project.budgetCeiling > 0
+                            ? formatCurrencyCompact(project.budgetCeiling)
+                            : "Belum tersedia"}
                         </p>
                       </div>
 
