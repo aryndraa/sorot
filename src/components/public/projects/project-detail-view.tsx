@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -9,10 +8,7 @@ import {
   ArrowUpRight,
   Building2,
   Calendar,
-  Clock,
-  FileText,
   FolderOpen,
-  Layers,
   MapPin,
   MessageSquare,
   RotateCcw,
@@ -21,13 +17,16 @@ import { cn } from "@/lib/utils";
 import { PROJECT_STATUS_LABELS } from "@/lib/constants/project-status";
 import {
   formatCurrencyCompact,
-  formatCurrencyFull,
   formatPercentage,
 } from "@/lib/helpers/format-currency";
 import { formatDateId } from "@/lib/helpers/format-date";
+import { calculateProjectRisk } from "@/lib/helpers/project-risk";
 import type { LiveProjectDetailData } from "@/services/public/project-detail-supabase.service";
+import { ProjectBudgetSection } from "@/components/public/projects/budget/project-budget-section";
+import { ProjectOverviewSection } from "@/components/public/projects/overview/project-overview-section";
 import { PublicProjectCard } from "@/components/public/projects/public-project-card";
-import { ProjectStatusBadge } from "@/components/shared/status-badge";
+import { ProjectTimeline } from "@/components/public/projects/timeline/project-timeline";
+import { ProjectStatusBadge, RiskLevelBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 
 type DetailTab = "overview" | "budget" | "progress" | "timeline" | "feedback";
@@ -93,9 +92,25 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
   const { project, availability, updates, media, feedbacks, relatedProjects, partialErrors } =
     detail;
   const [activeTab, setActiveTab] = React.useState<DetailTab>("overview");
-  const [failedMediaIds, setFailedMediaIds] = React.useState<Record<string, boolean>>({});
 
   const isPlannedProject = project.isPlanned || project.status === "planned";
+  const computedRiskLevel = React.useMemo(() => {
+    if (isPlannedProject || !project.startDate || !project.endDate) return null;
+    return calculateProjectRisk({
+      startDate: project.startDate,
+      endDate: project.endDate,
+      actualProgress: project.progress,
+      budgetCeiling: project.budgetCeiling,
+      realization: project.realization,
+    }).riskLevel;
+  }, [
+    isPlannedProject,
+    project.budgetCeiling,
+    project.endDate,
+    project.progress,
+    project.realization,
+    project.startDate,
+  ]);
   const plannedBudgetYear = project.startDate
     ? String(new Date(project.startDate).getFullYear())
     : "Belum tersedia";
@@ -103,8 +118,6 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
   const clampedProgress = Math.min(Math.max(project.progress, 0), 100);
   const absorptionRate =
     project.budgetCeiling > 0 ? (project.realization / project.budgetCeiling) * 100 : null;
-  const remainingBudget = Math.max(0, project.budgetCeiling - project.realization);
-  const isOverrun = project.realization > project.budgetCeiling;
 
   const progressBarClass =
     project.status === "delayed"
@@ -147,6 +160,7 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
         <div className="space-y-4 lg:col-span-8">
           <div className="flex flex-wrap items-center gap-2">
             <ProjectStatusBadge status={project.status} />
+            {computedRiskLevel && <RiskLevelBadge riskLevel={computedRiskLevel} />}
             <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground">
               {project.category}
             </span>
@@ -338,327 +352,26 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
 
       {/* Tab 1: Overview */}
       {activeTab === "overview" && (
-        <div className="space-y-6">
-          <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-            <div className="space-y-5 rounded-2xl border border-border bg-card p-6 lg:col-span-7">
-              <div className="space-y-2">
-                <h2 className="font-heading text-lg font-bold text-foreground">
-                  Deskripsi Proyek
-                </h2>
-                {availability.hasDescription ? (
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    {project.description}
-                  </p>
-                ) : (
-                  <p className="rounded-xl border border-dashed border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
-                    Informasi deskripsi proyek belum tersedia.
-                  </p>
-                )}
-              </div>
-
-              <dl className="grid grid-cols-1 gap-4 border-t border-border/70 pt-5 text-xs sm:grid-cols-2">
-                <div>
-                  <dt className="text-muted-foreground">Instansi Penanggung Jawab</dt>
-                  <dd className="mt-0.5 font-semibold text-foreground">{project.agency}</dd>
-                </div>
-
-                <div>
-                  <dt className="text-muted-foreground">Pelaksana Kontrak</dt>
-                  <dd
-                    className={cn(
-                      "mt-0.5 font-semibold",
-                      availability.hasContractor ? "text-foreground" : "text-muted-foreground"
-                    )}
-                  >
-                    {availability.hasContractor ? project.contractor : "Informasi belum tersedia"}
-                  </dd>
-                </div>
-
-                <div>
-                  <dt className="text-muted-foreground">Tanggal Mulai</dt>
-                  <dd className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
-                    {project.startDate ? formatDateId(project.startDate) : "Belum tersedia"}
-                  </dd>
-                </div>
-
-                <div>
-                  <dt className="text-muted-foreground">Target Selesai</dt>
-                  <dd className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
-                    {project.endDate ? formatDateId(project.endDate) : "Belum tersedia"}
-                  </dd>
-                </div>
-
-                <div>
-                  <dt className="text-muted-foreground">Sumber Dana</dt>
-                  <dd
-                    className={cn(
-                      "mt-0.5 font-semibold",
-                      availability.hasFundingSource ? "text-foreground" : "text-muted-foreground"
-                    )}
-                  >
-                    {availability.hasFundingSource
-                      ? project.fundingSource
-                      : "Informasi belum tersedia"}
-                  </dd>
-                </div>
-
-                <div>
-                  <dt className="text-muted-foreground">Pembaruan Terakhir</dt>
-                  <dd className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
-                    {project.updatedAt ? formatDateId(project.updatedAt) : "Belum tersedia"}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-
-            <div className="space-y-4 rounded-2xl border border-border bg-card p-5 lg:col-span-5">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                  <MapPin className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Lokasi Proyek</span>
-                </div>
-                <p className="text-sm font-semibold text-foreground">{project.region}</p>
-                <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                  {availability.hasCoordinates
-                    ? `Koordinat: ${project.latitude.toFixed(4)}, ${project.longitude.toFixed(4)}`
-                    : "Koordinat lokasi belum tersedia"}
-                </p>
-              </div>
-
-              {availability.hasCoordinates ? (
-                <Link
-                  href="/map"
-                  className={buttonVariants({
-                    variant: "outline",
-                    size: "sm",
-                    className: "w-full group",
-                  })}
-                >
-                  <span>Lihat di Peta Bali</span>
-                  <ArrowUpRight
-                    className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                </Link>
-              ) : (
-                <div className="rounded-xl border border-dashed border-border bg-muted/40 px-3 py-2 text-center text-[11px] text-muted-foreground">
-                  Tautan peta belum tersedia karena koordinat belum dicantumkan.
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* E. Project Media (always rendered) */}
-          <section aria-label="Media dan dokumentasi proyek" className="space-y-3">
-            <h2 className="font-heading text-lg font-bold text-foreground">
-              Dokumentasi &amp; Media Proyek
-            </h2>
-
-            {partialErrors.media ? (
-              <SectionErrorState
-                message="Gagal memuat data media proyek dari database."
-                onRetry={() => router.refresh()}
-              />
-            ) : media.length === 0 ? (
-              <SectionEmptyState
-                icon={FolderOpen}
-                title="Belum ada dokumentasi media yang diunggah"
-                description="Foto lapangan atau dokumen resmi proyek belum tersedia di database untuk saat ini."
-              />
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {media.map((item) => {
-                  const isBrokenImage = Boolean(failedMediaIds[item.id]);
-
-                  if (item.isImage && !isBrokenImage) {
-                    return (
-                      <div
-                        key={item.id}
-                        className="overflow-hidden rounded-2xl border border-border bg-card"
-                      >
-                        <div className="relative aspect-[16/10] w-full bg-muted">
-                          <Image
-                            src={item.url}
-                            alt={item.caption ?? project.name}
-                            fill
-                            sizes="(max-width: 768px) 100vw, 33vw"
-                            onError={() =>
-                              setFailedMediaIds((prev) => ({ ...prev, [item.id]: true }))
-                            }
-                            className="object-cover"
-                          />
-                        </div>
-                        <div className="space-y-1 p-3.5 text-xs">
-                          <p className="font-medium text-foreground">
-                            {item.caption || "Dokumentasi proyek"}
-                          </p>
-                          <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                            {formatDateId(item.createdAt)}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <a
-                      key={item.id}
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:bg-muted/40"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <FileText
-                          className="h-5 w-5 shrink-0 text-primary"
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-bold text-foreground">
-                            {item.caption || item.filePath}
-                          </p>
-                          <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                            {item.fileType} · {formatDateId(item.createdAt)}
-                          </p>
-                        </div>
-                      </div>
-                      <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    </a>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        </div>
+        <ProjectOverviewSection
+          project={project}
+          availability={availability}
+          media={media}
+          partialMediaError={partialErrors.media}
+          onRetry={() => router.refresh()}
+          plannedBudgetYear={plannedBudgetYear}
+        />
       )}
 
       {/* Tab 2: Budget */}
       {activeTab === "budget" && (
-        <section aria-label="Anggaran dan serapan" className="space-y-6">
-          <div className="rounded-2xl border border-border bg-card p-6">
-            {isPlannedProject ? (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-                  <div>
-                    <p className="text-xs text-muted-foreground">Pagu Anggaran Rencana</p>
-                    <p className="mt-1 font-mono text-xl font-bold text-foreground tabular-nums">
-                      {project.budgetCeiling > 0
-                        ? formatCurrencyFull(project.budgetCeiling)
-                        : "Belum tersedia"}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Tahun Anggaran</p>
-                    <p className="mt-1 font-mono text-xl font-bold text-foreground tabular-nums">
-                      TA {plannedBudgetYear}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Sumber Dana</p>
-                    <p className="mt-1 text-sm font-semibold text-foreground">
-                      {availability.hasFundingSource
-                        ? project.fundingSource
-                        : "Informasi belum tersedia"}
-                    </p>
-                  </div>
-                </div>
-                <p className="rounded-xl border border-dashed border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
-                  Proyek masih berada pada tahap perencanaan sehingga belum memasuki tahap
-                  pencairan atau realisasi anggaran.
-                </p>
-              </div>
-            ) : project.budgetCeiling <= 0 && project.realization <= 0 ? (
-              <SectionEmptyState
-                icon={FileText}
-                title="Data anggaran belum tersedia"
-                description="Informasi pagu anggaran dan realisasi dana untuk proyek ini belum tercatat di database."
-              />
-            ) : (
-              <>
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-                  <div>
-                    <p className="text-xs text-muted-foreground">Pagu Anggaran</p>
-                    <p className="mt-1 font-mono text-xl font-bold text-foreground tabular-nums">
-                      {project.budgetCeiling > 0
-                        ? formatCurrencyFull(project.budgetCeiling)
-                        : "Belum tersedia"}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Realisasi Anggaran</p>
-                    <p className="mt-1 font-mono text-xl font-bold text-foreground tabular-nums">
-                      {formatCurrencyFull(project.realization)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">
-                      {isOverrun ? "Kelebihan Realisasi" : "Sisa Pagu"}
-                    </p>
-                    <p
-                      className={cn(
-                        "mt-1 font-mono text-xl font-bold tabular-nums",
-                        isOverrun ? "text-primary" : "text-emerald-700"
-                      )}
-                    >
-                      {project.budgetCeiling > 0
-                        ? isOverrun
-                          ? `+${formatCurrencyFull(project.realization - project.budgetCeiling)}`
-                          : formatCurrencyFull(remainingBudget)
-                        : "Belum tersedia"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-6 space-y-2 border-t border-border/70 pt-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-foreground">
-                      Persentase Serapan Anggaran:{" "}
-                      <span className="font-mono font-bold tabular-nums">
-                        {absorptionRate !== null
-                          ? formatPercentage(absorptionRate, 1)
-                          : "Belum tersedia"}
-                      </span>
-                    </span>
-                    <span className="text-muted-foreground">
-                      Sumber Dana:{" "}
-                      <span className="font-semibold text-foreground">
-                        {availability.hasFundingSource
-                          ? project.fundingSource
-                          : "Informasi belum tersedia"}
-                      </span>
-                    </span>
-                  </div>
-
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
-                    <div
-                      className={cn(
-                        "h-full rounded-full",
-                        isOverrun ? "bg-primary" : "bg-foreground"
-                      )}
-                      style={{
-                        width: `${Math.min(100, Math.max(0, absorptionRate ?? 0))}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* Budget Breakdown Section (Always shown with empty state when DB breakdown is unavailable) */}
-          <div className="space-y-3">
-            <h2 className="font-heading text-base font-bold text-foreground sm:text-lg">
-              Rincian Alokasi Anggaran
-            </h2>
-            <SectionEmptyState
-              icon={Layers}
-              title="Rincian alokasi anggaran belum tersedia"
-              description="Database proyek saat ini hanya menyediakan pagu total dan realisasi kumulatif tanpa rincian per komponen belanja."
-            />
-          </div>
-        </section>
+        <ProjectBudgetSection
+          project={project}
+          availability={availability}
+          media={media}
+          partialMediaError={partialErrors.media}
+          onRetry={() => router.refresh()}
+          plannedBudgetYear={plannedBudgetYear}
+        />
       )}
 
       {/* Tab 3: Progress */}
@@ -758,57 +471,12 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
 
       {/* Tab 4: Timeline (from public.project_updates) */}
       {activeTab === "timeline" && (
-        <section aria-label="Linimasa pembaruan proyek" className="space-y-4">
-          <div>
-            <h2 className="font-heading text-lg font-bold text-foreground">
-              Riwayat Pembaruan Progres
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              Catatan kronologis terbaru dari tabel{" "}
-              <span className="font-mono">project_updates</span>.
-            </p>
-          </div>
-
-          {partialErrors.updates ? (
-            <SectionErrorState
-              message="Gagal memuat riwayat pembaruan proyek dari database."
-              onRetry={() => router.refresh()}
-            />
-          ) : updates.length === 0 ? (
-            <SectionEmptyState
-              icon={Clock}
-              title={
-                isPlannedProject
-                  ? "Proyek masih dalam tahap perencanaan"
-                  : "Belum ada riwayat pembaruan proyek"
-              }
-              description={
-                isPlannedProject
-                  ? "Riwayat pelaksanaan fisik belum tersedia karena proyek ini belum dimulai."
-                  : "Instansi pelaksana belum mencatat pembaruan progres berkala untuk proyek ini."
-              }
-            />
-          ) : (
-            <ol className="space-y-3">
-              {updates.map((item) => (
-                <li
-                  key={item.id}
-                  className="rounded-2xl border border-border bg-card p-4 sm:p-5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-mono text-muted-foreground tabular-nums">
-                      {formatDateId(item.createdAt)}
-                    </span>
-                    <span className="rounded-full bg-muted px-2.5 py-0.5 font-mono text-xs font-bold text-foreground tabular-nums">
-                      Progres {formatPercentage(item.progress, item.progress % 1 === 0 ? 0 : 1)}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-sm leading-relaxed text-foreground">{item.notes}</p>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
+        <ProjectTimeline
+          updates={updates}
+          isPlannedProject={isPlannedProject}
+          partialError={partialErrors.updates}
+          onRetry={() => router.refresh()}
+        />
       )}
 
       {/* Tab 5: Feedback (from public.feedbacks) */}
