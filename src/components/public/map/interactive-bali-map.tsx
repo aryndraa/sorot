@@ -262,7 +262,8 @@ export function InteractiveBaliMap({
                 <div className="space-y-0.5 font-sans">
                   <p className="text-[11px] font-bold text-foreground">{props.name}</p>
                   <p className="text-[10px] text-muted-foreground">
-                    {props.region} · {PROJECT_STATUS_LABELS[props.status]} ({props.progress}%)
+                    {props.region} · {PROJECT_STATUS_LABELS[props.status]}
+                    {!(props.isPlanned || props.status === "planned") && ` (${props.progress}%)`}
                   </p>
                 </div>
               </Tooltip>

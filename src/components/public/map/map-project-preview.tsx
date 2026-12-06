@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, MapPin, Tag, X } from "lucide-react";
@@ -8,13 +9,20 @@ import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import type { ProjectGeoFeatureProperties } from "@/services/public/map.service";
 
+const FALLBACK_PROJECT_IMAGE = "/assets/images/hero-bali-infra.jpg";
+
 interface MapProjectPreviewProps {
   project: ProjectGeoFeatureProperties;
   onClose: () => void;
 }
 
 export function MapProjectPreview({ project, onClose }: MapProjectPreviewProps) {
+  const [hasImageError, setHasImageError] = React.useState(false);
+
+  const isPlannedProject = project.isPlanned || project.status === "planned";
   const clampedProgress = Math.min(100, Math.max(0, project.progress));
+  const resolvedImageSrc =
+    hasImageError || !project.imageUrl ? FALLBACK_PROJECT_IMAGE : project.imageUrl;
 
   return (
     <div className="flex h-full flex-col bg-card">
@@ -38,10 +46,11 @@ export function MapProjectPreview({ project, onClose }: MapProjectPreviewProps) 
         {/* Thumbnail */}
         <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border bg-muted">
           <Image
-            src={project.imageUrl}
+            src={resolvedImageSrc}
             alt={project.name}
             fill
             sizes="(max-width: 768px) 100vw, 420px"
+            onError={() => setHasImageError(true)}
             className="object-cover"
           />
           <div className="absolute top-3 left-3">
@@ -67,50 +76,56 @@ export function MapProjectPreview({ project, onClose }: MapProjectPreviewProps) 
           </div>
         </div>
 
-        {/* Physical Progress & Budget */}
+        {/* Progress (only for non-planned projects) & Budget */}
         <div className="space-y-2.5 rounded-2xl bg-muted p-3.5">
-          <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums">
-            <span className="font-medium text-muted-foreground">Progres Fisik</span>
-            <span className="font-mono text-sm font-bold text-foreground">
-              {clampedProgress}%
-            </span>
-          </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-background">
-            <div
-              className={
-                project.status === "delayed"
-                  ? "h-full rounded-full bg-primary"
-                  : project.status === "completed"
-                    ? "h-full rounded-full bg-emerald-600"
-                    : "h-full rounded-full bg-foreground"
-              }
-              style={{ width: `${clampedProgress}%` }}
-            />
-          </div>
+          {isPlannedProject ? (
+            <div className="flex items-baseline justify-between gap-2 text-xs">
+              <span className="font-medium text-muted-foreground">Status Tahapan</span>
+              <span className="font-semibold text-foreground">Dalam Perencanaan</span>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span className="font-medium text-muted-foreground">Progres Aktual</span>
+                <span className="font-mono text-sm font-bold text-foreground">
+                  {clampedProgress}%
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-background">
+                <div
+                  className={
+                    project.status === "delayed"
+                      ? "h-full rounded-full bg-primary"
+                      : project.status === "completed"
+                        ? "h-full rounded-full bg-emerald-600"
+                        : "h-full rounded-full bg-foreground"
+                  }
+                  style={{ width: `${clampedProgress}%` }}
+                />
+              </div>
+            </>
+          )}
+
           <div className="flex items-center justify-between border-t border-border/70 pt-2 text-[11px] text-muted-foreground tabular-nums">
-            <span>Pagu Anggaran</span>
+            <span>{isPlannedProject ? "Pagu Rencana" : "Pagu Anggaran"}</span>
             <span className="font-mono font-semibold text-foreground">
-              {formatCurrencyCompact(project.budgetCeiling)}
+              {project.budgetCeiling > 0
+                ? formatCurrencyCompact(project.budgetCeiling)
+                : "Belum tersedia"}
             </span>
           </div>
         </div>
 
         {/* Short Description */}
         <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
-          {project.description}
+          {project.description || "Deskripsi proyek belum tersedia."}
         </p>
-
-        {project.isDemonstrationCoordinate && (
-          <p className="text-[11px] text-muted-foreground">
-            Titik lokasi pada peta menggunakan data koordinat demonstrasi.
-          </p>
-        )}
       </div>
 
-      {/* Footer CTA */}
+      {/* Footer CTA using project.code */}
       <div className="border-t border-border bg-card px-4 py-3.5 sm:px-5">
         <Link
-          href={`/projects/${project.id}`}
+          href={`/projects/${project.code}`}
           className={buttonVariants({
             variant: "default",
             size: "default",

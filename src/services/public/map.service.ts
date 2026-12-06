@@ -1,5 +1,4 @@
-import { MOCK_PROJECTS } from "@/lib/constants/mock-projects";
-import type { ProjectStatus, PublicProjectSummary } from "@/types/project.types";
+import type { ProjectStatus } from "@/types/project.types";
 
 export interface GeoJsonPointGeometry {
   type: "Point";
@@ -19,7 +18,7 @@ export interface ProjectGeoFeatureProperties {
   imageUrl: string;
   startDate: string;
   endDate: string;
-  isDemonstrationCoordinate: boolean;
+  isPlanned: boolean;
 }
 
 export interface ProjectGeoFeature {
@@ -38,7 +37,7 @@ export interface MapProjectFilter {
   q?: string;
   status?: string;
   category?: string;
-  year?: string;
+  region?: string;
 }
 
 export interface MarkerClusterItem {
@@ -49,43 +48,16 @@ export interface MarkerClusterItem {
 }
 
 /**
- * Converts public project summaries into a valid RFC 7946 GeoJSON FeatureCollection.
+ * Dynamically extracts sorted unique statuses from the available GeoJSON features.
  */
-export function toProjectFeatureCollection(
-  projects: PublicProjectSummary[] = MOCK_PROJECTS
-): ProjectGeoFeatureCollection {
-  const features: ProjectGeoFeature[] = projects
-    .filter(
-      (project) => Number.isFinite(project.latitude) && Number.isFinite(project.longitude)
-    )
-    .map((project) => ({
-      type: "Feature",
-      id: project.id,
-      geometry: {
-        type: "Point",
-        coordinates: [project.longitude, project.latitude],
-      },
-      properties: {
-        id: project.id,
-        code: project.code,
-        name: project.name,
-        category: project.category,
-        region: project.region,
-        status: project.status,
-        progress: project.progress,
-        budgetCeiling: project.budgetCeiling,
-        description: project.description,
-        imageUrl: project.imageUrl,
-        startDate: project.startDate,
-        endDate: project.endDate,
-        isDemonstrationCoordinate: true,
-      },
-    }));
-
-  return {
-    type: "FeatureCollection",
-    features,
-  };
+export function getDynamicMapStatuses(collection: ProjectGeoFeatureCollection): ProjectStatus[] {
+  const statuses = new Set<ProjectStatus>();
+  for (const feature of collection.features) {
+    if (feature.properties.status) {
+      statuses.add(feature.properties.status);
+    }
+  }
+  return Array.from(statuses);
 }
 
 /**
@@ -94,7 +66,7 @@ export function toProjectFeatureCollection(
 export function getDynamicMapCategories(collection: ProjectGeoFeatureCollection): string[] {
   const categories = new Set<string>();
   for (const feature of collection.features) {
-    if (feature.properties.category) {
+    if (feature.properties.category && feature.properties.category !== "Belum tersedia") {
       categories.add(feature.properties.category);
     }
   }
@@ -102,21 +74,20 @@ export function getDynamicMapCategories(collection: ProjectGeoFeatureCollection)
 }
 
 /**
- * Dynamically extracts sorted unique years from the available GeoJSON features.
+ * Dynamically extracts sorted unique regions from the available GeoJSON features.
  */
-export function getDynamicMapYears(collection: ProjectGeoFeatureCollection): string[] {
-  const years = new Set<string>();
+export function getDynamicMapRegions(collection: ProjectGeoFeatureCollection): string[] {
+  const regions = new Set<string>();
   for (const feature of collection.features) {
-    const startYear = new Date(feature.properties.startDate).getFullYear();
-    const endYear = new Date(feature.properties.endDate).getFullYear();
-    if (!Number.isNaN(startYear)) years.add(String(startYear));
-    if (!Number.isNaN(endYear)) years.add(String(endYear));
+    if (feature.properties.region && feature.properties.region !== "Belum tersedia") {
+      regions.add(feature.properties.region);
+    }
   }
-  return Array.from(years).sort((a, b) => Number(a) - Number(b));
+  return Array.from(regions).sort((a, b) => a.localeCompare(b, "id"));
 }
 
 /**
- * Filters GeoJSON features by search query (name, region, description), status, category, and year.
+ * Filters GeoJSON features by search query (name or code), status, category, and region.
  */
 export function filterProjectFeatures(
   collection: ProjectGeoFeatureCollection,
@@ -128,7 +99,7 @@ export function filterProjectFeatures(
     const props = feature.properties;
 
     if (normalizedQuery) {
-      const searchable = [props.name, props.region, props.code, props.description];
+      const searchable = [props.name, props.code, props.region];
       if (!searchable.some((value) => value.toLowerCase().includes(normalizedQuery))) {
         return false;
       }
@@ -142,12 +113,8 @@ export function filterProjectFeatures(
       return false;
     }
 
-    if (filter.year && filter.year !== "all") {
-      const startYear = String(new Date(props.startDate).getFullYear());
-      const endYear = String(new Date(props.endDate).getFullYear());
-      if (startYear !== filter.year && endYear !== filter.year) {
-        return false;
-      }
+    if (filter.region && filter.region !== "all" && props.region !== filter.region) {
+      return false;
     }
 
     return true;
@@ -171,7 +138,6 @@ export function clusterProjectFeatures(
     }));
   }
 
-  // Threshold in degrees scales with zoom level (~0.12° at zoom 9, ~0.04° at zoom 11)
   const threshold = zoom <= 9 ? 0.11 : zoom === 10 ? 0.065 : 0.03;
   const clusters: MarkerClusterItem[] = [];
 
