@@ -4,17 +4,14 @@ import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   CheckCircle2,
+  FolderOpen,
   FolderSearch,
   RotateCcw,
   Search,
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import {
-  BALI_REGIONS,
-  PROJECT_CATEGORIES,
-  PROJECT_STATUS_LABELS,
-} from "@/lib/constants/project-status";
+import { PROJECT_STATUS_LABELS } from "@/lib/constants/project-status";
 import { formatCurrencyCompact } from "@/lib/helpers/format-currency";
 import {
   getPublicProjects,
@@ -22,7 +19,7 @@ import {
   type ProjectSortOption,
   type PublicProjectsFilter,
 } from "@/services/public/project.service";
-import { ProjectCard } from "@/components/public/project-card";
+import { PublicProjectCard } from "@/components/public/projects/public-project-card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProjectStatus, PublicProjectSummary } from "@/types/project.types";
@@ -43,6 +40,8 @@ const STATUS_OPTIONS: { value: ProjectStatus; label: string }[] = [
 
 interface ProjectsExplorerProps {
   projects: PublicProjectSummary[];
+  regionOptions: string[];
+  categoryOptions: string[];
   initialFilter: Required<
     Pick<PublicProjectsFilter, "q" | "region" | "category" | "status" | "sort">
   >;
@@ -51,7 +50,12 @@ interface ProjectsExplorerProps {
 const SELECT_CLASSES =
   "h-9 w-full appearance-none rounded-xl border border-border bg-card px-3 pr-8 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-export function ProjectsExplorer({ projects, initialFilter }: ProjectsExplorerProps) {
+export function ProjectsExplorer({
+  projects,
+  regionOptions,
+  categoryOptions,
+  initialFilter,
+}: ProjectsExplorerProps) {
   const router = useRouter();
   const pathname = usePathname();
 
@@ -249,148 +253,164 @@ export function ProjectsExplorer({ projects, initialFilter }: ProjectsExplorerPr
         </div>
       </section>
 
-      {/* B & C & E. Sticky Search, Filter System, and Sorting (sticks cleanly below h-16 Navbar) */}
-      <section
-        aria-label="Pencarian dan filter proyek"
-        className="sticky top-16 z-40 -mx-4 border-b border-border/80 bg-background/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
-      >
-        <div className="rounded-2xl bg-muted p-3 md:p-3.5">
-          <div className="space-y-2.5">
-            {/* Search & Sort Row */}
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <div className="relative flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(event) => updateFilter({ q: event.target.value })}
-                  placeholder="Cari nama proyek, lokasi, atau deskripsi..."
-                  aria-label="Cari proyek"
-                  className="h-9 w-full rounded-xl border border-border bg-card pr-9 pl-10 text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                {query && (
-                  <button
-                    type="button"
-                    onClick={() => updateFilter({ q: "" })}
-                    aria-label="Hapus kata kunci pencarian"
-                    className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
+      {/* B & C & E. Sticky Search, Filter System, and Sorting */}
+      {projects.length > 0 && (
+        <section
+          aria-label="Pencarian dan filter proyek"
+          className="sticky top-16 z-40 -mx-4 border-b border-border/80 bg-background/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+        >
+          <div className="rounded-2xl bg-muted p-3 md:p-3.5">
+            <div className="space-y-2.5">
+              {/* Search & Sort Row */}
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                <div className="relative flex-1">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(event) => updateFilter({ q: event.target.value })}
+                    placeholder="Cari nama proyek, instansi, lokasi, atau deskripsi..."
+                    aria-label="Cari proyek"
+                    className="h-9 w-full rounded-xl border border-border bg-card pr-9 pl-10 text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      onClick={() => updateFilter({ q: "" })}
+                      aria-label="Hapus kata kunci pencarian"
+                      className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
 
-              <div className="relative sm:w-52">
-                <select
-                  id="project-sort"
-                  aria-label="Urutkan proyek"
-                  value={sort}
-                  onChange={(event) =>
-                    updateFilter({ sort: event.target.value as ProjectSortOption })
-                  }
-                  className={SELECT_CLASSES}
-                >
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      Urutkan: {option.label}
-                    </option>
-                  ))}
-                </select>
-                <SlidersHorizontal
-                  className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              </div>
-            </div>
-
-            {/* Compact Filter Row (horizontally scrollable on mobile) */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2 overflow-x-auto pb-0.5 sm:grid sm:flex-1 sm:grid-cols-3 sm:overflow-visible sm:pb-0">
-                <div className="min-w-[140px] shrink-0 sm:min-w-0">
+                <div className="relative sm:w-52">
                   <select
-                    id="filter-status"
-                    aria-label="Filter status proyek"
-                    value={status}
-                    onChange={(event) => updateFilter({ status: event.target.value })}
+                    id="project-sort"
+                    aria-label="Urutkan proyek"
+                    value={sort}
+                    onChange={(event) =>
+                      updateFilter({ sort: event.target.value as ProjectSortOption })
+                    }
                     className={SELECT_CLASSES}
                   >
-                    <option value="all">Semua Status</option>
-                    {STATUS_OPTIONS.map((option) => (
+                    {SORT_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
-                        {option.label}
+                        Urutkan: {option.label}
                       </option>
                     ))}
                   </select>
-                </div>
-
-                <div className="min-w-[165px] shrink-0 sm:min-w-0">
-                  <select
-                    id="filter-category"
-                    aria-label="Filter kategori proyek"
-                    value={category}
-                    onChange={(event) => updateFilter({ category: event.target.value })}
-                    className={SELECT_CLASSES}
-                  >
-                    <option value="all">Semua Kategori</option>
-                    {PROJECT_CATEGORIES.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="min-w-[175px] shrink-0 sm:min-w-0">
-                  <select
-                    id="filter-region"
-                    aria-label="Filter wilayah proyek"
-                    value={region}
-                    onChange={(event) => updateFilter({ region: event.target.value })}
-                    className={SELECT_CLASSES}
-                  >
-                    <option value="all">Semua Wilayah Bali</option>
-                    {BALI_REGIONS.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
+                  <SlidersHorizontal
+                    className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  <span className="font-semibold text-foreground">{visibleProjects.length}</span>{" "}
-                  dari <span className="font-semibold text-foreground">{result.totalItems}</span>{" "}
-                  proyek
-                </p>
+              {/* Compact Filter Row */}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2 overflow-x-auto pb-0.5 sm:grid sm:flex-1 sm:grid-cols-3 sm:overflow-visible sm:pb-0">
+                  <div className="min-w-[140px] shrink-0 sm:min-w-0">
+                    <select
+                      id="filter-status"
+                      aria-label="Filter status proyek"
+                      value={status}
+                      onChange={(event) => updateFilter({ status: event.target.value })}
+                      className={SELECT_CLASSES}
+                    >
+                      <option value="all">Semua Status</option>
+                      {STATUS_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                {hasActiveFilters && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleResetFilters}
-                    className="h-8 gap-1.5 px-3 text-xs"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Reset</span>
-                  </Button>
-                )}
+                  <div className="min-w-[165px] shrink-0 sm:min-w-0">
+                    <select
+                      id="filter-category"
+                      aria-label="Filter kategori proyek"
+                      value={category}
+                      onChange={(event) => updateFilter({ category: event.target.value })}
+                      className={SELECT_CLASSES}
+                    >
+                      <option value="all">Semua Kategori</option>
+                      {categoryOptions.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="min-w-[175px] shrink-0 sm:min-w-0">
+                    <select
+                      id="filter-region"
+                      aria-label="Filter wilayah proyek"
+                      value={region}
+                      onChange={(event) => updateFilter({ region: event.target.value })}
+                      className={SELECT_CLASSES}
+                    >
+                      <option value="all">Semua Wilayah Bali</option>
+                      {regionOptions.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    <span className="font-semibold text-foreground">{visibleProjects.length}</span>{" "}
+                    dari <span className="font-semibold text-foreground">{result.totalItems}</span>{" "}
+                    proyek
+                  </p>
+
+                  {hasActiveFilters && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleResetFilters}
+                      className="h-8 gap-1.5 px-3 text-xs"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Reset</span>
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* D. Project Listing */}
+      {/* D. Project Listing / Empty States */}
       <section aria-label="Daftar proyek pembangunan" className="space-y-6 pt-2">
-        {result.items.length === 0 ? (
+        {projects.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-4 rounded-2xl bg-muted px-6 py-16 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-card text-foreground shadow-sm">
+              <FolderOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <div className="max-w-md space-y-1.5">
+              <h2 className="font-heading text-lg font-bold text-foreground">
+                Belum ada proyek yang tersedia
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Saat ini belum terdapat data proyek pembangunan publik yang terdaftar di database.
+              </p>
+            </div>
+          </div>
+        ) : result.items.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-4 rounded-2xl bg-muted px-6 py-16 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-card text-foreground shadow-sm">
               <FolderSearch className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
@@ -412,16 +432,10 @@ export function ProjectsExplorer({ projects, initialFilter }: ProjectsExplorerPr
           <>
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
               {visibleProjects.map((project) => (
-                <ProjectCard
-                  key={project.id}
-                  project={project}
-                  showCategory
-                  showDescription
-                />
+                <PublicProjectCard key={project.id} project={project} />
               ))}
             </div>
 
-            {/* Subtle loading skeleton batch while loading next items */}
             {isLoadingMore && (
               <div
                 aria-live="polite"
@@ -442,19 +456,15 @@ export function ProjectsExplorer({ projects, initialFilter }: ProjectsExplorerPr
               </div>
             )}
 
-            {/* Infinite Scroll Sentinel */}
-            {hasMore && (
-              <div
-                ref={sentinelRef}
-                aria-hidden="true"
-                className="h-6 w-full"
-              />
-            )}
+            {hasMore && <div ref={sentinelRef} aria-hidden="true" className="h-6 w-full" />}
 
-            {/* End-of-results indicator */}
             {!hasMore && (
               <div className="flex items-center justify-center gap-2 border-t border-border pt-6 text-xs text-muted-foreground">
-                <CheckCircle2 className="h-4 w-4 text-emerald-700" strokeWidth={1.75} aria-hidden="true" />
+                <CheckCircle2
+                  className="h-4 w-4 text-emerald-700"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
                 <span className="tabular-nums">
                   Seluruh {result.totalItems} proyek yang sesuai telah ditampilkan
                 </span>

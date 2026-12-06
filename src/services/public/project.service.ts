@@ -1,5 +1,3 @@
-import { MOCK_PROJECTS } from "@/lib/constants/mock-projects";
-import { BALI_REGIONS, PROJECT_CATEGORIES } from "@/lib/constants/project-status";
 import type { ProjectStatus, PublicProjectSummary } from "@/types/project.types";
 
 export const PROJECTS_BATCH_SIZE = 8;
@@ -52,6 +50,7 @@ function matchesSearchQuery(project: PublicProjectSummary, query: string): boole
   const searchableFields = [
     project.name,
     project.region,
+    project.agency,
     project.description,
     project.code,
     project.category,
@@ -75,12 +74,12 @@ export function normalizeStatusFilter(status?: string): string {
 }
 
 /**
- * Filters and sorts public Bali development projects from local mock data.
- * Client infinite scroll progressively slices batches of PROJECTS_BATCH_SIZE.
+ * Filters and sorts projects fetched dynamically from Supabase.
+ * Does not use or fall back to any mock dataset.
  */
 export function getPublicProjects(
-  filter: PublicProjectsFilter = {},
-  sourceProjects: PublicProjectSummary[] = MOCK_PROJECTS
+  filter: PublicProjectsFilter,
+  sourceProjects: PublicProjectSummary[]
 ): PublicProjectsResult {
   const {
     q = "",
@@ -125,8 +124,3 @@ export function getPublicProjects(
     summary,
   };
 }
-
-export const PUBLIC_PROJECT_FILTER_OPTIONS = {
-  regions: BALI_REGIONS,
-  categories: PROJECT_CATEGORIES,
-} as const;
