@@ -369,7 +369,7 @@ export function ProjectOverviewSection({
               {availability.hasCoordinates ? (
                 <div className="pt-1">
                   <Link
-                    href="/map"
+                    href={`/map?project=${encodeURIComponent(project.code)}`}
                     className={buttonVariants({
                       variant: "outline",
                       size: "sm",

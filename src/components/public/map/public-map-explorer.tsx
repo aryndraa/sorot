@@ -44,12 +44,29 @@ interface PublicMapExplorerProps {
   collection: ProjectGeoFeatureCollection;
   totalProjectsCount: number;
   unmappedProjectsCount: number;
+  initialProjectQuery?: string | null;
+}
+
+function resolveProjectIdByQuery(
+  collection: ProjectGeoFeatureCollection,
+  rawQuery?: string | null
+): string | null {
+  const normalized = (rawQuery ?? "").trim().toLowerCase();
+  if (!normalized) return null;
+
+  const found = collection.features.find(
+    (item) =>
+      item.properties.code.toLowerCase() === normalized ||
+      item.properties.id.toLowerCase() === normalized
+  );
+  return found?.properties.id ?? null;
 }
 
 export function PublicMapExplorer({
   collection,
   totalProjectsCount,
   unmappedProjectsCount,
+  initialProjectQuery = null,
 }: PublicMapExplorerProps) {
   const [query, setQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
@@ -57,7 +74,9 @@ export function PublicMapExplorer({
   const [regionFilter, setRegionFilter] = React.useState("all");
   const [isFilterOpen, setIsFilterOpen] = React.useState(false);
   const [isSearchFocused, setIsSearchFocused] = React.useState(false);
-  const [selectedProjectId, setSelectedProjectId] = React.useState<string | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = React.useState<string | null>(() =>
+    resolveProjectIdByQuery(collection, initialProjectQuery)
+  );
 
   const dynamicStatuses = React.useMemo(
     () => getDynamicMapStatuses(collection),

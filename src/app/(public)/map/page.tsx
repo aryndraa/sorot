@@ -11,8 +11,20 @@ export const metadata: Metadata = {
     "Peta interaktif persebaran proyek pembangunan infrastruktur publik di seluruh Provinsi Bali.",
 };
 
-export default async function PublicMapPage() {
-  const outcome = await fetchMapProjectsFromSupabase();
+interface PublicMapPageProps {
+  searchParams: Promise<{ project?: string | string[] }>;
+}
+
+export default async function PublicMapPage({ searchParams }: PublicMapPageProps) {
+  const [outcome, resolvedSearchParams] = await Promise.all([
+    fetchMapProjectsFromSupabase(),
+    searchParams,
+  ]);
+
+  const rawProjectParam = resolvedSearchParams.project;
+  const initialProjectQuery = Array.isArray(rawProjectParam)
+    ? (rawProjectParam[0] ?? null)
+    : (rawProjectParam ?? null);
 
   if (!outcome.ok) {
     return (
@@ -32,9 +44,11 @@ export default async function PublicMapPage() {
 
   return (
     <PublicMapExplorer
+      key={initialProjectQuery ?? "all"}
       collection={outcome.collection}
       totalProjectsCount={outcome.totalProjectsCount}
       unmappedProjectsCount={outcome.unmappedProjectsCount}
+      initialProjectQuery={initialProjectQuery}
     />
   );
 }

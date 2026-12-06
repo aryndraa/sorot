@@ -31,6 +31,7 @@ const BALI_MAX_BOUNDS: L.LatLngBoundsExpression = [
 ];
 
 const INITIAL_BALI_ZOOM = 9;
+const TARGET_PROJECT_ZOOM = 15;
 
 export const MAP_STATUS_COLORS: Record<
   ProjectStatus,
@@ -61,14 +62,23 @@ function MapController({
   onZoomChange: (zoom: number) => void;
 }) {
   const map = useMap();
+  const isFlyingRef = React.useRef(false);
+  const wasPreviewOpenRef = React.useRef(isPreviewOpen);
 
   useMapEvents({
     zoomend: () => {
       onZoomChange(map.getZoom());
     },
+    moveend: () => {
+      if (isFlyingRef.current) {
+        isFlyingRef.current = false;
+        onZoomChange(map.getZoom());
+      }
+    },
   });
 
   const syncBoundsAndMinZoom = React.useCallback(() => {
+    if (isFlyingRef.current) return;
     map.invalidateSize({ animate: false });
     const fitZoom = map.getBoundsZoom(BALI_FIT_BOUNDS, false, L.point(48, 48));
     const clampedMinZoom = Math.max(8, Math.min(fitZoom, 10));
@@ -103,23 +113,38 @@ function MapController({
     };
   }, [isPreviewOpen, map, syncBoundsAndMinZoom]);
 
-  // Smoothly pan & slightly zoom toward selected marker without resetting when closed
+  // Smoothly pan & zoom into selected project location (both on initial URL query and marker click)
   React.useEffect(() => {
+    const didJustOpenPreview = !wasPreviewOpenRef.current && isPreviewOpen;
+    wasPreviewOpenRef.current = isPreviewOpen;
+
     if (!selectedFeature) return;
 
     const [lng, lat] = selectedFeature.geometry.coordinates;
-    const targetZoom = Math.max(map.getZoom(), 14);
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const delayMs = didJustOpenPreview ? 330 : 120;
 
-    if (prefersReducedMotion) {
-      map.setView([lat, lng], targetZoom, { animate: false });
-      return;
-    }
+    const timer = setTimeout(() => {
+      map.invalidateSize({ animate: false });
+      const targetZoom = Math.max(map.getZoom(), TARGET_PROJECT_ZOOM);
+      const prefersReducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    map.flyTo([lat, lng], targetZoom, { duration: 0.85, easeLinearity: 0.25 });
-  }, [map, selectedFeature]);
+      if (prefersReducedMotion) {
+        map.setView([lat, lng], targetZoom, { animate: false });
+        onZoomChange(targetZoom);
+        return;
+      }
+
+      isFlyingRef.current = true;
+      map.flyTo([lat, lng], targetZoom, { duration: 1.0, easeLinearity: 0.25 });
+    }, delayMs);
+
+    return () => {
+      clearTimeout(timer);
+      isFlyingRef.current = false;
+    };
+  }, [isPreviewOpen, map, onZoomChange, selectedFeature]);
 
   return null;
 }
@@ -178,10 +203,22 @@ export function InteractiveBaliMap({
     [features, selectedProjectId]
   );
 
-  const clusters = React.useMemo(
-    () => clusterProjectFeatures(features, currentZoom),
-    [currentZoom, features]
-  );
+  const clusters = React.useMemo(() => {
+    if (!selectedFeature) {
+      return clusterProjectFeatures(features, currentZoom);
+    }
+    const others = features.filter((item) => item.properties.id !== selectedFeature.properties.id);
+    const baseClusters = clusterProjectFeatures(others, currentZoom);
+    return [
+      ...baseClusters,
+      {
+        id: selectedFeature.properties.id,
+        latitude: selectedFeature.geometry.coordinates[1],
+        longitude: selectedFeature.geometry.coordinates[0],
+        features: [selectedFeature],
+      },
+    ];
+  }, [currentZoom, features, selectedFeature]);
 
   return (
     <MapContainer
