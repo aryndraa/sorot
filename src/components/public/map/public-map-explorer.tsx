@@ -2,7 +2,16 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import { MapPinOff, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  MapPin,
+  MapPinOff,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  Wallet,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PROJECT_STATUS_LABELS } from "@/lib/constants/project-status";
 import {
@@ -12,10 +21,14 @@ import {
   getDynamicMapStatuses,
   type ProjectGeoFeatureCollection,
 } from "@/services/public/map.service";
+import { BudgetMapWorkspace } from "@/components/public/map/budget-map-workspace";
 import { MapProjectPreview } from "@/components/public/map/map-project-preview";
+import { ProjectsErrorState } from "@/components/public/projects/projects-error-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProjectStatus } from "@/types/project.types";
+
+export type MapViewMode = "projects" | "budget";
 
 const InteractiveBaliMap = dynamic(
   () =>
@@ -45,6 +58,8 @@ interface PublicMapExplorerProps {
   totalProjectsCount: number;
   unmappedProjectsCount: number;
   initialProjectQuery?: string | null;
+  initialMode?: MapViewMode;
+  projectsErrorMessage?: string | null;
 }
 
 function resolveProjectIdByQuery(
@@ -67,7 +82,12 @@ export function PublicMapExplorer({
   totalProjectsCount,
   unmappedProjectsCount,
   initialProjectQuery = null,
+  initialMode = "projects",
+  projectsErrorMessage = null,
 }: PublicMapExplorerProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [mapMode, setMapMode] = React.useState<MapViewMode>(initialMode);
   const [query, setQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [categoryFilter, setCategoryFilter] = React.useState("all");
@@ -130,34 +150,92 @@ export function PublicMapExplorer({
 
   const isPreviewOpen = selectedFeature !== null;
 
+  const handleSwitchMode = (nextMode: MapViewMode) => {
+    setMapMode(nextMode);
+    const search = nextMode === "budget" ? "?mode=budget" : "";
+    router.replace(`${pathname}${search}`, { scroll: false });
+  };
+
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col overflow-hidden bg-background">
-      {/* A. Compact Page Header */}
-      <header className="flex shrink-0 flex-col justify-between gap-2 border-b border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:px-6">
-        <div>
+      {/* A. Compact Page Header with Mode Switcher */}
+      <header className="flex shrink-0 flex-col justify-between gap-2.5 border-b border-border bg-card px-4 py-3 md:flex-row md:items-center sm:px-6">
+        <div className="min-w-0">
           <h1 className="font-heading text-lg font-bold tracking-tight text-foreground sm:text-xl">
             Project Map
           </h1>
           <p className="text-xs text-muted-foreground">
-            Persebaran lokasi proyek pembangunan publik di Provinsi Bali berdasarkan data Supabase.
+            {mapMode === "projects"
+              ? "Persebaran titik lokasi proyek pembangunan publik di Provinsi Bali."
+              : "Visualisasi bertingkat akumulasi pagu proyek tercatat per kabupaten/kota hingga kecamatan."}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
-          <span className="rounded-full bg-muted px-3 py-1 font-medium text-foreground">
-            <strong className="font-mono">{filteredFeatures.length}</strong> proyek ditampilkan di
-            peta
-          </span>
-          {unmappedProjectsCount > 0 && (
-            <span className="text-[11px]">
-              ({unmappedProjectsCount} proyek belum memiliki koordinat)
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-2.5 md:justify-end">
+          {mapMode === "projects" && !projectsErrorMessage && (
+            <div className="hidden flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums lg:flex">
+              <span className="rounded-full bg-muted px-3 py-1 font-medium text-foreground">
+                <strong className="font-mono">{filteredFeatures.length}</strong> proyek ditampilkan
+              </span>
+              {unmappedProjectsCount > 0 && (
+                <span className="text-[11px]">
+                  ({unmappedProjectsCount} belum berkoordinat)
+                </span>
+              )}
+            </div>
           )}
+
+          {/* Dual Mode Switcher: Sebaran Proyek | Sebaran Anggaran */}
+          <div
+            role="tablist"
+            aria-label="Mode peta pembangunan"
+            className="inline-flex items-center rounded-full border border-border bg-muted p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mapMode === "projects"}
+              onClick={() => handleSwitchMode("projects")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                mapMode === "projects"
+                  ? "bg-foreground text-background shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Sebaran Proyek</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mapMode === "budget"}
+              onClick={() => handleSwitchMode("budget")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                mapMode === "budget"
+                  ? "bg-foreground text-background shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Wallet className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Sebaran Anggaran</span>
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Main Map Area or Empty States */}
-      {totalProjectsCount === 0 ? (
+      {/* Mode 2: Sebaran Anggaran (2D Hierarchical Bali Administrative Map) */}
+      {mapMode === "budget" ? (
+        <BudgetMapWorkspace />
+      ) : projectsErrorMessage ? (
+        <div className="flex flex-1 items-center justify-center bg-muted/40 p-6">
+          <div className="w-full max-w-xl">
+            <ProjectsErrorState message={projectsErrorMessage} />
+          </div>
+        </div>
+      ) : totalProjectsCount === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-muted/40 px-6 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-card text-foreground shadow-sm">
             <MapPinOff className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
