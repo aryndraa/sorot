@@ -7,7 +7,7 @@ const QUICK_PILL_LINKS = [
   { label: "Proyek", href: "/projects" },
   { label: "Alokasi Dana", href: "/#alokasi-dana" },
   { label: "Peta Bali", href: "/map" },
-  { label: "Berita", href: "/#berita" },
+  { label: "Berita", href: "/news" },
   { label: "Sampaikan Laporan", href: "/user/reports/create" },
   { label: "Portal Instansi", href: "/login?role=government" },
 ] as const;

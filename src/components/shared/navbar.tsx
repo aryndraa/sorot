@@ -13,7 +13,7 @@ const PUBLIC_NAV_ITEMS = [
   { label: "Planned", href: "/planned" },
   { label: "Alokasi Dana", href: "/#alokasi-dana" },
   { label: "Peta Bali", href: "/map" },
-  { label: "Berita", href: "/#berita" },
+  { label: "Berita", href: "/news" },
 ] as const;
 
 export function Navbar() {
@@ -63,7 +63,9 @@ export function Navbar() {
         <nav aria-label="Navigasi publik utama" className="hidden items-center gap-7 md:flex">
           {PUBLIC_NAV_ITEMS.map((item) => {
             const isActive =
-              item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+              item.href === "/"
+                ? pathname === "/"
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
             return (
               <Link
@@ -139,7 +141,9 @@ export function Navbar() {
           <nav aria-label="Navigasi mobile" className="flex flex-col space-y-1">
             {PUBLIC_NAV_ITEMS.map((item) => {
               const isActive =
-                item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
               return (
                 <Link
