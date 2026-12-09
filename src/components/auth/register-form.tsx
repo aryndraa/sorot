@@ -8,6 +8,7 @@ import { AlertCircle, ArrowUpRight, Building2, CheckCircle2, Loader2 } from "luc
 import { motion, useReducedMotion } from "motion/react";
 import { useForm } from "react-hook-form";
 import { registerSchema, type RegisterInput } from "@/lib/validations/auth.schema";
+import { signUpCitizen } from "@/services/auth/auth.service";
 import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { AUTH_INPUT_CLASSES, PasswordInput } from "@/components/auth/password-input";
 
@@ -38,25 +39,37 @@ export function RegisterForm() {
   function handleGoogleDemoRegister() {
     setFormError(null);
     setSuccessMessage(
-      "Akun warga berhasil terhubung lewat Google demo (Warga Bali · warga.demo@sorot.id). Mengarahkan ke panel warga..."
+      "Akun warga berhasil terhubung lewat Google demo (Warga Bali · warga.demo@sorot.id). Mengarahkan ke dashboard..."
     );
     setTimeout(() => {
       router.push("/user/dashboard");
-    }, 800);
+      router.refresh();
+    }, 650);
   }
 
-  async function onSubmit() {
+  async function onSubmit(values: RegisterInput) {
     setFormError(null);
+    setSuccessMessage(null);
 
-    // Simulated registration flow until Supabase Auth signup endpoint is wired
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    const result = await signUpCitizen({
+      fullName: values.fullName,
+      email: values.email,
+      password: values.password,
+    });
 
-    setSuccessMessage(
-      "Akun berhasil dibuat. Anda akan diarahkan ke halaman masuk untuk mulai melapor."
-    );
-    setTimeout(() => {
-      router.push("/login");
-    }, 1400);
+    if (!result.success) {
+      setFormError(result.message);
+      return;
+    }
+
+    setSuccessMessage(result.message);
+
+    if (!result.data?.needsEmailConfirmation) {
+      setTimeout(() => {
+        router.push("/user/dashboard");
+        router.refresh();
+      }, 650);
+    }
   }
 
   return (
@@ -97,10 +110,12 @@ export function RegisterForm() {
         </div>
       )}
 
-      {/* Google Auth (Demo Public / Warga) */}
+      {/* Google OAuth (Supabase Auth with Demo Fallback) */}
       <GoogleAuthButton
         label="Daftar dengan Google"
+        nextPath="/user/dashboard"
         disabled={isSubmitting || Boolean(successMessage)}
+        onError={(message) => setFormError(message)}
         onDemoSuccess={handleGoogleDemoRegister}
       />
 

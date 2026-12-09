@@ -7,24 +7,40 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, ArrowUpRight, CheckCircle2, Loader2 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useForm, useWatch } from "react-hook-form";
-import {
-  DEMO_ACCOUNTS,
-  getRoleDashboardPath,
-  type DemoAccount,
-} from "@/lib/constants/demo-accounts";
+import { DEMO_ACCOUNTS, type DemoAccount } from "@/lib/constants/demo-accounts";
 import { loginSchema, type LoginInput } from "@/lib/validations/auth.schema";
+import {
+  sanitizeRedirectPath,
+  signInWithEmail,
+  type UserRole,
+} from "@/services/auth/auth.service";
 import { DemoAccountPicker } from "@/components/auth/demo-account-picker";
 import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { AUTH_INPUT_CLASSES, PasswordInput } from "@/components/auth/password-input";
 
 const AUTH_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
+function resolvePostLoginPath(role: UserRole, rawNext: string | null): string {
+  const safeNext = rawNext ? sanitizeRedirectPath(rawNext, "") : "";
+  if (safeNext) return safeNext;
+
+  if (role === "government") return "/government/dashboard";
+  if (role === "admin") return "/admin/dashboard";
+  return "/user/dashboard";
+}
+
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const prefersReducedMotion = useReducedMotion();
 
-  const [formError, setFormError] = React.useState<string | null>(null);
+  const callbackError = searchParams.get("error");
+  const initialQueryError =
+    callbackError === "auth_callback_failed" || callbackError === "auth_confirm_failed"
+      ? "Tautan verifikasi atau autentikasi tidak valid atau sudah kedaluwarsa. Silakan coba masuk kembali."
+      : null;
+
+  const [formError, setFormError] = React.useState<string | null>(initialQueryError);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
 
   const {
@@ -42,6 +58,8 @@ export function LoginForm() {
   });
 
   const currentEmail = useWatch({ control, name: "email" });
+  const rawNextParam = searchParams.get("next");
+  const safeGoogleNext = sanitizeRedirectPath(rawNextParam, "/user/dashboard");
 
   // Pre-fill demo government account when redirected via ?role=government
   React.useEffect(() => {
@@ -64,48 +82,61 @@ export function LoginForm() {
 
   function handleGoogleDemoLogin() {
     setFormError(null);
-    const nextPath = searchParams.get("next");
-    const safeNextPath = nextPath && nextPath.startsWith("/") ? nextPath : null;
-    const destination = safeNextPath ?? "/user/dashboard";
+    const destination = resolvePostLoginPath("citizen", rawNextParam);
 
     setSuccessMessage(
-      "Berhasil masuk dengan akun Google demo (Warga Bali · warga.demo@sorot.id). Mengarahkan ke panel warga..."
+      "Berhasil masuk dengan akun Google demo (Warga Bali · warga.demo@sorot.id). Mengarahkan..."
     );
 
     setTimeout(() => {
       router.push(destination);
-    }, 650);
+      router.refresh();
+    }, 550);
   }
 
   async function onSubmit(values: LoginInput) {
     setFormError(null);
     setSuccessMessage(null);
 
-    // Simulated auth latency until Supabase Auth session integration is wired
-    await new Promise((resolve) => setTimeout(resolve, 650));
+    const authResult = await signInWithEmail({
+      email: values.email,
+      password: values.password,
+    });
 
-    const matchedDemo = DEMO_ACCOUNTS.find(
-      (account) =>
-        account.email.toLowerCase() === values.email.toLowerCase() &&
-        account.password === values.password
-    );
+    if (authResult.success && authResult.data?.profile) {
+      const { profile } = authResult.data;
+      const destination = resolvePostLoginPath(profile.role, rawNextParam);
 
-    if (!matchedDemo) {
-      setFormError(
-        "Email atau kata sandi tidak sesuai. Gunakan akun terdaftar atau pilih salah satu akun demo di bawah."
-      );
+      setSuccessMessage(`Berhasil masuk sebagai ${profile.fullName}. Mengarahkan...`);
+      router.push(destination);
+      router.refresh();
       return;
     }
 
-    const nextPath = searchParams.get("next");
-    const safeNextPath = nextPath && nextPath.startsWith("/") ? nextPath : null;
-    const destination = safeNextPath ?? getRoleDashboardPath(matchedDemo.role);
+    // Never allow demo fallback if the account is explicitly suspended in Supabase.
+    if (authResult.errorCode === "ACCOUNT_SUSPENDED") {
+      setFormError(authResult.message);
+      return;
+    }
 
-    setSuccessMessage(`Berhasil masuk sebagai ${matchedDemo.label}. Mengarahkan ke panel...`);
+    // Demo Account Fallback (NFR-15) for judging when demo accounts are not seeded in Supabase Auth
+    const matchedDemo = DEMO_ACCOUNTS.find(
+      (account) =>
+        account.email.toLowerCase() === values.email.trim().toLowerCase() &&
+        account.password === values.password
+    );
 
-    setTimeout(() => {
-      router.push(destination);
-    }, 550);
+    if (matchedDemo) {
+      const destination = resolvePostLoginPath(matchedDemo.role, rawNextParam);
+      setSuccessMessage(`Berhasil masuk dalam Mode Demo sebagai ${matchedDemo.label}. Mengarahkan...`);
+      setTimeout(() => {
+        router.push(destination);
+        router.refresh();
+      }, 450);
+      return;
+    }
+
+    setFormError(authResult.message);
   }
 
   return (
@@ -147,10 +178,12 @@ export function LoginForm() {
         </div>
       )}
 
-      {/* Google Auth (Demo Public / Warga) */}
+      {/* Google OAuth (Supabase Auth with Demo Fallback) */}
       <GoogleAuthButton
         label="Lanjutkan dengan Google"
+        nextPath={safeGoogleNext}
         disabled={isSubmitting || Boolean(successMessage)}
+        onError={(message) => setFormError(message)}
         onDemoSuccess={handleGoogleDemoLogin}
       />
 
