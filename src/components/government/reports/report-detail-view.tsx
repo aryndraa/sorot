@@ -1,0 +1,393 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  FolderKanban,
+  MapPin,
+  Send,
+  User,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ReportStatusBadge } from "@/components/shared/status-badge";
+import { formatDateId } from "@/lib/helpers/format-date";
+import {
+  REPORT_STATUS_LABELS,
+  type ReportPriority,
+  type ReportStatus,
+} from "@/lib/constants/report-status";
+import {
+  reportActionSchema,
+  type ReportActionValues,
+} from "@/lib/validations/report.schema";
+import {
+  PRIORITY_LABELS,
+  updateGovernmentReportStatus,
+} from "@/services/government/government-demo.service";
+import { useGovernmentDemoStore } from "@/services/government/use-government-demo";
+import type { GovernmentReport } from "@/services/government/government-demo.types";
+
+const PRIORITY_STYLES: Record<ReportPriority, string> = {
+  critical: "border-red-200 bg-red-50 text-red-700",
+  high: "border-amber-200 bg-amber-50 text-amber-800",
+  medium: "border-zinc-200 bg-zinc-100 text-zinc-700",
+  low: "border-zinc-200 bg-white text-zinc-600",
+};
+
+const WORKFLOW_STEPS: ReportStatus[] = [
+  "received",
+  "verified",
+  "in_progress",
+  "resolved",
+];
+
+function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const nextRecommendedStatus: ReportStatus =
+    report.status === "received"
+      ? "verified"
+      : report.status === "verified"
+        ? "in_progress"
+        : report.status === "in_progress"
+          ? "resolved"
+          : report.status;
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<ReportActionValues>({
+    resolver: zodResolver(reportActionSchema),
+    defaultValues: {
+      status: nextRecommendedStatus,
+      priority: report.priority,
+      notes: "",
+    },
+  });
+
+  const onSubmit = (values: ReportActionValues) => {
+    const updated = updateGovernmentReportStatus(report.id, values);
+    if (updated) {
+      setSuccessMessage(
+        `Status laporan diperbarui menjadi "${REPORT_STATUS_LABELS[updated.status]}" dan dicatat di timeline tindak lanjut.`
+      );
+      reset({
+        status: updated.status,
+        priority: updated.priority,
+        notes: "",
+      });
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="space-y-4 rounded-2xl border border-border bg-card p-5"
+      noValidate
+    >
+      <div>
+        <h2 className="text-base font-bold text-foreground">Form Tindak Lanjut Instansi</h2>
+        <p className="mt-1 text-xs font-medium text-zinc-600">
+          Perbarui status penanganan dan tulis tanggapan resmi yang dapat dipantau warga.
+        </p>
+      </div>
+
+      {successMessage && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs font-medium text-emerald-800"
+        >
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+          <span>{successMessage}</span>
+        </div>
+      )}
+
+      <div>
+        <label htmlFor="status" className="mb-1.5 block text-xs font-bold text-foreground">
+          Status Penanganan Baru
+        </label>
+        <select
+          id="status"
+          {...register("status")}
+          className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        >
+          {(Object.keys(REPORT_STATUS_LABELS) as ReportStatus[]).map((statusKey) => (
+            <option key={statusKey} value={statusKey}>
+              {REPORT_STATUS_LABELS[statusKey]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label htmlFor="priority" className="mb-1.5 block text-xs font-bold text-foreground">
+          Tingkat Prioritas
+        </label>
+        <select
+          id="priority"
+          {...register("priority")}
+          className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        >
+          {(Object.keys(PRIORITY_LABELS) as ReportPriority[]).map((priorityKey) => (
+            <option key={priorityKey} value={priorityKey}>
+              {PRIORITY_LABELS[priorityKey]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label htmlFor="notes" className="mb-1.5 block text-xs font-bold text-foreground">
+          Tanggapan Resmi &amp; Catatan Lapangan
+        </label>
+        <textarea
+          id="notes"
+          rows={4}
+          placeholder="Contoh: Tim pengawas telah meninjau lokasi dan menginstruksikan kontraktor memasang rambu lampu peringatan hari ini..."
+          {...register("notes")}
+          className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        />
+        {errors.notes && (
+          <p className="mt-1 text-xs font-medium text-primary">{errors.notes.message}</p>
+        )}
+      </div>
+
+      <Button type="submit" disabled={isSubmitting} className="w-full">
+        <Send className="h-4 w-4" strokeWidth={1.75} />
+        Simpan Tindak Lanjut
+      </Button>
+    </form>
+  );
+}
+
+export function ReportDetailView({ reportId }: { reportId: string }) {
+  const store = useGovernmentDemoStore();
+
+  if (!store) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-8 w-80" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <Skeleton className="h-96 rounded-2xl lg:col-span-2" />
+          <Skeleton className="h-96 rounded-2xl" />
+        </div>
+      </div>
+    );
+  }
+
+  const report = store.reports.find((item) => item.id === reportId);
+
+  if (!report) {
+    return (
+      <div className="rounded-2xl border border-border bg-card p-8 text-center">
+        <h1 className="text-lg font-bold text-foreground">Laporan tidak ditemukan</h1>
+        <p className="mt-1 text-sm font-medium text-zinc-600">
+          ID laporan masyarakat tidak tersedia dalam data antrean instansi.
+        </p>
+        <Link
+          href="/government/reports"
+          className={buttonVariants({ variant: "outline", className: "mt-4" })}
+        >
+          Kembali ke Antrean Laporan
+        </Link>
+      </div>
+    );
+  }
+
+  const currentStepIndex = WORKFLOW_STEPS.indexOf(report.status);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <Link
+          href="/government/reports"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 transition-colors duration-150 hover:text-foreground"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
+          Kembali ke Antrean Laporan
+        </Link>
+
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <ReportStatusBadge status={report.status} />
+          <span
+            className={cn(
+              "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
+              PRIORITY_STYLES[report.priority]
+            )}
+          >
+            Prioritas {PRIORITY_LABELS[report.priority]}
+          </span>
+          <span className="rounded-full border border-border bg-secondary px-2.5 py-0.5 text-xs font-medium text-zinc-700">
+            {report.category}
+          </span>
+        </div>
+
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          {report.title}
+        </h1>
+      </div>
+
+      {/* Progress Stepper */}
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <p className="mb-3 text-xs font-bold text-zinc-600">Alur Penanganan Laporan</p>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {WORKFLOW_STEPS.map((step, index) => {
+            const isCompleted =
+              report.status !== "rejected" && currentStepIndex >= index;
+            const isCurrent = report.status === step;
+            return (
+              <div
+                key={step}
+                className={cn(
+                  "rounded-xl border px-3 py-2.5 text-xs font-medium",
+                  isCurrent
+                    ? "border-foreground bg-foreground text-background"
+                    : isCompleted
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-border bg-secondary/40 text-zinc-600"
+                )}
+              >
+                <span className="font-bold tabular-nums">{index + 1}. </span>
+                <span>{REPORT_STATUS_LABELS[step]}</span>
+              </div>
+            );
+          })}
+        </div>
+        {report.status === "rejected" && (
+          <p className="mt-3 text-xs font-bold text-primary">
+            Status saat ini: Ditolak — lihat catatan resmi pada riwayat di bawah.
+          </p>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Left 2 Columns: Detail, Photo & Timeline */}
+        <div className="space-y-6 lg:col-span-2">
+          {/* Detail & Photo */}
+          <section className="overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="relative aspect-[16/9] w-full bg-secondary">
+              <Image
+                src={report.photoUrl}
+                alt={`Bukti foto laporan: ${report.title}`}
+                fill
+                className="object-cover"
+                sizes="(max-width: 1024px) 100vw, 66vw"
+              />
+            </div>
+
+            <div className="space-y-4 p-5 sm:p-6">
+              <div>
+                <h2 className="text-base font-bold text-foreground">Uraian Laporan Warga</h2>
+                <p className="mt-2 text-sm font-medium leading-relaxed text-zinc-700">
+                  {report.description}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
+                <div className="flex items-start gap-2.5">
+                  <User
+                    className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500"
+                    strokeWidth={1.75}
+                  />
+                  <div>
+                    <p className="text-xs font-medium text-zinc-600">Pelapor</p>
+                    <p className="font-bold text-foreground">{report.reporterName}</p>
+                    <p className="text-xs font-medium text-zinc-600">{report.reporterEmail}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2.5">
+                  <MapPin
+                    className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500"
+                    strokeWidth={1.75}
+                  />
+                  <div>
+                    <p className="text-xs font-medium text-zinc-600">Lokasi Temuan</p>
+                    <p className="font-bold text-foreground">{report.location}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2.5">
+                  <Calendar
+                    className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500"
+                    strokeWidth={1.75}
+                  />
+                  <div>
+                    <p className="text-xs font-medium text-zinc-600">Tanggal Masuk</p>
+                    <p className="font-bold text-foreground">
+                      {formatDateId(report.createdAt)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2.5">
+                  <FolderKanban
+                    className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500"
+                    strokeWidth={1.75}
+                  />
+                  <div>
+                    <p className="text-xs font-medium text-zinc-600">Proyek Terkait</p>
+                    <Link
+                      href={`/government/projects/${report.projectId}`}
+                      className="font-bold text-foreground transition-colors duration-150 hover:text-primary"
+                    >
+                      {report.projectName}
+                    </Link>
+                    <p className="font-mono text-xs font-medium text-zinc-600 tabular-nums">
+                      {report.projectCode}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Timeline Riwayat Perubahan Status */}
+          <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+            <h2 className="text-base font-bold text-foreground">
+              Riwayat Perubahan Status &amp; Tanggapan
+            </h2>
+            <p className="mt-0.5 text-xs font-medium text-zinc-600">
+              Catatan transparan setiap tahap verifikasi hingga penyelesaian laporan.
+            </p>
+
+            <ol className="mt-4 space-y-3">
+              {[...report.histories].reverse().map((history) => (
+                <li
+                  key={history.id}
+                  className="rounded-xl border border-border bg-background p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <ReportStatusBadge status={history.newStatus} />
+                    <span className="text-xs font-medium text-zinc-600">
+                      {formatDateId(history.createdAt)} · {history.updatedByName}
+                    </span>
+                  </div>
+                  <p className="mt-2.5 text-sm font-medium leading-relaxed text-foreground">
+                    {history.notes}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+
+        {/* Right Column: Follow-up Form */}
+        <div>
+          <ReportFollowUpForm key={report.id} report={report} />
+        </div>
+      </div>
+    </div>
+  );
+}
