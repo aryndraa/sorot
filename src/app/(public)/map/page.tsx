@@ -5,7 +5,7 @@ import { PublicMapExplorer, type MapViewMode } from "@/components/public/map/pub
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Project Map — SOROT",
+  title: "Peta Proyek Bali — SOROT",
   description:
     "Peta interaktif persebaran lokasi proyek dan sebaran pagu anggaran pembangunan di seluruh Provinsi Bali.",
 };

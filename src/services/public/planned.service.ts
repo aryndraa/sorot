@@ -1,4 +1,5 @@
 import type { PublicProjectSummary } from "@/types/project.types";
+import { matchesBudgetBounds } from "@/services/public/project.service";
 
 export type PlannedSortOption =
   | "newest"
@@ -11,6 +12,8 @@ export interface PlannedProjectsFilter {
   year?: string;
   region?: string;
   category?: string;
+  minBudget?: number | null;
+  maxBudget?: number | null;
   sort?: PlannedSortOption;
 }
 
@@ -95,13 +98,22 @@ export function getPlannedProjects(
   filter: PlannedProjectsFilter,
   sourceProjects: PublicProjectSummary[]
 ): PlannedProjectsResult {
-  const { q = "", year = "all", region = "all", category = "all", sort = "newest" } = filter;
+  const {
+    q = "",
+    year = "all",
+    region = "all",
+    category = "all",
+    minBudget = null,
+    maxBudget = null,
+    sort = "newest",
+  } = filter;
 
   const filtered = sourceProjects.filter((project) => {
     if (!matchesSearchQuery(project, q)) return false;
     if (year !== "all" && getPlannedBudgetYear(project) !== year) return false;
     if (region !== "all" && project.region !== region) return false;
     if (category !== "all" && project.category !== category) return false;
+    if (!matchesBudgetBounds(project.budgetCeiling, minBudget, maxBudget)) return false;
     return true;
   });
 

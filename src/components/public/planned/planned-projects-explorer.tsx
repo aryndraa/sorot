@@ -22,6 +22,8 @@ import {
   type PlannedProjectsFilter,
   type PlannedSortOption,
 } from "@/services/public/planned.service";
+import { getBudgetBounds } from "@/services/public/project.service";
+import { BudgetRangeSlider } from "@/components/public/budget-range-slider";
 import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import type { PublicProjectSummary } from "@/types/project.types";
@@ -38,7 +40,10 @@ const SORT_OPTIONS: { value: PlannedSortOption; label: string }[] = [
 interface PlannedProjectsExplorerProps {
   projects: PublicProjectSummary[];
   initialFilter: Required<
-    Pick<PlannedProjectsFilter, "q" | "year" | "region" | "category" | "sort">
+    Pick<
+      PlannedProjectsFilter,
+      "q" | "year" | "region" | "category" | "minBudget" | "maxBudget" | "sort"
+    >
   >;
 }
 
@@ -56,8 +61,12 @@ export function PlannedProjectsExplorer({
   const [year, setYear] = React.useState(initialFilter.year);
   const [region, setRegion] = React.useState(initialFilter.region);
   const [category, setCategory] = React.useState(initialFilter.category);
+  const [minBudget, setMinBudget] = React.useState<number | null>(initialFilter.minBudget);
+  const [maxBudget, setMaxBudget] = React.useState<number | null>(initialFilter.maxBudget);
   const [sort, setSort] = React.useState<PlannedSortOption>(initialFilter.sort);
   const [failedImageIds, setFailedImageIds] = React.useState<Record<string, boolean>>({});
+
+  const budgetBounds = React.useMemo(() => getBudgetBounds(projects), [projects]);
 
   const filterOptions = React.useMemo(
     () => getDynamicPlannedFilterOptions(projects),
@@ -70,6 +79,8 @@ export function PlannedProjectsExplorer({
       year: string;
       region: string;
       category: string;
+      minBudget: number | null;
+      maxBudget: number | null;
       sort: PlannedSortOption;
     }) => {
       const params = new URLSearchParams();
@@ -77,6 +88,8 @@ export function PlannedProjectsExplorer({
       if (next.year !== "all") params.set("year", next.year);
       if (next.region !== "all") params.set("region", next.region);
       if (next.category !== "all") params.set("category", next.category);
+      if (next.minBudget !== null) params.set("minBudget", String(next.minBudget));
+      if (next.maxBudget !== null) params.set("maxBudget", String(next.maxBudget));
       if (next.sort !== "newest") params.set("sort", next.sort);
 
       const search = params.toString();
@@ -91,6 +104,8 @@ export function PlannedProjectsExplorer({
       year: string;
       region: string;
       category: string;
+      minBudget: number | null;
+      maxBudget: number | null;
       sort: PlannedSortOption;
     }>
   ) => {
@@ -99,18 +114,30 @@ export function PlannedProjectsExplorer({
       year: patch.year ?? year,
       region: patch.region ?? region,
       category: patch.category ?? category,
+      minBudget: "minBudget" in patch ? (patch.minBudget ?? null) : minBudget,
+      maxBudget: "maxBudget" in patch ? (patch.maxBudget ?? null) : maxBudget,
       sort: patch.sort ?? sort,
     };
     setQuery(next.q);
     setYear(next.year);
     setRegion(next.region);
     setCategory(next.category);
+    setMinBudget(next.minBudget);
+    setMaxBudget(next.maxBudget);
     setSort(next.sort);
     syncUrl(next);
   };
 
   const handleResetFilters = () => {
-    updateFilter({ q: "", year: "all", region: "all", category: "all", sort: "newest" });
+    updateFilter({
+      q: "",
+      year: "all",
+      region: "all",
+      category: "all",
+      minBudget: null,
+      maxBudget: null,
+      sort: "newest",
+    });
   };
 
   const result = React.useMemo(
@@ -121,15 +148,22 @@ export function PlannedProjectsExplorer({
           year,
           region,
           category,
+          minBudget,
+          maxBudget,
           sort,
         },
         projects
       ),
-    [category, projects, query, region, sort, year]
+    [category, maxBudget, minBudget, projects, query, region, sort, year]
   );
 
   const hasActiveFilters =
-    query.trim() !== "" || year !== "all" || region !== "all" || category !== "all";
+    query.trim() !== "" ||
+    year !== "all" ||
+    region !== "all" ||
+    category !== "all" ||
+    minBudget !== null ||
+    maxBudget !== null;
 
   const budgetYearsLabel =
     result.summary.budgetYears.length > 0
@@ -150,7 +184,7 @@ export function PlannedProjectsExplorer({
       <section className="space-y-5">
         <div className="max-w-2xl space-y-2">
           <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Planned Projects
+            Rencana Proyek
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
             Daftar proyek pembangunan publik di Provinsi Bali yang masih berada pada tahap
@@ -177,7 +211,7 @@ export function PlannedProjectsExplorer({
                 : "Belum tersedia"}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Total Pagu Rencana (kolom budget_ceiling)
+              Total Estimasi Pagu Rencana
             </p>
           </div>
 
@@ -200,8 +234,8 @@ export function PlannedProjectsExplorer({
         >
           <div className="rounded-2xl bg-muted p-3 md:p-3.5">
             <div className="space-y-2.5">
-              {/* Search & Sort Row */}
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              {/* Row 1: Search, Sort & Counter */}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <div className="relative flex-1">
                   <Search
                     className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -228,89 +262,31 @@ export function PlannedProjectsExplorer({
                   )}
                 </div>
 
-                <div className="relative sm:w-52">
-                  <select
-                    id="planned-sort"
-                    aria-label="Urutkan rencana proyek"
-                    value={sort}
-                    onChange={(e) => updateFilter({ sort: e.target.value as PlannedSortOption })}
-                    className={SELECT_CLASSES}
-                  >
-                    {SORT_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        Urutkan: {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <SlidersHorizontal
-                    className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                </div>
-              </div>
-
-              {/* Dynamic Year, Region & Category Filters */}
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2 overflow-x-auto pb-0.5 sm:grid sm:flex-1 sm:grid-cols-3 sm:overflow-visible sm:pb-0">
-                  <div className="min-w-[140px] shrink-0 sm:min-w-0">
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1 sm:w-48 sm:flex-none">
                     <select
-                      id="planned-filter-year"
-                      aria-label="Filter tahun anggaran"
-                      value={year}
-                      onChange={(e) => updateFilter({ year: e.target.value })}
+                      id="planned-sort"
+                      aria-label="Urutkan rencana proyek"
+                      value={sort}
+                      onChange={(e) => updateFilter({ sort: e.target.value as PlannedSortOption })}
                       className={SELECT_CLASSES}
                     >
-                      <option value="all">Semua Tahun</option>
-                      {filterOptions.years.map((yr) => (
-                        <option key={yr} value={yr}>
-                          TA {yr}
+                      {SORT_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          Urutkan: {option.label}
                         </option>
                       ))}
                     </select>
+                    <SlidersHorizontal
+                      className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
                   </div>
 
-                  <div className="min-w-[175px] shrink-0 sm:min-w-0">
-                    <select
-                      id="planned-filter-region"
-                      aria-label="Filter wilayah rencana proyek"
-                      value={region}
-                      onChange={(e) => updateFilter({ region: e.target.value })}
-                      className={SELECT_CLASSES}
-                    >
-                      <option value="all">Semua Wilayah</option>
-                      {filterOptions.regions.map((item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="min-w-[165px] shrink-0 sm:min-w-0">
-                    <select
-                      id="planned-filter-category"
-                      aria-label="Filter kategori rencana proyek"
-                      value={category}
-                      onChange={(e) => updateFilter({ category: e.target.value })}
-                      className={SELECT_CLASSES}
-                    >
-                      <option value="all">Semua Kategori</option>
-                      {filterOptions.categories.map((item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    <span className="font-semibold text-foreground">{result.items.length}</span>{" "}
-                    dari{" "}
-                    <span className="font-semibold text-foreground">{result.totalAllPlanned}</span>{" "}
-                    rencana
+                  <p className="hidden shrink-0 text-xs text-muted-foreground tabular-nums md:block">
+                    <span className="font-semibold text-foreground">{result.items.length}</span>/
+                    <span className="font-semibold text-foreground">{result.totalAllPlanned}</span>
                   </p>
 
                   {hasActiveFilters && (
@@ -319,12 +295,80 @@ export function PlannedProjectsExplorer({
                       variant="outline"
                       size="sm"
                       onClick={handleResetFilters}
-                      className="h-8 gap-1.5 px-3 text-xs"
+                      className="h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Reset</span>
+                      <span>Atur Ulang</span>
                     </Button>
                   )}
+                </div>
+              </div>
+
+              {/* Row 2: 4 Compact Filters */}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div>
+                  <select
+                    id="planned-filter-year"
+                    aria-label="Filter tahun anggaran"
+                    value={year}
+                    onChange={(e) => updateFilter({ year: e.target.value })}
+                    className={SELECT_CLASSES}
+                  >
+                    <option value="all">Semua Tahun</option>
+                    {filterOptions.years.map((yr) => (
+                      <option key={yr} value={yr}>
+                        TA {yr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <select
+                    id="planned-filter-region"
+                    aria-label="Filter wilayah rencana proyek"
+                    value={region}
+                    onChange={(e) => updateFilter({ region: e.target.value })}
+                    className={SELECT_CLASSES}
+                  >
+                    <option value="all">Semua Wilayah</option>
+                    {filterOptions.regions.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <select
+                    id="planned-filter-category"
+                    aria-label="Filter kategori rencana proyek"
+                    value={category}
+                    onChange={(e) => updateFilter({ category: e.target.value })}
+                    className={SELECT_CLASSES}
+                  >
+                    <option value="all">Semua Kategori</option>
+                    {filterOptions.categories.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <BudgetRangeSlider
+                    idPrefix="planned-budget"
+                    minBound={budgetBounds.minBound}
+                    maxBound={budgetBounds.maxBound}
+                    step={budgetBounds.step}
+                    minValue={minBudget}
+                    maxValue={maxBudget}
+                    onChange={({ minBudget: nextMin, maxBudget: nextMax }) =>
+                      updateFilter({ minBudget: nextMin, maxBudget: nextMax })
+                    }
+                  />
                 </div>
               </div>
             </div>

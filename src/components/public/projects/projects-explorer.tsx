@@ -14,11 +14,13 @@ import {
 import { PROJECT_STATUS_LABELS } from "@/lib/constants/project-status";
 import { formatCurrencyCompact } from "@/lib/helpers/format-currency";
 import {
+  getBudgetBounds,
   getPublicProjects,
   PROJECTS_BATCH_SIZE,
   type ProjectSortOption,
   type PublicProjectsFilter,
 } from "@/services/public/project.service";
+import { BudgetRangeSlider } from "@/components/public/budget-range-slider";
 import { PublicProjectCard } from "@/components/public/projects/public-project-card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,7 +37,6 @@ const STATUS_OPTIONS: { value: ProjectStatus; label: string }[] = [
   { value: "ongoing", label: PROJECT_STATUS_LABELS.ongoing },
   { value: "delayed", label: PROJECT_STATUS_LABELS.delayed },
   { value: "completed", label: PROJECT_STATUS_LABELS.completed },
-  { value: "planned", label: PROJECT_STATUS_LABELS.planned },
 ];
 
 interface ProjectsExplorerProps {
@@ -43,7 +44,10 @@ interface ProjectsExplorerProps {
   regionOptions: string[];
   categoryOptions: string[];
   initialFilter: Required<
-    Pick<PublicProjectsFilter, "q" | "region" | "category" | "status" | "sort">
+    Pick<
+      PublicProjectsFilter,
+      "q" | "region" | "category" | "status" | "minBudget" | "maxBudget" | "sort"
+    >
   >;
 }
 
@@ -63,7 +67,11 @@ export function ProjectsExplorer({
   const [region, setRegion] = React.useState(initialFilter.region);
   const [category, setCategory] = React.useState(initialFilter.category);
   const [status, setStatus] = React.useState(initialFilter.status);
+  const [minBudget, setMinBudget] = React.useState<number | null>(initialFilter.minBudget);
+  const [maxBudget, setMaxBudget] = React.useState<number | null>(initialFilter.maxBudget);
   const [sort, setSort] = React.useState<ProjectSortOption>(initialFilter.sort);
+
+  const budgetBounds = React.useMemo(() => getBudgetBounds(projects), [projects]);
 
   const [visibleCount, setVisibleCount] = React.useState(PROJECTS_BATCH_SIZE);
   const [isLoadingMore, setIsLoadingMore] = React.useState(false);
@@ -87,6 +95,8 @@ export function ProjectsExplorer({
       region: string;
       category: string;
       status: string;
+      minBudget: number | null;
+      maxBudget: number | null;
       sort: ProjectSortOption;
     }) => {
       const params = new URLSearchParams();
@@ -94,6 +104,8 @@ export function ProjectsExplorer({
       if (next.region !== "all") params.set("region", next.region);
       if (next.category !== "all") params.set("category", next.category);
       if (next.status !== "all") params.set("status", next.status);
+      if (next.minBudget !== null) params.set("minBudget", String(next.minBudget));
+      if (next.maxBudget !== null) params.set("maxBudget", String(next.maxBudget));
       if (next.sort !== "newest") params.set("sort", next.sort);
 
       const search = params.toString();
@@ -109,6 +121,8 @@ export function ProjectsExplorer({
         region: string;
         category: string;
         status: string;
+        minBudget: number | null;
+        maxBudget: number | null;
         sort: ProjectSortOption;
       }>
     ) => {
@@ -117,6 +131,8 @@ export function ProjectsExplorer({
         region: patch.region ?? region,
         category: patch.category ?? category,
         status: patch.status ?? status,
+        minBudget: "minBudget" in patch ? (patch.minBudget ?? null) : minBudget,
+        maxBudget: "maxBudget" in patch ? (patch.maxBudget ?? null) : maxBudget,
         sort: patch.sort ?? sort,
       };
 
@@ -127,11 +143,13 @@ export function ProjectsExplorer({
       setRegion(next.region);
       setCategory(next.category);
       setStatus(next.status);
+      setMinBudget(next.minBudget);
+      setMaxBudget(next.maxBudget);
       setSort(next.sort);
 
       syncUrl(next);
     },
-    [category, clearLoadingState, query, region, sort, status, syncUrl]
+    [category, clearLoadingState, maxBudget, minBudget, query, region, sort, status, syncUrl]
   );
 
   const handleResetFilters = () => {
@@ -140,6 +158,8 @@ export function ProjectsExplorer({
       region: "all",
       category: "all",
       status: "all",
+      minBudget: null,
+      maxBudget: null,
       sort: "newest",
     });
   };
@@ -152,11 +172,13 @@ export function ProjectsExplorer({
           region,
           category,
           status,
+          minBudget,
+          maxBudget,
           sort,
         },
         projects
       ),
-    [category, projects, query, region, sort, status]
+    [category, maxBudget, minBudget, projects, query, region, sort, status]
   );
 
   const visibleProjects = React.useMemo(
@@ -205,7 +227,12 @@ export function ProjectsExplorer({
   }, [clearLoadingState]);
 
   const hasActiveFilters =
-    query.trim() !== "" || region !== "all" || category !== "all" || status !== "all";
+    query.trim() !== "" ||
+    region !== "all" ||
+    category !== "all" ||
+    status !== "all" ||
+    minBudget !== null ||
+    maxBudget !== null;
 
   return (
     <div className="space-y-6">
@@ -213,7 +240,7 @@ export function ProjectsExplorer({
       <section className="space-y-5">
         <div className="max-w-2xl space-y-2">
           <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Public Projects
+            Proyek Publik
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
             Telusuri dan pantau proyek pembangunan publik di Provinsi Bali lengkap dengan progres
@@ -261,8 +288,8 @@ export function ProjectsExplorer({
         >
           <div className="rounded-2xl bg-muted p-3 md:p-3.5">
             <div className="space-y-2.5">
-              {/* Search & Sort Row */}
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              {/* Row 1: Search, Sort & Counter */}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <div className="relative flex-1">
                   <Search
                     className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -289,90 +316,33 @@ export function ProjectsExplorer({
                   )}
                 </div>
 
-                <div className="relative sm:w-52">
-                  <select
-                    id="project-sort"
-                    aria-label="Urutkan proyek"
-                    value={sort}
-                    onChange={(event) =>
-                      updateFilter({ sort: event.target.value as ProjectSortOption })
-                    }
-                    className={SELECT_CLASSES}
-                  >
-                    {SORT_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        Urutkan: {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <SlidersHorizontal
-                    className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                </div>
-              </div>
-
-              {/* Compact Filter Row */}
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2 overflow-x-auto pb-0.5 sm:grid sm:flex-1 sm:grid-cols-3 sm:overflow-visible sm:pb-0">
-                  <div className="min-w-[140px] shrink-0 sm:min-w-0">
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1 sm:w-48 sm:flex-none">
                     <select
-                      id="filter-status"
-                      aria-label="Filter status proyek"
-                      value={status}
-                      onChange={(event) => updateFilter({ status: event.target.value })}
+                      id="project-sort"
+                      aria-label="Urutkan proyek"
+                      value={sort}
+                      onChange={(event) =>
+                        updateFilter({ sort: event.target.value as ProjectSortOption })
+                      }
                       className={SELECT_CLASSES}
                     >
-                      <option value="all">Semua Status</option>
-                      {STATUS_OPTIONS.map((option) => (
+                      {SORT_OPTIONS.map((option) => (
                         <option key={option.value} value={option.value}>
-                          {option.label}
+                          Urutkan: {option.label}
                         </option>
                       ))}
                     </select>
+                    <SlidersHorizontal
+                      className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
                   </div>
 
-                  <div className="min-w-[165px] shrink-0 sm:min-w-0">
-                    <select
-                      id="filter-category"
-                      aria-label="Filter kategori proyek"
-                      value={category}
-                      onChange={(event) => updateFilter({ category: event.target.value })}
-                      className={SELECT_CLASSES}
-                    >
-                      <option value="all">Semua Kategori</option>
-                      {categoryOptions.map((item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="min-w-[175px] shrink-0 sm:min-w-0">
-                    <select
-                      id="filter-region"
-                      aria-label="Filter wilayah proyek"
-                      value={region}
-                      onChange={(event) => updateFilter({ region: event.target.value })}
-                      className={SELECT_CLASSES}
-                    >
-                      <option value="all">Semua Wilayah Bali</option>
-                      {regionOptions.map((item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    <span className="font-semibold text-foreground">{visibleProjects.length}</span>{" "}
-                    dari <span className="font-semibold text-foreground">{result.totalItems}</span>{" "}
-                    proyek
+                  <p className="hidden shrink-0 text-xs text-muted-foreground tabular-nums md:block">
+                    <span className="font-semibold text-foreground">{visibleProjects.length}</span>/
+                    <span className="font-semibold text-foreground">{result.totalItems}</span>
                   </p>
 
                   {hasActiveFilters && (
@@ -381,12 +351,80 @@ export function ProjectsExplorer({
                       variant="outline"
                       size="sm"
                       onClick={handleResetFilters}
-                      className="h-8 gap-1.5 px-3 text-xs"
+                      className="h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Reset</span>
+                      <span>Atur Ulang</span>
                     </Button>
                   )}
+                </div>
+              </div>
+
+              {/* Row 2: 4 Compact Filters */}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div>
+                  <select
+                    id="filter-status"
+                    aria-label="Filter status proyek"
+                    value={status}
+                    onChange={(event) => updateFilter({ status: event.target.value })}
+                    className={SELECT_CLASSES}
+                  >
+                    <option value="all">Semua Status</option>
+                    {STATUS_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <select
+                    id="filter-category"
+                    aria-label="Filter kategori proyek"
+                    value={category}
+                    onChange={(event) => updateFilter({ category: event.target.value })}
+                    className={SELECT_CLASSES}
+                  >
+                    <option value="all">Semua Kategori</option>
+                    {categoryOptions.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <select
+                    id="filter-region"
+                    aria-label="Filter wilayah proyek"
+                    value={region}
+                    onChange={(event) => updateFilter({ region: event.target.value })}
+                    className={SELECT_CLASSES}
+                  >
+                    <option value="all">Semua Wilayah Bali</option>
+                    {regionOptions.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <BudgetRangeSlider
+                    idPrefix="projects-budget"
+                    minBound={budgetBounds.minBound}
+                    maxBound={budgetBounds.maxBound}
+                    step={budgetBounds.step}
+                    minValue={minBudget}
+                    maxValue={maxBudget}
+                    onChange={({ minBudget: nextMin, maxBudget: nextMax }) =>
+                      updateFilter({ minBudget: nextMin, maxBudget: nextMax })
+                    }
+                  />
                 </div>
               </div>
             </div>
@@ -425,7 +463,7 @@ export function ProjectsExplorer({
             </div>
             <Button type="button" variant="dark" size="default" onClick={handleResetFilters}>
               <RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>Reset Semua Filter</span>
+              <span>Atur Ulang Semua Filter</span>
             </Button>
           </div>
         ) : (

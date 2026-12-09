@@ -162,7 +162,7 @@ export function PublicMapExplorer({
       <header className="flex shrink-0 flex-col justify-between gap-2.5 border-b border-border bg-card px-4 py-3 md:flex-row md:items-center sm:px-6">
         <div className="min-w-0">
           <h1 className="font-heading text-lg font-bold tracking-tight text-foreground sm:text-xl">
-            Project Map
+            Peta Proyek Bali
           </h1>
           <p className="text-xs text-muted-foreground">
             {mapMode === "projects"

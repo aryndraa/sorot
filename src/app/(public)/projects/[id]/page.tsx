@@ -49,7 +49,7 @@ export default async function PublicProjectDetailPage({ params }: ProjectDetailP
           className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-          <span>Kembali ke Public Projects</span>
+          <span>Kembali ke Daftar Proyek</span>
         </Link>
         <ProjectsErrorState message={outcome.errorMessage} />
       </div>

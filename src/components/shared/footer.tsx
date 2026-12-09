@@ -5,7 +5,7 @@ import { BALI_REGIONS } from "@/lib/constants/project-status";
 const QUICK_PILL_LINKS = [
   { label: "Beranda", href: "/" },
   { label: "Proyek", href: "/projects" },
-  { label: "Alokasi Dana", href: "/#alokasi-dana" },
+  { label: "Rencana", href: "/planned" },
   { label: "Peta Bali", href: "/map" },
   { label: "Berita", href: "/news" },
   { label: "Sampaikan Laporan", href: "/user/reports/create" },
@@ -76,7 +76,7 @@ export function Footer() {
             </div>
 
             <p className="rounded-2xl border border-white/10 bg-surface-dark-elevated p-4 text-xs leading-relaxed text-zinc-200">
-              Disclaimer: Laporan masyarakat merupakan masukan untuk proses verifikasi instansi
+              Catatan: Laporan masyarakat merupakan masukan untuk proses verifikasi instansi
               berwenang, bukan bukti otomatis terjadinya pelanggaran.
             </p>
           </div>

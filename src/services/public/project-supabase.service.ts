@@ -86,6 +86,8 @@ export async function fetchPublicProjectsFromSupabase(): Promise<FetchPublicProj
           project_media ( id, file_path, file_type, caption, created_at )
         `
         )
+        .neq("status", "planned")
+        .eq("is_planned", false)
         .order("updated_at", { ascending: false }),
       supabase
         .from("regions")
