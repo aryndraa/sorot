@@ -1,22 +1,29 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
+  ChevronDown,
   FilePlus2,
   ImagePlus,
   Info,
   Loader2,
+  MapPin,
+  RotateCcw,
   Search,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PROJECT_CATEGORIES } from "@/lib/constants/project-status";
+import { formatDateId } from "@/lib/helpers/format-date";
 import {
   ALLOWED_REPORT_PHOTO_TYPES,
   createReportSchema,
@@ -24,9 +31,28 @@ import {
   MAX_REPORT_PHOTO_SIZE_MB,
   type CreateReportInput,
 } from "@/lib/validations/report.schema";
+import { ReportIncidentDatePicker } from "@/components/user/report-incident-date-picker";
+import type { ReportProblemCoordinates } from "@/components/user/report-project-location-map";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { PublicProjectSummary } from "@/types/project.types";
+
+const ReportProjectLocationMap = dynamic(
+  () =>
+    import("@/components/user/report-project-location-map").then(
+      (mod) => mod.ReportProjectLocationMap
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-muted p-4">
+        <Skeleton className="h-4 w-40 rounded-full bg-card" />
+        <Skeleton className="h-3 w-56 rounded-full bg-card" />
+      </div>
+    ),
+  }
+);
 
 interface CreateReportFormProps {
   projects: PublicProjectSummary[];
@@ -41,8 +67,18 @@ interface PhotoAttachment {
 const SELECT_CLASSES =
   "h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
+function hasValidProjectCoordinates(project: PublicProjectSummary | null): boolean {
+  return Boolean(
+    project && Number.isFinite(project.latitude) && Number.isFinite(project.longitude)
+  );
+}
+
 export function CreateReportForm({ projects }: CreateReportFormProps) {
   const [projectSearch, setProjectSearch] = React.useState("");
+  const [isProjectDropdownOpen, setIsProjectDropdownOpen] = React.useState(false);
+  const [highlightedIndex, setHighlightedIndex] = React.useState(0);
+  const [problemPin, setProblemPin] = React.useState<ReportProblemCoordinates | null>(null);
+
   const [photo, setPhoto] = React.useState<PhotoAttachment | null>(null);
   const [photoError, setPhotoError] = React.useState<string | null>(null);
   const [showAiHint, setShowAiHint] = React.useState(false);
@@ -50,11 +86,13 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
   const [submittedTitle, setSubmittedTitle] = React.useState("");
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const comboboxRef = React.useRef<HTMLDivElement | null>(null);
 
   const {
     register,
     handleSubmit,
     control,
+    setValue,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<CreateReportInput>({
@@ -63,7 +101,7 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
       projectId: "",
       title: "",
       category: "",
-      location: "",
+      incidentDate: "",
       description: "",
     },
   });
@@ -77,7 +115,8 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
       (item) =>
         item.name.toLowerCase().includes(q) ||
         item.region.toLowerCase().includes(q) ||
-        item.code.toLowerCase().includes(q)
+        item.code.toLowerCase().includes(q) ||
+        item.agency.toLowerCase().includes(q)
     );
   }, [projectSearch, projects]);
 
@@ -85,6 +124,30 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
     () => projects.find((item) => item.id === liveValues.projectId) ?? null,
     [liveValues.projectId, projects]
   );
+
+  // Close project dropdown on outside click or Escape
+  React.useEffect(() => {
+    if (!isProjectDropdownOpen) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (comboboxRef.current && !comboboxRef.current.contains(event.target as Node)) {
+        setIsProjectDropdownOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsProjectDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isProjectDropdownOpen]);
 
   React.useEffect(() => {
     return () => {
@@ -94,12 +157,71 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
     };
   }, [photo]);
 
+  const handleSelectProject = (project: PublicProjectSummary) => {
+    setValue("projectId", project.id, { shouldValidate: true });
+    setProjectSearch(project.name);
+    setIsProjectDropdownOpen(false);
+    setHighlightedIndex(0);
+
+    if (hasValidProjectCoordinates(project)) {
+      setProblemPin({
+        latitude: project.latitude,
+        longitude: project.longitude,
+        isCustomPin: false,
+      });
+    } else {
+      setProblemPin(null);
+    }
+  };
+
+  const handleClearProject = () => {
+    setValue("projectId", "", { shouldValidate: true });
+    setProjectSearch("");
+    setProblemPin(null);
+    setHighlightedIndex(0);
+    setIsProjectDropdownOpen(true);
+  };
+
+  const handleResetPinToProject = () => {
+    if (!selectedProject || !hasValidProjectCoordinates(selectedProject)) return;
+    setProblemPin({
+      latitude: selectedProject.latitude,
+      longitude: selectedProject.longitude,
+      isCustomPin: false,
+    });
+  };
+
+  const handleComboboxKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!isProjectDropdownOpen && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      setIsProjectDropdownOpen(true);
+      return;
+    }
+
+    if (!isProjectDropdownOpen || filteredProjects.length === 0) return;
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setHighlightedIndex((prev) => (prev + 1) % filteredProjects.length);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setHighlightedIndex((prev) => (prev - 1 + filteredProjects.length) % filteredProjects.length);
+    } else if (event.key === "Enter") {
+      const target = filteredProjects[highlightedIndex];
+      if (target) {
+        event.preventDefault();
+        handleSelectProject(target);
+      }
+    }
+  };
+
   const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setPhotoError(null);
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!ALLOWED_REPORT_PHOTO_TYPES.includes(file.type as (typeof ALLOWED_REPORT_PHOTO_TYPES)[number])) {
+    if (
+      !ALLOWED_REPORT_PHOTO_TYPES.includes(file.type as (typeof ALLOWED_REPORT_PHOTO_TYPES)[number])
+    ) {
       setPhotoError("Format foto harus JPG, PNG, atau WebP.");
       event.target.value = "";
       return;
@@ -143,6 +265,8 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
   const handleCreateAnother = () => {
     reset();
     setProjectSearch("");
+    setIsProjectDropdownOpen(false);
+    setProblemPin(null);
     handleRemovePhoto();
     setShowAiHint(false);
     setIsSubmittedSuccess(false);
@@ -162,7 +286,8 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
                 Simulasi Pengiriman Laporan Berhasil
               </h1>
               <p className="text-sm text-muted-foreground">
-                Laporan <span className="font-semibold text-foreground">&ldquo;{submittedTitle}&rdquo;</span>{" "}
+                Laporan{" "}
+                <span className="font-semibold text-foreground">&ldquo;{submittedTitle}&rdquo;</span>{" "}
                 telah lolos validasi formulir.
               </p>
             </div>
@@ -227,19 +352,16 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
           <div className="space-y-2">
             <h2 className="text-xs font-bold text-foreground">Panduan Singkat Pelaporan</h2>
             <ul className="grid grid-cols-1 gap-x-6 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
-              <li>• Pilih proyek pembangunan yang relevan dengan kendala.</li>
-              <li>• Tuliskan lokasi spesifik (nama jalan, desa, atau patokan).</li>
-              <li>• Jelaskan permasalahan secara objektif dan jelas.</li>
+              <li>• Cari dan pilih proyek pembangunan yang relevan pada kolom pencarian.</li>
+              <li>• Sesuaikan titik lokasi masalah pada peta bila diperlukan.</li>
+              <li>• Tentukan tanggal kejadian dan uraikan kendala secara objektif.</li>
               <li>• Sertakan foto kondisi lapangan bila tersedia.</li>
-              <li className="sm:col-span-2">
-                • Pastikan informasi yang disampaikan benar dan dapat dipertanggungjawabkan.
-              </li>
             </ul>
           </div>
         </div>
       </section>
 
-      {/* 3. Form + Live Summary Grid */}
+      {/* 3. Form + Sticky Summary Grid */}
       <form
         onSubmit={handleSubmit(onSubmit)}
         noValidate
@@ -247,55 +369,212 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
       >
         {/* Left: Form Inputs */}
         <div className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-6 lg:col-span-7">
-          {/* A. Proyek Terkait */}
-          <div className="space-y-2">
-            <label htmlFor="report-project" className="block text-xs font-bold text-foreground">
+          {/* A. Unified Searchable Project Combobox */}
+          <div ref={comboboxRef} className="space-y-2">
+            <label htmlFor="report-project-search" className="block text-xs font-bold text-foreground">
               Proyek Terkait <span className="text-primary">*</span>
             </label>
 
+            <input type="hidden" {...register("projectId")} />
+
             <div className="relative">
               <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
               <Input
-                type="search"
+                id="report-project-search"
+                type="text"
+                role="combobox"
+                aria-expanded={isProjectDropdownOpen}
+                aria-controls="report-project-listbox"
+                aria-autocomplete="list"
+                aria-invalid={Boolean(errors.projectId)}
                 value={projectSearch}
-                onChange={(e) => setProjectSearch(e.target.value)}
-                placeholder="Cari nama proyek, kode, atau wilayah..."
-                aria-label="Cari proyek terkait"
-                className="h-9 pl-9 text-xs"
+                onFocus={() => setIsProjectDropdownOpen(true)}
+                onKeyDown={handleComboboxKeyDown}
+                onChange={(e) => {
+                  const nextText = e.target.value;
+                  setProjectSearch(nextText);
+                  setHighlightedIndex(0);
+                  setIsProjectDropdownOpen(true);
+                  if (selectedProject && nextText !== selectedProject.name) {
+                    setValue("projectId", "", { shouldValidate: false });
+                    setProblemPin(null);
+                  }
+                }}
+                placeholder="Cari & pilih proyek (nama proyek, kode, atau kabupaten)..."
+                className={cn(
+                  "h-10 pr-16 pl-9 text-sm",
+                  errors.projectId && "border-destructive focus-visible:ring-destructive"
+                )}
               />
-            </div>
 
-            <select
-              id="report-project"
-              aria-invalid={Boolean(errors.projectId)}
-              className={cn(
-                SELECT_CLASSES,
-                errors.projectId && "border-destructive focus-visible:ring-destructive"
+              <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
+                {(projectSearch || selectedProject) && (
+                  <button
+                    type="button"
+                    onClick={handleClearProject}
+                    aria-label="Hapus pilihan proyek"
+                    className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsProjectDropdownOpen((prev) => !prev)}
+                  aria-label="Buka daftar proyek"
+                  className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ChevronDown
+                    className={cn(
+                      "h-4 w-4 transition-transform duration-150",
+                      isProjectDropdownOpen && "rotate-180"
+                    )}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+
+              {/* Searchable Dropdown Options */}
+              {isProjectDropdownOpen && (
+                <ul
+                  id="report-project-listbox"
+                  role="listbox"
+                  aria-label="Daftar proyek pembangunan"
+                  className="absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-2xl border border-border bg-card p-1.5 shadow-xl"
+                >
+                  {filteredProjects.length === 0 ? (
+                    <li className="px-3 py-4 text-center text-xs text-muted-foreground">
+                      Tidak ada proyek yang cocok dengan pencarian &ldquo;{projectSearch}&rdquo;.
+                    </li>
+                  ) : (
+                    filteredProjects.map((project, index) => {
+                      const isSelected = selectedProject?.id === project.id;
+                      const isHighlighted = highlightedIndex === index;
+
+                      return (
+                        <li
+                          key={project.id}
+                          role="option"
+                          aria-selected={isSelected}
+                        >
+                          <button
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onMouseEnter={() => setHighlightedIndex(index)}
+                            onClick={() => handleSelectProject(project)}
+                            className={cn(
+                              "flex w-full items-start justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors",
+                              isSelected
+                                ? "bg-foreground text-background"
+                                : isHighlighted
+                                  ? "bg-muted text-foreground"
+                                  : "text-foreground hover:bg-muted/70"
+                            )}
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="line-clamp-1 text-xs font-bold">{project.name}</p>
+                              <p
+                                className={cn(
+                                  "text-[11px]",
+                                  isSelected ? "text-zinc-200" : "text-muted-foreground"
+                                )}
+                              >
+                                <span className="font-mono">{project.code}</span> · {project.region}
+                              </p>
+                            </div>
+                            {isSelected && (
+                              <Check
+                                className="mt-0.5 h-4 w-4 shrink-0"
+                                strokeWidth={2}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })
+                  )}
+                </ul>
               )}
-              {...register("projectId")}
-            >
-              <option value="">
-                {filteredProjects.length === 0
-                  ? "Tidak ada proyek yang cocok dengan pencarian"
-                  : "Pilih proyek pembangunan..."}
-              </option>
-              {filteredProjects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name} — {project.region}
-                </option>
-              ))}
-            </select>
+            </div>
 
             {errors.projectId && (
               <p className="text-xs font-medium text-destructive">{errors.projectId.message}</p>
             )}
           </div>
 
-          {/* B. Judul Laporan & C. Kategori */}
+          {/* B. Interactive Map: Lokasi Proyek & Titik Permasalahan */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                <MapPin className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                <span>Lokasi Masalah di Peta</span>
+              </div>
+
+              {selectedProject && problemPin?.isCustomPin && (
+                <button
+                  type="button"
+                  onClick={handleResetPinToProject}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <RotateCcw className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Reset ke posisi proyek</span>
+                </button>
+              )}
+            </div>
+
+            <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-border bg-muted sm:h-64">
+              <ReportProjectLocationMap
+                projectName={selectedProject?.name ?? null}
+                projectRegion={selectedProject?.region ?? null}
+                projectCenter={
+                  selectedProject && hasValidProjectCoordinates(selectedProject)
+                    ? {
+                        latitude: selectedProject.latitude,
+                        longitude: selectedProject.longitude,
+                      }
+                    : null
+                }
+                pinPosition={problemPin}
+                onPinPositionChange={setProblemPin}
+              />
+
+              {!selectedProject && (
+                <div className="pointer-events-none absolute inset-x-3 bottom-3 z-[400] flex justify-center">
+                  <span className="rounded-full border border-border bg-card/95 px-3 py-1.5 text-[11px] font-medium text-foreground shadow-sm backdrop-blur-sm">
+                    Pilih proyek di atas untuk mengarahkan peta ke lokasi proyek.
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              {selectedProject ? (
+                <>
+                  <span>
+                    {selectedProject.region} ·{" "}
+                    <span className="text-foreground">
+                      Klik peta untuk menyesuaikan titik masalah secara spesifik.
+                    </span>
+                  </span>
+                  {problemPin && (
+                    <span className="font-mono font-medium text-foreground tabular-nums">
+                      {problemPin.latitude.toFixed(5)}, {problemPin.longitude.toFixed(5)}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span>Peta akan otomatis zoom ke koordinat proyek yang Anda pilih.</span>
+              )}
+            </div>
+          </div>
+
+          {/* C. Judul Laporan, Kategori & D. Tanggal Kejadian (Date Picker) */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <label htmlFor="report-title" className="block text-xs font-bold text-foreground">
@@ -338,22 +617,24 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
               )}
             </div>
 
-            {/* D. Lokasi Permasalahan */}
             <div className="space-y-1.5">
-              <label htmlFor="report-location" className="block text-xs font-bold text-foreground">
-                Lokasi Permasalahan <span className="text-primary">*</span>
+              <label
+                htmlFor="report-incident-date"
+                className="block text-xs font-bold text-foreground"
+              >
+                Tanggal Kejadian <span className="text-primary">*</span>
               </label>
-              <Input
-                id="report-location"
-                placeholder="Nama jalan, banjar, atau patokan lokasi"
-                aria-invalid={Boolean(errors.location)}
-                className={cn(
-                  errors.location && "border-destructive focus-visible:ring-destructive"
-                )}
-                {...register("location")}
+              <input type="hidden" {...register("incidentDate")} />
+              <ReportIncidentDatePicker
+                id="report-incident-date"
+                value={liveValues.incidentDate ?? ""}
+                hasError={Boolean(errors.incidentDate)}
+                onChange={(nextIsoDate) =>
+                  setValue("incidentDate", nextIsoDate, { shouldValidate: true })
+                }
               />
-              {errors.location && (
-                <p className="text-xs font-medium text-destructive">{errors.location.message}</p>
+              {errors.incidentDate && (
+                <p className="text-xs font-medium text-destructive">{errors.incidentDate.message}</p>
               )}
             </div>
           </div>
@@ -388,7 +669,7 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
                   Anda tetap dapat menulis laporan secara langsung. Gunakan struktur singkat:{" "}
                   <span className="font-medium text-foreground">
                     (1) Kondisi yang ditemukan, (2) Dampak bagi warga/pengguna jalan, dan (3)
-                    Waktu kejadian.
+                    Patokan lokasi sekitar.
                   </span>
                 </p>
               </div>
@@ -397,7 +678,7 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
             <textarea
               id="report-description"
               rows={5}
-              placeholder="Contoh: Pada 28 November sore setelah hujan, pelat baja penutup galian saluran di depan Jl. Imam Bonjol No. 118 bergeser sekitar 20 cm sehingga berisiko bagi pengendara motor."
+              placeholder="Contoh: Pelat baja penutup galian saluran di depan Jl. Imam Bonjol No. 118 bergeser sekitar 20 cm setelah hujan deras sehingga berisiko bagi pengendara motor."
               aria-invalid={Boolean(errors.description)}
               className={cn(
                 "w-full rounded-md border border-input bg-card px-3 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
@@ -478,28 +759,55 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
           </div>
         </div>
 
-        {/* Right: Live Ringkasan Laporan + Submit */}
+        {/* Right: Sticky Live Project & Report Summary + Submit */}
         <aside
-          aria-label="Ringkasan laporan"
-          className="space-y-5 rounded-2xl border border-border bg-card p-5 lg:sticky lg:top-20 lg:col-span-5"
+          aria-label="Ringkasan proyek dan laporan"
+          className="space-y-4 rounded-2xl border border-border bg-card p-5 lg:sticky lg:top-20 lg:col-span-5 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto"
         >
           <div className="border-b border-border pb-3">
             <h2 className="font-heading text-base font-bold text-foreground">
-              Ringkasan Laporan
+              Ringkasan Proyek &amp; Laporan
             </h2>
             <p className="text-xs text-muted-foreground">
-              Periksa kembali data sebelum dikirim. Anda masih dapat mengubah isian di sebelah
-              kiri.
+              Mengikuti pratinjau proyek serta rincian laporan yang Anda isi sebelum dikirim.
             </p>
           </div>
 
           <dl className="space-y-3 text-xs">
+            {/* Selected Project Card */}
+            <div className="rounded-xl bg-muted/60 p-3">
+              <dt className="text-[11px] font-medium text-muted-foreground">Proyek Terkait</dt>
+              {selectedProject ? (
+                <dd className="mt-1 space-y-1">
+                  <p className="font-bold leading-snug text-foreground">{selectedProject.name}</p>
+                  <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                    {selectedProject.code} · {selectedProject.region}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">{selectedProject.agency}</p>
+                </dd>
+              ) : (
+                <dd className="mt-1 font-medium text-muted-foreground">Belum dipilih</dd>
+              )}
+            </div>
+
+            {/* Map Coordinates Summary */}
             <div>
-              <dt className="text-muted-foreground">Proyek Terkait</dt>
-              <dd className="mt-0.5 font-semibold text-foreground">
-                {selectedProject
-                  ? `${selectedProject.name} (${selectedProject.region})`
-                  : "Belum dipilih"}
+              <dt className="text-muted-foreground">Titik Lokasi di Peta</dt>
+              <dd className="mt-0.5 text-foreground">
+                {selectedProject && problemPin ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono font-semibold tabular-nums">
+                      {problemPin.latitude.toFixed(5)}, {problemPin.longitude.toFixed(5)}
+                    </span>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      {problemPin.isCustomPin ? "Titik disesuaikan" : "Posisi proyek"}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="font-medium text-muted-foreground">
+                    Menunggu pemilihan proyek
+                  </span>
+                )}
               </dd>
             </div>
 
@@ -518,9 +826,9 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
                 </dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Lokasi</dt>
-                <dd className="mt-0.5 font-semibold text-foreground">
-                  {liveValues.location?.trim() || "Belum diisi"}
+                <dt className="text-muted-foreground">Tanggal Kejadian</dt>
+                <dd className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
+                  {liveValues.incidentDate ? formatDateId(liveValues.incidentDate) : "Belum dipilih"}
                 </dd>
               </div>
             </div>
@@ -551,7 +859,9 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
                     </div>
                   </div>
                 ) : (
-                  <span className="font-medium text-muted-foreground">Tidak ada foto dilampirkan</span>
+                  <span className="font-medium text-muted-foreground">
+                    Tidak ada foto dilampirkan
+                  </span>
                 )}
               </dd>
             </div>
