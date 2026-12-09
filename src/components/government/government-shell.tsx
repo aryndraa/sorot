@@ -1,0 +1,174 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ArrowUpRight, ChevronRight, Menu } from "lucide-react";
+import { GovernmentSidebar } from "@/components/government/government-sidebar";
+
+interface BreadcrumbSegment {
+  label: string;
+  href?: string;
+}
+
+function buildBreadcrumbs(pathname: string): BreadcrumbSegment[] {
+  const segments: BreadcrumbSegment[] = [
+    { label: "Panel Instansi", href: "/government/dashboard" },
+  ];
+
+  if (pathname === "/government/dashboard") {
+    segments.push({ label: "Dashboard" });
+    return segments;
+  }
+
+  if (pathname === "/government/projects") {
+    segments.push({ label: "Proyek" });
+    return segments;
+  }
+
+  if (pathname === "/government/projects/create") {
+    segments.push({ label: "Proyek", href: "/government/projects" });
+    segments.push({ label: "Tambah Proyek" });
+    return segments;
+  }
+
+  if (pathname.startsWith("/government/projects/")) {
+    const parts = pathname.split("/").filter(Boolean);
+    const projectId = parts[2];
+    const subAction = parts[3];
+
+    segments.push({ label: "Proyek", href: "/government/projects" });
+
+    if (subAction === "edit") {
+      segments.push({ label: "Detail Proyek", href: `/government/projects/${projectId}` });
+      segments.push({ label: "Edit Proyek" });
+    } else if (subAction === "progress") {
+      segments.push({ label: "Detail Proyek", href: `/government/projects/${projectId}` });
+      segments.push({ label: "Perbarui Progres" });
+    } else if (subAction === "budget") {
+      segments.push({ label: "Detail Proyek", href: `/government/projects/${projectId}` });
+      segments.push({ label: "Perbarui Anggaran" });
+    } else {
+      segments.push({ label: "Detail Proyek" });
+    }
+    return segments;
+  }
+
+  if (pathname === "/government/reports") {
+    segments.push({ label: "Laporan Masyarakat" });
+    return segments;
+  }
+
+  if (pathname.startsWith("/government/reports/")) {
+    segments.push({ label: "Laporan Masyarakat", href: "/government/reports" });
+    segments.push({ label: "Detail & Tindak Lanjut" });
+    return segments;
+  }
+
+  if (pathname === "/government/feedbacks") {
+    segments.push({ label: "Masukan Warga" });
+    return segments;
+  }
+
+  if (pathname === "/government/planned") {
+    segments.push({ label: "Rencana Proyek" });
+    return segments;
+  }
+
+  if (pathname === "/government/profile") {
+    segments.push({ label: "Profil Instansi" });
+    return segments;
+  }
+
+  return segments;
+}
+
+export function GovernmentShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isMobileOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsMobileOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isMobileOpen]);
+
+  const breadcrumbs = buildBreadcrumbs(pathname);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <GovernmentSidebar
+        isMobileOpen={isMobileOpen}
+        onCloseMobile={() => setIsMobileOpen(false)}
+      />
+
+      <div className="flex min-h-screen flex-col lg:pl-64">
+        {/* Compact Topbar */}
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur-sm sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setIsMobileOpen(true)}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors duration-150 hover:bg-secondary lg:hidden"
+              aria-label="Buka menu navigasi instansi"
+            >
+              <Menu className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
+              {breadcrumbs.map((crumb, index) => {
+                const isLast = index === breadcrumbs.length - 1;
+                return (
+                  <span key={`${crumb.label}-${index}`} className="flex min-w-0 items-center gap-1.5">
+                    {index > 0 && (
+                      <ChevronRight
+                        className="h-3.5 w-3.5 shrink-0 text-zinc-400"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    )}
+                    {crumb.href && !isLast ? (
+                      <Link
+                        href={crumb.href}
+                        className="truncate font-medium text-zinc-600 transition-colors duration-150 hover:text-foreground"
+                      >
+                        {crumb.label}
+                      </Link>
+                    ) : (
+                      <span className="truncate font-bold text-foreground">{crumb.label}</span>
+                    )}
+                  </span>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <span className="hidden items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-zinc-700 sm:inline-flex">
+              <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
+              Petugas Instansi · Mode Demo
+            </span>
+
+            <Link
+              href="/"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary"
+            >
+              <span>Website Publik</span>
+              <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 lg:py-8">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

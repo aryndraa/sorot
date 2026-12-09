@@ -2,69 +2,170 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Building2, Calendar, MapPin, MessageSquare } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
+  ArrowUpRight,
+  Building2,
+  Calendar,
+  FolderOpen,
+  MapPin,
+  MessageSquare,
+  RotateCcw,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatCurrencyCompact, formatPercentage } from "@/lib/helpers/format-currency";
+import { PROJECT_STATUS_LABELS } from "@/lib/constants/project-status";
+import {
+  formatCurrencyCompact,
+  formatPercentage,
+} from "@/lib/helpers/format-currency";
 import { formatDateId } from "@/lib/helpers/format-date";
 import { calculateProjectRisk } from "@/lib/helpers/project-risk";
-import { ProjectCard } from "@/components/public/project-card";
+import type { LiveProjectDetailData } from "@/services/public/project-detail-supabase.service";
 import { ProjectBudgetSection } from "@/components/public/projects/budget/project-budget-section";
 import { ProjectOverviewSection } from "@/components/public/projects/overview/project-overview-section";
+import { PublicProjectCard } from "@/components/public/projects/public-project-card";
 import { ProjectTimeline } from "@/components/public/projects/timeline/project-timeline";
-import { ProgressComparison } from "@/components/shared/progress-comparison";
 import { ProjectStatusBadge, RiskLevelBadge } from "@/components/shared/status-badge";
-import { buttonVariants } from "@/components/ui/button";
-import type { PublicProjectDetail, PublicProjectSummary } from "@/types/project.types";
+import { Button, buttonVariants } from "@/components/ui/button";
 
-type DetailTab = "timeline" | "overview" | "budget" | "feedback";
+type DetailTab = "overview" | "budget" | "progress" | "timeline" | "feedback";
 
 const DETAIL_TABS: { id: DetailTab; label: string }[] = [
-  { id: "timeline", label: "Linimasa & Dokumentasi" },
-  { id: "overview", label: "Ringkasan Proyek" },
-  { id: "budget", label: "Anggaran & Serapan" },
-  { id: "feedback", label: "Masukan Warga" },
+  { id: "overview", label: "Ringkasan" },
+  { id: "budget", label: "Anggaran" },
+  { id: "progress", label: "Progres" },
+  { id: "timeline", label: "Linimasa" },
+  { id: "feedback", label: "Masukan" },
 ];
 
-interface ProjectDetailViewProps {
-  detail: PublicProjectDetail;
-  relatedProjects: PublicProjectSummary[];
+function SectionEmptyState({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: typeof FolderOpen;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-muted/40 px-6 py-10 text-center">
+      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-card text-muted-foreground shadow-xs">
+        <Icon className="h-5 w-5" strokeWidth={1.6} aria-hidden="true" />
+      </span>
+      <p className="text-sm font-semibold text-foreground">{title}</p>
+      <p className="max-w-md text-xs leading-relaxed text-muted-foreground">{description}</p>
+    </div>
+  );
 }
 
-export function ProjectDetailView({ detail, relatedProjects }: ProjectDetailViewProps) {
-  const { project, milestones, feedbacks, budget, overview, isMockTimeline } = detail;
-  const [activeTab, setActiveTab] = React.useState<DetailTab>("timeline");
+function SectionErrorState({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-red-200 bg-red-50/70 px-4 py-3.5 sm:flex-row sm:items-center"
+    >
+      <div className="flex items-center gap-2.5 text-xs text-red-800">
+        <AlertCircle className="h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} aria-hidden="true" />
+        <span className="font-medium">{message}</span>
+      </div>
+      <Button type="button" variant="outline" size="sm" onClick={onRetry} className="shrink-0">
+        <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+        <span>Coba Muat Ulang</span>
+      </Button>
+    </div>
+  );
+}
 
-  const assessment = calculateProjectRisk({
-    startDate: project.startDate,
-    endDate: project.endDate,
-    actualProgress: project.progress,
-    budgetCeiling: project.budgetCeiling,
-    realization: project.realization,
-  });
+interface ProjectDetailViewProps {
+  detail: LiveProjectDetailData;
+}
+
+export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
+  const router = useRouter();
+  const { project, availability, updates, media, feedbacks, relatedProjects, partialErrors } =
+    detail;
+  const [activeTab, setActiveTab] = React.useState<DetailTab>("overview");
+
+  const isPlannedProject = project.isPlanned || project.status === "planned";
+  const computedRiskLevel = React.useMemo(() => {
+    if (isPlannedProject || !project.startDate || !project.endDate) return null;
+    return calculateProjectRisk({
+      startDate: project.startDate,
+      endDate: project.endDate,
+      actualProgress: project.progress,
+      budgetCeiling: project.budgetCeiling,
+      realization: project.realization,
+    }).riskLevel;
+  }, [
+    isPlannedProject,
+    project.budgetCeiling,
+    project.endDate,
+    project.progress,
+    project.realization,
+    project.startDate,
+  ]);
+  const plannedBudgetYear = project.startDate
+    ? String(new Date(project.startDate).getFullYear())
+    : "Belum tersedia";
+
+  const clampedProgress = Math.min(Math.max(project.progress, 0), 100);
+  const absorptionRate =
+    project.budgetCeiling > 0 ? (project.realization / project.budgetCeiling) * 100 : null;
+
+  const progressBarClass =
+    project.status === "delayed"
+      ? "bg-primary"
+      : project.status === "completed" || clampedProgress >= 100
+        ? "bg-emerald-600"
+        : "bg-foreground";
+
+  const delayStatusLabel =
+    project.status === "delayed"
+      ? "Terlambat dari jadwal"
+      : project.status === "completed"
+        ? "Selesai"
+        : project.status === "planned"
+          ? "Belum dimulai"
+          : "Sesuai status berjalan";
+
+  const latestUpdate = updates[0] ?? null;
 
   return (
     <div className="space-y-8">
-      {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Link
-          href="/projects"
-          className="inline-flex items-center gap-1.5 font-medium text-foreground transition-colors hover:text-primary"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-          <span>Public Projects</span>
+      {/* A. Breadcrumb: Home / Projects / Current Project Name */}
+      <nav
+        aria-label="Breadcrumb"
+        className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+      >
+        <Link href="/" className="font-medium transition-colors hover:text-foreground">
+          Beranda
         </Link>
         <span>/</span>
-        <span className="font-mono tabular-nums">{project.code}</span>
+        <Link href="/projects" className="font-medium transition-colors hover:text-foreground">
+          Proyek
+        </Link>
+        <span>/</span>
+        <span className="line-clamp-1 font-semibold text-foreground">{project.name}</span>
       </nav>
 
-      {/* Project Header */}
+      {/* B. Project Header & C. Progress Summary */}
       <header className="grid grid-cols-1 gap-6 rounded-3xl border border-border bg-card p-5 md:p-7 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8">
           <div className="flex flex-wrap items-center gap-2">
             <ProjectStatusBadge status={project.status} />
-            <RiskLevelBadge riskLevel={assessment.riskLevel} />
+            {computedRiskLevel && <RiskLevelBadge riskLevel={computedRiskLevel} />}
             <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground">
               {project.category}
+            </span>
+            <span className="rounded-full border border-border bg-background px-2.5 py-0.5 font-mono text-xs text-muted-foreground tabular-nums">
+              {project.code}
             </span>
           </div>
 
@@ -83,36 +184,118 @@ export function ProjectDetailView({ detail, relatedProjects }: ProjectDetailView
             </span>
             <span className="inline-flex items-center gap-1.5 tabular-nums">
               <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              {formatDateId(project.startDate)} – {formatDateId(project.endDate)}
+              {project.startDate && project.endDate
+                ? `${formatDateId(project.startDate)} – ${formatDateId(project.endDate)}`
+                : "Jadwal belum tersedia"}
             </span>
           </div>
 
-          <ProgressComparison
-            actualProgress={project.progress}
-            targetProgress={assessment.targetProgress}
-            className="pt-1"
-          />
+          {/* C. Planning Summary (for Planned) or Progress Summary (for Active/Completed) */}
+          {isPlannedProject ? (
+            <div className="space-y-2 rounded-2xl bg-muted/60 p-3.5">
+              <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+                <div>
+                  <p className="text-[11px] text-muted-foreground">Status Tahapan</p>
+                  <p className="mt-0.5 text-xs font-bold text-foreground">
+                    Dalam Perencanaan
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground">Tahun Anggaran</p>
+                  <p className="mt-0.5 font-mono text-xs font-bold text-foreground tabular-nums">
+                    TA {plannedBudgetYear}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground">Pelaksanaan Fisik</p>
+                  <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                    Belum dimulai
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2.5 rounded-2xl bg-muted/60 p-3.5">
+              <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                <div>
+                  <p className="text-[11px] text-muted-foreground">Progres Aktual</p>
+                  <p className="mt-0.5 font-mono text-sm font-bold text-foreground tabular-nums">
+                    {formatPercentage(clampedProgress, clampedProgress % 1 === 0 ? 0 : 1)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground">Target Progres</p>
+                  <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                    {availability.hasTargetProgress ? "-" : "Belum tersedia"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground">Selisih Progres</p>
+                  <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                    {availability.hasTargetProgress ? "-" : "Belum tersedia"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted-foreground">Status Jadwal</p>
+                  <p
+                    className={cn(
+                      "mt-0.5 text-xs font-semibold",
+                      project.status === "delayed" ? "text-primary" : "text-foreground"
+                    )}
+                  >
+                    {delayStatusLabel}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className="h-2 w-full overflow-hidden rounded-full bg-background"
+                role="progressbar"
+                aria-label="Progres fisik aktual proyek"
+                aria-valuenow={Math.round(clampedProgress)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className={cn("h-full rounded-full transition-all duration-500", progressBarClass)}
+                  style={{ width: `${clampedProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col justify-between gap-4 rounded-2xl bg-muted p-4 lg:col-span-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-[11px] font-medium text-muted-foreground">Pagu Anggaran</p>
+              <p className="text-[11px] font-medium text-muted-foreground">
+                {isPlannedProject ? "Pagu Rencana" : "Pagu Anggaran"}
+              </p>
               <p className="mt-0.5 font-mono text-base font-bold text-foreground tabular-nums">
-                {formatCurrencyCompact(project.budgetCeiling)}
+                {project.budgetCeiling > 0
+                  ? formatCurrencyCompact(project.budgetCeiling)
+                  : "Belum tersedia"}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-muted-foreground">Serapan Dana</p>
+              <p className="text-[11px] font-medium text-muted-foreground">
+                {isPlannedProject ? "Tahun Anggaran" : "Serapan Dana"}
+              </p>
               <p className="mt-0.5 font-mono text-base font-bold text-foreground tabular-nums">
-                {formatPercentage(assessment.budgetAbsorptionRate, 1)}
+                {isPlannedProject
+                  ? `TA ${plannedBudgetYear}`
+                  : absorptionRate !== null
+                    ? formatPercentage(absorptionRate, 1)
+                    : "Belum tersedia"}
               </p>
             </div>
           </div>
 
           <div className="border-t border-border/70 pt-3">
             <p className="text-[11px] text-muted-foreground">Pelaksana Kontrak</p>
-            <p className="mt-0.5 text-xs font-semibold text-foreground">{project.contractor}</p>
+            <p className="mt-0.5 text-xs font-semibold text-foreground">
+              {availability.hasContractor ? project.contractor : "Informasi belum tersedia"}
+            </p>
           </div>
 
           <Link
@@ -129,7 +312,7 @@ export function ProjectDetailView({ detail, relatedProjects }: ProjectDetailView
         </div>
       </header>
 
-      {/* Section Tab Navigation */}
+      {/* D. Detail Navigation Tabs */}
       <div
         role="tablist"
         aria-label="Bagian detail proyek"
@@ -152,7 +335,12 @@ export function ProjectDetailView({ detail, relatedProjects }: ProjectDetailView
               )}
             >
               {tab.label}
-              {tab.id === "feedback" && feedbacks.length > 0 && (
+              {tab.id === "timeline" && (
+                <span className="ml-1.5 font-mono text-[11px] tabular-nums">
+                  ({updates.length})
+                </span>
+              )}
+              {tab.id === "feedback" && (
                 <span className="ml-1.5 font-mono text-[11px] tabular-nums">
                   ({feedbacks.length})
                 </span>
@@ -162,74 +350,216 @@ export function ProjectDetailView({ detail, relatedProjects }: ProjectDetailView
         })}
       </div>
 
-      {/* Active Tab Content */}
-      {activeTab === "timeline" && (
-        <ProjectTimeline milestones={milestones} isMockTimeline={isMockTimeline} />
-      )}
-
+      {/* Tab 1: Overview */}
       {activeTab === "overview" && (
         <ProjectOverviewSection
           project={project}
-          assessment={assessment}
-          overview={overview}
+          availability={availability}
+          media={media}
+          partialMediaError={partialErrors.media}
+          onRetry={() => router.refresh()}
+          plannedBudgetYear={plannedBudgetYear}
         />
       )}
 
+      {/* Tab 2: Budget */}
       {activeTab === "budget" && (
         <ProjectBudgetSection
-          projectCode={project.code}
-          budgetCeiling={project.budgetCeiling}
-          realization={project.realization}
-          fundingSource={project.fundingSource}
-          budget={budget}
+          project={project}
+          availability={availability}
+          media={media}
+          partialMediaError={partialErrors.media}
+          onRetry={() => router.refresh()}
+          plannedBudgetYear={plannedBudgetYear}
         />
       )}
 
-      {activeTab === "feedback" && (
-        <section className="space-y-4">
-          {feedbacks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-muted px-6 py-12 text-center">
-              <MessageSquare className="h-6 w-6 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-              <p className="text-sm font-semibold text-foreground">Belum ada masukan warga</p>
+      {/* Tab 3: Progress */}
+      {activeTab === "progress" && (
+        <section
+          aria-label="Ringkasan progres proyek"
+          className="space-y-5 rounded-2xl border border-border bg-card p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-heading text-lg font-bold text-foreground">
+                {isPlannedProject ? "Informasi Perencanaan" : "Progres Pelaksanaan Fisik"}
+              </h2>
               <p className="text-xs text-muted-foreground">
-                Warga terdaftar dapat menyampaikan masukan atau laporan kendala melalui panel warga.
+                {isPlannedProject
+                  ? "Proyek ini masih berada dalam tahap perencanaan dan belum memasuki pelaksanaan fisik."
+                  : "Data capaian progres aktual langsung dari catatan proyek di database."}
               </p>
             </div>
-          ) : (
-            feedbacks.map((item) => (
-              <div key={item.id} className="space-y-3 rounded-2xl border border-border bg-card p-5">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-bold text-foreground">{item.authorName}</span>
-                  <span className="font-mono text-muted-foreground tabular-nums">
-                    {formatDateId(item.createdAt)}
-                  </span>
-                </div>
-                <p className="text-sm text-foreground">{item.content}</p>
-                {item.response && (
-                  <div className="rounded-xl bg-muted p-3.5 text-xs">
-                    <p className="font-bold text-foreground">
-                      Tanggapan {item.respondedBy ?? "Instansi"}
-                    </p>
-                    <p className="mt-1 leading-relaxed text-muted-foreground">{item.response}</p>
-                  </div>
-                )}
+            <ProjectStatusBadge status={project.status} />
+          </div>
+
+          {!isPlannedProject && (
+            <div className="space-y-2 rounded-xl bg-muted p-4">
+              <div className="flex items-baseline justify-between text-xs">
+                <span className="font-medium text-muted-foreground">Progres Fisik Aktual</span>
+                <span className="font-mono text-lg font-bold text-foreground tabular-nums">
+                  {formatPercentage(clampedProgress, clampedProgress % 1 === 0 ? 0 : 1)}
+                </span>
               </div>
-            ))
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-background">
+                <div
+                  className={cn("h-full rounded-full", progressBarClass)}
+                  style={{ width: `${clampedProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          <dl className="grid grid-cols-1 gap-4 pt-1 text-xs sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <dt className="text-muted-foreground">Status Saat Ini</dt>
+              <dd className="mt-0.5 font-semibold text-foreground">
+                {PROJECT_STATUS_LABELS[project.status]}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Target Progres Jadwal</dt>
+              <dd className="mt-0.5 font-medium text-muted-foreground">
+                {availability.hasTargetProgress ? "-" : "Belum tersedia"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Periode Pelaksanaan</dt>
+              <dd className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
+                {project.startDate && project.endDate
+                  ? `${formatDateId(project.startDate)} – ${formatDateId(project.endDate)}`
+                  : "Belum tersedia"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Pembaruan Terakhir</dt>
+              <dd className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
+                {project.updatedAt ? formatDateId(project.updatedAt) : "Belum tersedia"}
+              </dd>
+            </div>
+          </dl>
+
+          <div className="border-t border-border/70 pt-4">
+            <p className="text-xs font-bold text-foreground">Catatan Progres Terbaru</p>
+            {partialErrors.updates ? (
+              <div className="mt-2">
+                <SectionErrorState
+                  message="Gagal memuat catatan progres terbaru."
+                  onRetry={() => router.refresh()}
+                />
+              </div>
+            ) : latestUpdate ? (
+              <div className="mt-2 rounded-xl bg-muted/60 p-3.5 text-xs">
+                <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                  {formatDateId(latestUpdate.createdAt)} · Progres{" "}
+                  {formatPercentage(
+                    latestUpdate.progress,
+                    latestUpdate.progress % 1 === 0 ? 0 : 1
+                  )}
+                </p>
+                <p className="mt-1 leading-relaxed text-foreground">{latestUpdate.notes}</p>
+              </div>
+            ) : (
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                Belum ada catatan pembaruan progres untuk proyek ini.
+              </p>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Tab 4: Timeline (from public.project_updates) */}
+      {activeTab === "timeline" && (
+        <ProjectTimeline
+          updates={updates}
+          isPlannedProject={isPlannedProject}
+          partialError={partialErrors.updates}
+          onRetry={() => router.refresh()}
+        />
+      )}
+
+      {/* Tab 5: Feedback (from public.feedbacks) */}
+      {activeTab === "feedback" && (
+        <section aria-label="Masukan warga" className="space-y-4">
+          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-muted/50 p-4 sm:flex-row sm:items-center">
+            <p className="text-xs text-muted-foreground">
+              Ingin menyampaikan masukan atau pertanyaan mengenai proyek ini? Silakan masuk dengan
+              akun warga.
+            </p>
+            <Link
+              href="/login"
+              className={buttonVariants({ variant: "outline", size: "sm", className: "shrink-0" })}
+            >
+              Masuk untuk Beri Masukan
+            </Link>
+          </div>
+
+          {partialErrors.feedbacks ? (
+            <SectionErrorState
+              message="Gagal memuat masukan warga dari database."
+              onRetry={() => router.refresh()}
+            />
+          ) : feedbacks.length === 0 ? (
+            <SectionEmptyState
+              icon={MessageSquare}
+              title="Belum ada feedback untuk proyek ini"
+              description="Belum terdapat masukan atau pertanyaan warga yang tercatat pada proyek ini."
+            />
+          ) : (
+            <div className="space-y-3">
+              {feedbacks.map((item) => (
+                <div
+                  key={item.id}
+                  className="space-y-3 rounded-2xl border border-border bg-card p-5"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-foreground">Warga Terdaftar</span>
+                    <span className="font-mono text-muted-foreground tabular-nums">
+                      {formatDateId(item.createdAt)}
+                    </span>
+                  </div>
+                  <p className="text-sm text-foreground">{item.content}</p>
+                  {item.response ? (
+                    <div className="rounded-xl bg-muted p-3.5 text-xs">
+                      <p className="font-bold text-foreground">Tanggapan {project.agency}</p>
+                      <p className="mt-1 leading-relaxed text-muted-foreground">{item.response}</p>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      Belum ada tanggapan dari instansi pelaksana.
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </section>
       )}
 
-      {/* Related Projects */}
-      {relatedProjects.length > 0 && (
-        <section className="space-y-4 border-t border-border pt-8">
-          <h2 className="font-heading text-lg font-bold text-foreground">Proyek Terkait</h2>
+      {/* F. Related Projects (Always rendered) */}
+      <section aria-label="Proyek terkait" className="space-y-4 border-t border-border pt-8">
+        <h2 className="font-heading text-lg font-bold text-foreground">Proyek Terkait</h2>
+
+        {partialErrors.related ? (
+          <SectionErrorState
+            message="Gagal memuat daftar proyek terkait dari database."
+            onRetry={() => router.refresh()}
+          />
+        ) : relatedProjects.length === 0 ? (
+          <SectionEmptyState
+            icon={FolderOpen}
+            title="Belum ada proyek terkait"
+            description="Belum ditemukan proyek lain dalam kategori atau wilayah yang sama di database."
+          />
+        ) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
             {relatedProjects.map((item) => (
-              <ProjectCard key={item.id} project={item} />
+              <PublicProjectCard key={item.id} project={item} />
             ))}
           </div>
-        </section>
-      )}
+        )}
+      </section>
     </div>
   );
 }

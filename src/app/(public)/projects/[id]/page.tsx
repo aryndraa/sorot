@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  getPublicProjectDetail,
-  getRelatedPublicProjects,
-} from "@/services/public/project-detail.service";
+import { ArrowLeft } from "lucide-react";
+import { fetchPublicProjectDetailFromSupabase } from "@/services/public/project-detail-supabase.service";
 import { ProjectDetailView } from "@/components/public/projects/project-detail-view";
+import { ProjectsErrorState } from "@/components/public/projects/projects-error-state";
+
+export const dynamic = "force-dynamic";
 
 interface ProjectDetailPageProps {
   params: Promise<{ id: string }>;
@@ -12,33 +14,51 @@ interface ProjectDetailPageProps {
 
 export async function generateMetadata({ params }: ProjectDetailPageProps): Promise<Metadata> {
   const { id } = await params;
-  const detail = getPublicProjectDetail(id);
+  const outcome = await fetchPublicProjectDetailFromSupabase(id);
 
-  if (!detail) {
+  if (outcome.status !== "ok") {
     return {
-      title: "Proyek Tidak Ditemukan — SOROT",
+      title:
+        outcome.status === "not_found"
+          ? "Proyek Tidak Ditemukan — SOROT"
+          : "Detail Proyek — SOROT",
     };
   }
 
   return {
-    title: `${detail.project.name} — SOROT`,
-    description: detail.project.description,
+    title: `${outcome.data.project.name} — SOROT`,
+    description:
+      outcome.data.project.description ||
+      `Detail proyek ${outcome.data.project.code} di ${outcome.data.project.region}.`,
   };
 }
 
 export default async function PublicProjectDetailPage({ params }: ProjectDetailPageProps) {
   const { id } = await params;
-  const detail = getPublicProjectDetail(id);
+  const outcome = await fetchPublicProjectDetailFromSupabase(id);
 
-  if (!detail) {
+  if (outcome.status === "not_found") {
     notFound();
   }
 
-  const relatedProjects = getRelatedPublicProjects(detail.project, 3);
+  if (outcome.status === "error") {
+    return (
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 md:py-12 lg:px-8">
+        <Link
+          href="/projects"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <span>Kembali ke Daftar Proyek</span>
+        </Link>
+        <ProjectsErrorState message={outcome.errorMessage} />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 md:py-12 lg:px-8">
-      <ProjectDetailView detail={detail} relatedProjects={relatedProjects} />
+      <ProjectDetailView detail={outcome.data} />
     </div>
   );
 }

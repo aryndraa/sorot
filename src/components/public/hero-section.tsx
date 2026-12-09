@@ -87,7 +87,7 @@ export function HeroSection() {
           </p>
 
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-baseline gap-2.5">
+            <div className="flex items-center gap-2.5">
               <CountUpNumber
                 value={128}
                 suffix="+"

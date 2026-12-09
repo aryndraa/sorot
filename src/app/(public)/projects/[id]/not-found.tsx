@@ -19,7 +19,7 @@ export default function ProjectNotFound() {
         </div>
         <Link href="/projects" className={buttonVariants({ variant: "dark", size: "default" })}>
           <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>Kembali ke Public Projects</span>
+          <span>Kembali ke Daftar Proyek</span>
         </Link>
       </div>
     </div>

@@ -1,16 +1,61 @@
 import type { Metadata } from "next";
-import { MOCK_PROJECTS } from "@/lib/constants/mock-projects";
-import { toProjectFeatureCollection } from "@/services/public/map.service";
-import { PublicMapExplorer } from "@/components/public/map/public-map-explorer";
+import { fetchMapProjectsFromSupabase } from "@/services/public/map-supabase.service";
+import { PublicMapExplorer, type MapViewMode } from "@/components/public/map/public-map-explorer";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Peta Pembangunan Bali — SOROT",
+  title: "Peta Proyek Bali — SOROT",
   description:
-    "Peta interaktif persebaran proyek pembangunan infrastruktur publik di seluruh 9 kabupaten dan kota di Provinsi Bali.",
+    "Peta interaktif persebaran lokasi proyek dan sebaran pagu anggaran pembangunan di seluruh Provinsi Bali.",
 };
 
-export default function PublicMapPage() {
-  const collection = toProjectFeatureCollection(MOCK_PROJECTS);
+interface PublicMapPageProps {
+  searchParams: Promise<{
+    project?: string | string[];
+    mode?: string | string[];
+  }>;
+}
 
-  return <PublicMapExplorer collection={collection} />;
+export default async function PublicMapPage({ searchParams }: PublicMapPageProps) {
+  const [outcome, resolvedSearchParams] = await Promise.all([
+    fetchMapProjectsFromSupabase(),
+    searchParams,
+  ]);
+
+  const rawProjectParam = resolvedSearchParams.project;
+  const initialProjectQuery = Array.isArray(rawProjectParam)
+    ? (rawProjectParam[0] ?? null)
+    : (rawProjectParam ?? null);
+
+  const rawModeParam = Array.isArray(resolvedSearchParams.mode)
+    ? resolvedSearchParams.mode[0]
+    : resolvedSearchParams.mode;
+  const initialMode: MapViewMode =
+    rawModeParam === "budget" && !initialProjectQuery ? "budget" : "projects";
+
+  if (!outcome.ok) {
+    return (
+      <PublicMapExplorer
+        key={`${initialMode}-${initialProjectQuery ?? "all"}`}
+        collection={{ type: "FeatureCollection", features: [] }}
+        totalProjectsCount={0}
+        unmappedProjectsCount={0}
+        initialProjectQuery={initialProjectQuery}
+        initialMode={initialMode}
+        projectsErrorMessage={outcome.errorMessage}
+      />
+    );
+  }
+
+  return (
+    <PublicMapExplorer
+      key={`${initialMode}-${initialProjectQuery ?? "all"}`}
+      collection={outcome.collection}
+      totalProjectsCount={outcome.totalProjectsCount}
+      unmappedProjectsCount={outcome.unmappedProjectsCount}
+      initialProjectQuery={initialProjectQuery}
+      initialMode={initialMode}
+    />
+  );
 }

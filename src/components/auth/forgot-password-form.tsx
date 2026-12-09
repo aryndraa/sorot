@@ -3,10 +3,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, ArrowUpRight, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowUpRight, CheckCircle2, Loader2 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useForm } from "react-hook-form";
 import { forgotPasswordSchema, type ForgotPasswordInput } from "@/lib/validations/auth.schema";
+import { requestPasswordReset } from "@/services/auth/auth.service";
 import { AUTH_INPUT_CLASSES } from "@/components/auth/password-input";
 
 const AUTH_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -14,6 +15,7 @@ const AUTH_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 export function ForgotPasswordForm() {
   const prefersReducedMotion = useReducedMotion();
   const [submittedEmail, setSubmittedEmail] = React.useState<string | null>(null);
+  const [formError, setFormError] = React.useState<string | null>(null);
 
   const {
     register,
@@ -27,9 +29,15 @@ export function ForgotPasswordForm() {
   });
 
   async function onSubmit(values: ForgotPasswordInput) {
-    // Simulated recovery email trigger until Supabase Auth reset flow is wired
-    await new Promise((resolve) => setTimeout(resolve, 650));
-    setSubmittedEmail(values.email);
+    setFormError(null);
+    const result = await requestPasswordReset(values.email);
+
+    if (!result.success) {
+      setFormError(result.message);
+      return;
+    }
+
+    setSubmittedEmail(values.email.trim());
   }
 
   return (
@@ -48,6 +56,16 @@ export function ForgotPasswordForm() {
           Masukkan alamat email akun Anda untuk menerima tautan pengaturan ulang kata sandi.
         </p>
       </div>
+
+      {formError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-3.5 text-sm font-medium text-red-800"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>{formError}</span>
+        </div>
+      )}
 
       {submittedEmail ? (
         <div

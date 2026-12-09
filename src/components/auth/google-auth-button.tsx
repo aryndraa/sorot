@@ -2,26 +2,46 @@
 
 import * as React from "react";
 import { Loader2 } from "lucide-react";
+import {
+  hasSupabasePublicConfig,
+  signInWithGoogle,
+} from "@/services/auth/auth.service";
 
 interface GoogleAuthButtonProps {
   label?: string;
   disabled?: boolean;
-  onDemoSuccess: () => void;
+  nextPath?: string;
+  onError?: (message: string) => void;
+  onDemoSuccess?: () => void;
 }
 
 export function GoogleAuthButton({
   label = "Lanjutkan dengan Google",
   disabled = false,
+  nextPath = "/",
+  onError,
   onDemoSuccess,
 }: GoogleAuthButtonProps) {
   const [isLoading, setIsLoading] = React.useState(false);
+  const isSupabaseConfigured = hasSupabasePublicConfig();
 
   async function handleClick() {
     if (isLoading || disabled) return;
     setIsLoading(true);
+
+    if (isSupabaseConfigured) {
+      const result = await signInWithGoogle(nextPath);
+      if (!result.success) {
+        setIsLoading(false);
+        onError?.(result.message);
+      }
+      // On success, browser redirects to Google OAuth consent screen.
+      return;
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 650));
     setIsLoading(false);
-    onDemoSuccess();
+    onDemoSuccess?.();
   }
 
   return (
@@ -34,7 +54,11 @@ export function GoogleAuthButton({
       {isLoading ? (
         <>
           <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} aria-hidden="true" />
-          <span>Menghubungkan Google (Demo)...</span>
+          <span>
+            {isSupabaseConfigured
+              ? "Menghubungkan ke Google..."
+              : "Menghubungkan Google (Demo)..."}
+          </span>
         </>
       ) : (
         <>
@@ -57,9 +81,11 @@ export function GoogleAuthButton({
             />
           </svg>
           <span>{label}</span>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-            Demo
-          </span>
+          {!isSupabaseConfigured && (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+              Demo
+            </span>
+          )}
         </>
       )}
     </button>

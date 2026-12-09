@@ -109,6 +109,7 @@ export function TimelineProgressChart({ milestones }: TimelineProgressChartProps
     }));
 
   const actualRecordCount = chartData.filter((point) => point.actual !== null).length;
+  const hasTargetData = chartData.some((point) => point.target !== null);
   if (actualRecordCount < 2) {
     return null;
   }
@@ -118,10 +119,14 @@ export function TimelineProgressChart({ milestones }: TimelineProgressChartProps
       <div className="mb-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
         <div>
           <h3 className="font-heading text-sm font-bold text-foreground">
-            Riwayat Progres Fisik Aktual vs Target Progres Jadwal
+            {hasTargetData
+              ? "Riwayat Progres Fisik Aktual vs Target Progres Jadwal"
+              : "Grafik Perkembangan Progres Fisik Aktual"}
           </h3>
           <p className="text-xs text-muted-foreground">
-            Menunjukkan persentase pekerjaan selesai dibandingkan target jadwal pada tanggal laporan (selisih diukur dalam poin persentase, bukan durasi waktu).
+            {hasTargetData
+              ? "Menunjukkan persentase pekerjaan selesai dibandingkan target jadwal pada tanggal laporan (selisih diukur dalam poin persentase, bukan durasi waktu)."
+              : "Menampilkan tren persentase progres fisik aktual berdasarkan catatan pembaruan dari database."}
           </p>
         </div>
 
@@ -130,13 +135,15 @@ export function TimelineProgressChart({ milestones }: TimelineProgressChartProps
             <span className="h-2 w-4 rounded-full bg-foreground" aria-hidden="true" />
             Progres Aktual
           </span>
-          <span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">
-            <span
-              className="h-0.5 w-4 border-t-2 border-dashed border-editorial-gray"
-              aria-hidden="true"
-            />
-            Target Jadwal
-          </span>
+          {hasTargetData && (
+            <span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">
+              <span
+                className="h-0.5 w-4 border-t-2 border-dashed border-editorial-gray"
+                aria-hidden="true"
+              />
+              Target Jadwal
+            </span>
+          )}
         </div>
       </div>
 

@@ -37,7 +37,7 @@ export function MonthlyBudgetReport({
       {/* Direct Section Header */}
       <Reveal className="space-y-1.5">
         <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          Report Alokasi &amp; Penyerapan Dana — {monthLabel}
+          Laporan Alokasi &amp; Penyerapan Dana — {monthLabel}
         </h2>
         <p className="max-w-2xl text-sm text-muted-foreground">
           Rekapitulasi penggunaan anggaran pembangunan publik di Provinsi Bali pada bulan berjalan.
