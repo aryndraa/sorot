@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   FileText,
   History,
+  Loader2,
   Plus,
   Receipt,
   Trash2,
@@ -33,13 +34,16 @@ import {
   type ProjectBudgetValues,
 } from "@/lib/validations/project.schema";
 import {
-  addGovernmentBudgetDocument,
-  addGovernmentBudgetExpenditure,
-  removeGovernmentBudgetDocument,
-  removeGovernmentBudgetExpenditure,
-  updateGovernmentProjectBudget,
-} from "@/services/government/government-demo.service";
-import { useGovernmentDemoStore } from "@/services/government/use-government-demo";
+  addGovernmentBudgetDocumentAsync,
+  addGovernmentBudgetExpenditureAsync,
+  removeGovernmentBudgetDocumentAsync,
+  removeGovernmentBudgetExpenditureAsync,
+  updateGovernmentProjectBudgetAsync,
+} from "@/services/government/government.service";
+import {
+  refreshGovernmentStore,
+  useGovernmentDemoStore,
+} from "@/services/government/use-government-demo";
 import type { GovernmentProject } from "@/services/government/government-demo.types";
 import type { BudgetAllocationCategory } from "@/types/project.types";
 
@@ -58,6 +62,8 @@ function formatFileSize(bytes: number): string {
 
 function BudgetFormInner({ project }: { project: GovernmentProject }) {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isMutatingExtra, setIsMutatingExtra] = useState(false);
   const [categories, setCategories] = useState<BudgetAllocationCategory[]>(
     project.budgetData.categories
   );
@@ -92,7 +98,7 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
     register: registerExp,
     handleSubmit: handleSubmitExp,
     reset: resetExp,
-    formState: { errors: expErrors },
+    formState: { errors: expErrors, isSubmitting: isSubmittingExp },
   } = useForm<ExpenditureFormInput, unknown, BudgetExpenditureValues>({
     resolver: zodResolver(budgetExpenditureSchema),
     defaultValues: {
@@ -157,41 +163,96 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
     setValue("realization", totalCategoryRealized, { shouldValidate: true });
   };
 
-  const onSubmitBudget = (values: ProjectBudgetValues) => {
-    const updated = updateGovernmentProjectBudget(project.id, values, categories);
-    if (updated) {
-      setSuccessMessage(
-        "Pagu, realisasi anggaran, dan rincian alokasi per kategori berhasil diperbarui."
-      );
+  const onSubmitBudget = async (values: ProjectBudgetValues) => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    const result = await updateGovernmentProjectBudgetAsync(
+      project.id,
+      values,
+      categories
+    );
+    if (result.error) {
+      setErrorMessage(result.error);
+      return;
     }
+
+    await refreshGovernmentStore();
+    setSuccessMessage(
+      "Pagu, realisasi anggaran, dan rincian alokasi per kategori berhasil diperbarui di database."
+    );
   };
 
-  const onSubmitExpenditure = (values: BudgetExpenditureValues) => {
-    const updated = addGovernmentBudgetExpenditure(project.id, values, true);
-    if (updated) {
-      setCategories(updated.budgetData.categories);
-      setValue("realization", updated.realization, { shouldValidate: true });
-      setSuccessMessage(
-        `Catatan pencairan "${values.title}" berhasil ditambahkan dan realisasi anggaran diperbarui.`
-      );
-      resetExp({
-        title: "",
-        date: new Date().toISOString().slice(0, 10),
-        amount: 500_000_000,
-        categoryId: updated.budgetData.categories[0]?.id ?? "cat-main",
-        vendor: project.contractor,
-        description: "",
-        documentTitle: "",
-        documentType: "BAPP",
-      });
+  const onSubmitExpenditure = async (values: BudgetExpenditureValues) => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    const result = await addGovernmentBudgetExpenditureAsync(
+      project.id,
+      values,
+      true
+    );
+    if (result.error) {
+      setErrorMessage(result.error);
+      return;
     }
+
+    const nextCategories = categories.map((cat) =>
+      cat.id === values.categoryId
+        ? { ...cat, realized: cat.realized + values.amount }
+        : cat
+    );
+    setCategories(nextCategories);
+    setValue("realization", watchedRealization + values.amount, {
+      shouldValidate: true,
+    });
+    await refreshGovernmentStore();
+
+    setSuccessMessage(
+      `Catatan pencairan "${values.title}" berhasil ditambahkan dan realisasi anggaran diperbarui.`
+    );
+    resetExp({
+      title: "",
+      date: new Date().toISOString().slice(0, 10),
+      amount: 500_000_000,
+      categoryId: nextCategories[0]?.id ?? "cat-main",
+      vendor: project.contractor,
+      description: "",
+      documentTitle: "",
+      documentType: "BAPP",
+    });
   };
 
-  const handleRemoveExpenditure = (expenditureId: string) => {
-    const updated = removeGovernmentBudgetExpenditure(project.id, expenditureId);
-    if (updated) {
-      setCategories(updated.budgetData.categories);
-      setValue("realization", updated.realization, { shouldValidate: true });
+  const handleRemoveExpenditure = async (expenditureId: string) => {
+    const target = project.budgetData.expenditures.find(
+      (item) => item.id === expenditureId
+    );
+    setIsMutatingExtra(true);
+    setErrorMessage(null);
+    try {
+      const result = await removeGovernmentBudgetExpenditureAsync(
+        project.id,
+        expenditureId
+      );
+      if (result.error) {
+        setErrorMessage(result.error);
+        return;
+      }
+      if (target) {
+        setCategories((prev) =>
+          prev.map((cat) =>
+            cat.id === target.categoryId
+              ? { ...cat, realized: Math.max(0, cat.realized - target.amount) }
+              : cat
+          )
+        );
+        setValue("realization", Math.max(0, watchedRealization - target.amount), {
+          shouldValidate: true,
+        });
+      }
+      await refreshGovernmentStore();
+    } finally {
+      setIsMutatingExtra(false);
     }
   };
 
@@ -216,32 +277,69 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
     }
   };
 
-  const handleAddBudgetDoc = () => {
+  const handleAddBudgetDoc = async () => {
     setBDocError(null);
+    setErrorMessage(null);
     if (bDocTitle.trim().length < 4) {
       setBDocError("Judul dokumen anggaran minimal 4 karakter.");
       return;
     }
 
-    addGovernmentBudgetDocument(project.id, {
-      title: bDocTitle.trim(),
-      docType: bDocType,
-      format: bDocFileMeta?.format ?? "PDF",
-      sizeLabel: bDocFileMeta?.sizeLabel ?? "1,1 MB",
-      summary:
-        bDocSummary.trim() ||
-        `Dokumen ${bDocType} resmi yang diterbitkan untuk transparansi anggaran proyek.`,
-    });
+    setIsMutatingExtra(true);
+    try {
+      const result = await addGovernmentBudgetDocumentAsync(project.id, {
+        title: bDocTitle.trim(),
+        docType: bDocType,
+        format: bDocFileMeta?.format ?? "PDF",
+        sizeLabel: bDocFileMeta?.sizeLabel ?? "1,1 MB",
+        summary:
+          bDocSummary.trim() ||
+          `Dokumen ${bDocType} resmi yang diterbitkan untuk transparansi anggaran proyek.`,
+      });
 
-    setBDocTitle("");
-    setBDocSummary("");
-    setBDocFileMeta(null);
-    setSuccessMessage("Dokumen anggaran berhasil ditambahkan.");
+      if (result.error) {
+        setBDocError(result.error);
+        return;
+      }
+
+      await refreshGovernmentStore();
+      setBDocTitle("");
+      setBDocSummary("");
+      setBDocFileMeta(null);
+      setSuccessMessage("Dokumen anggaran berhasil ditambahkan.");
+    } finally {
+      setIsMutatingExtra(false);
+    }
+  };
+
+  const handleRemoveBudgetDoc = async (docId: string) => {
+    setIsMutatingExtra(true);
+    setErrorMessage(null);
+    try {
+      const result = await removeGovernmentBudgetDocumentAsync(project.id, docId);
+      if (result.error) {
+        setErrorMessage(result.error);
+        return;
+      }
+      await refreshGovernmentStore();
+    } finally {
+      setIsMutatingExtra(false);
+    }
   };
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="space-y-6 lg:col-span-2">
+        {errorMessage && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
         {successMessage && (
           <div
             role="status"
@@ -459,8 +557,12 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
               Kembali
             </Link>
             <Button type="submit" disabled={isSubmitting}>
-              <Wallet className="h-4 w-4" strokeWidth={1.75} />
-              Simpan Pagu &amp; Kategori
+              {isSubmitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+              ) : (
+                <Wallet className="h-4 w-4" strokeWidth={1.75} />
+              )}
+              {isSubmitting ? "Menyimpan..." : "Simpan Pagu & Kategori"}
             </Button>
           </div>
         </form>
@@ -581,9 +683,13 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
             </div>
 
             <div className="flex justify-end">
-              <Button type="submit" variant="dark" size="sm">
-                <Receipt className="h-3.5 w-3.5" strokeWidth={1.75} />
-                Catat Pencairan Termin
+              <Button type="submit" variant="dark" size="sm" disabled={isSubmittingExp}>
+                {isSubmittingExp ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                ) : (
+                  <Receipt className="h-3.5 w-3.5" strokeWidth={1.75} />
+                )}
+                {isSubmittingExp ? "Menyimpan..." : "Catat Pencairan Termin"}
               </Button>
             </div>
           </form>
@@ -619,8 +725,9 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
                     </span>
                     <button
                       type="button"
-                      onClick={() => handleRemoveExpenditure(exp.id)}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-red-50 hover:text-primary"
+                      disabled={isMutatingExtra}
+                      onClick={() => void handleRemoveExpenditure(exp.id)}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-red-50 hover:text-primary disabled:opacity-50"
                       aria-label={`Hapus pencairan ${exp.title}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -705,8 +812,18 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
                 )}
               </div>
 
-              <Button type="button" variant="dark" size="sm" onClick={handleAddBudgetDoc}>
-                <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <Button
+                type="button"
+                variant="dark"
+                size="sm"
+                disabled={isMutatingExtra}
+                onClick={() => void handleAddBudgetDoc()}
+              >
+                {isMutatingExtra ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+                )}
                 Tambah Dokumen Anggaran
               </Button>
             </div>
@@ -740,7 +857,8 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => removeGovernmentBudgetDocument(project.id, doc.id)}
+                    disabled={isMutatingExtra}
+                    onClick={() => void handleRemoveBudgetDoc(doc.id)}
                     className="self-end text-primary hover:bg-red-50 hover:text-primary sm:self-center"
                   >
                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />

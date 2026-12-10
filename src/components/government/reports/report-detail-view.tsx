@@ -6,10 +6,12 @@ import Image from "next/image";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  AlertTriangle,
   ArrowLeft,
   Calendar,
   CheckCircle2,
   FolderKanban,
+  Loader2,
   MapPin,
   Send,
   User,
@@ -28,11 +30,12 @@ import {
   reportActionSchema,
   type ReportActionValues,
 } from "@/lib/validations/report.schema";
+import { PRIORITY_LABELS } from "@/services/government/government-demo.service";
+import { updateGovernmentReportStatusAsync } from "@/services/government/government.service";
 import {
-  PRIORITY_LABELS,
-  updateGovernmentReportStatus,
-} from "@/services/government/government-demo.service";
-import { useGovernmentDemoStore } from "@/services/government/use-government-demo";
+  refreshGovernmentStore,
+  useGovernmentDemoStore,
+} from "@/services/government/use-government-demo";
 import type { GovernmentReport } from "@/services/government/government-demo.types";
 
 const PRIORITY_STYLES: Record<ReportPriority, string> = {
@@ -51,6 +54,7 @@ const WORKFLOW_STEPS: ReportStatus[] = [
 
 function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const nextRecommendedStatus: ReportStatus =
     report.status === "received"
@@ -75,18 +79,25 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
     },
   });
 
-  const onSubmit = (values: ReportActionValues) => {
-    const updated = updateGovernmentReportStatus(report.id, values);
-    if (updated) {
-      setSuccessMessage(
-        `Status laporan diperbarui menjadi "${REPORT_STATUS_LABELS[updated.status]}" dan dicatat di timeline tindak lanjut.`
-      );
-      reset({
-        status: updated.status,
-        priority: updated.priority,
-        notes: "",
-      });
+  const onSubmit = async (values: ReportActionValues) => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    const result = await updateGovernmentReportStatusAsync(report.id, values);
+    if (result.error || !result.data) {
+      setErrorMessage(result.error ?? "Gagal menyimpan tindak lanjut laporan.");
+      return;
     }
+
+    await refreshGovernmentStore();
+    setSuccessMessage(
+      `Status laporan diperbarui menjadi "${REPORT_STATUS_LABELS[values.status]}" dan dicatat di timeline tindak lanjut.`
+    );
+    reset({
+      status: values.status,
+      priority: values.priority,
+      notes: "",
+    });
   };
 
   return (
@@ -101,6 +112,16 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
           Perbarui status penanganan dan tulis tanggapan resmi yang dapat dipantau warga.
         </p>
       </div>
+
+      {errorMessage && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-xs font-medium text-red-800"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} />
+          <span>{errorMessage}</span>
+        </div>
+      )}
 
       {successMessage && (
         <div
@@ -163,8 +184,12 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
       </div>
 
       <Button type="submit" disabled={isSubmitting} className="w-full">
-        <Send className="h-4 w-4" strokeWidth={1.75} />
-        Simpan Tindak Lanjut
+        {isSubmitting ? (
+          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+        ) : (
+          <Send className="h-4 w-4" strokeWidth={1.75} />
+        )}
+        {isSubmitting ? "Menyimpan..." : "Simpan Tindak Lanjut"}
       </Button>
     </form>
   );

@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   FileText,
   ImagePlus,
+  Loader2,
   Trash2,
   TrendingUp,
   Upload,
@@ -26,8 +27,11 @@ import {
   projectProgressSchema,
   type ProjectProgressValues,
 } from "@/lib/validations/project.schema";
-import { updateGovernmentProjectProgress } from "@/services/government/government-demo.service";
-import { useGovernmentDemoStore } from "@/services/government/use-government-demo";
+import { updateGovernmentProjectProgressAsync } from "@/services/government/government.service";
+import {
+  refreshGovernmentStore,
+  useGovernmentDemoStore,
+} from "@/services/government/use-government-demo";
 import type { GovernmentProject } from "@/services/government/government-demo.types";
 import type { TimelineDocument, TimelinePhoto } from "@/types/project.types";
 
@@ -152,7 +156,7 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
     setUploadedDocs((prev) => prev.filter((doc) => doc.id !== docId));
   };
 
-  const onSubmit = (values: ProjectProgressValues) => {
+  const onSubmit = async (values: ProjectProgressValues) => {
     setServerError(null);
     setSuccessMessage(null);
 
@@ -168,25 +172,27 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
       phaseLabel: `Progres ${values.progress}%`,
     }));
 
-    const result = updateGovernmentProjectProgress(project.id, values, {
+    const result = await updateGovernmentProjectProgressAsync(project.id, values, {
       photos: normalizedPhotos,
       documents: uploadedDocs,
     });
 
-    if (result.error || !result.project) {
+    if (result.error || !result.data) {
       setServerError(result.error ?? "Gagal memperbarui progres proyek.");
       return;
     }
 
+    await refreshGovernmentStore();
+
     setSuccessMessage(
-      `Progres fisik berhasil diperbarui menjadi ${result.project.progress}% beserta ${normalizedPhotos.length} foto dokumentasi dan ${uploadedDocs.length} dokumen pendukung.`
+      `Progres fisik berhasil diperbarui menjadi ${result.data.progress}% beserta ${normalizedPhotos.length} foto dokumentasi dan ${uploadedDocs.length} dokumen pendukung.`
     );
     setUploadedPhotos([]);
     setUploadedDocs([]);
     reset({
       title: "",
-      stageLabel: result.project.progress >= 100 ? "Penyelesaian" : "Pelaksanaan",
-      progress: Math.min(result.project.progress + 5, 100),
+      stageLabel: result.data.progress >= 100 ? "Penyelesaian" : "Pelaksanaan",
+      progress: Math.min(result.data.progress + 5, 100),
       notes: "",
       evidenceCaption: "",
     });
@@ -434,8 +440,12 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
               Batal
             </Link>
             <Button type="submit" disabled={isSubmitting}>
-              <TrendingUp className="h-4 w-4" strokeWidth={1.75} />
-              Simpan Pembaruan Progres
+              {isSubmitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+              ) : (
+                <TrendingUp className="h-4 w-4" strokeWidth={1.75} />
+              )}
+              {isSubmitting ? "Menyimpan..." : "Simpan Pembaruan Progres"}
             </Button>
           </div>
         </form>

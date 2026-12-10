@@ -1,56 +1,179 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
+import {
+  activateGovernmentDemoSession,
+  fetchGovernmentStoreData,
+} from "@/services/government/government.service";
 import {
   GOVERNMENT_DEMO_EVENT,
   getGovernmentDemoStore,
 } from "@/services/government/government-demo.service";
 import type { GovernmentDemoStore } from "@/services/government/government-demo.types";
 
-let cachedSnapshot: GovernmentDemoStore | null = null;
-let cachedRaw = "";
-
-function readSnapshot(): GovernmentDemoStore | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  const nextStore = getGovernmentDemoStore();
-  const serialized = JSON.stringify(nextStore);
-
-  if (cachedSnapshot && cachedRaw === serialized) {
-    return cachedSnapshot;
-  }
-
-  cachedRaw = serialized;
-  cachedSnapshot = nextStore;
-  return cachedSnapshot;
+export interface GovernmentDataState {
+  store: GovernmentDemoStore | null;
+  isLoading: boolean;
+  isRefreshing: boolean;
+  isLiveSupabase: boolean;
+  sessionEmail: string | null;
+  error: string | null;
+  notice: string | null;
 }
 
-function getServerSnapshot(): GovernmentDemoStore | null {
-  return null;
+const SERVER_SNAPSHOT: GovernmentDataState = {
+  store: null,
+  isLoading: true,
+  isRefreshing: false,
+  isLiveSupabase: false,
+  sessionEmail: null,
+  error: null,
+  notice: null,
+};
+
+let clientState: GovernmentDataState = {
+  store: null,
+  isLoading: true,
+  isRefreshing: false,
+  isLiveSupabase: false,
+  sessionEmail: null,
+  error: null,
+  notice: null,
+};
+
+const listeners = new Set<() => void>();
+let hasStartedInitialFetch = false;
+let activeFetchPromise: Promise<void> | null = null;
+
+function emitChange() {
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
-function subscribe(callback: () => void): () => void {
-  if (typeof window === "undefined") {
-    return () => {};
+function setState(partial: Partial<GovernmentDataState>) {
+  clientState = { ...clientState, ...partial };
+  emitChange();
+}
+
+export async function refreshGovernmentStore(): Promise<void> {
+  if (typeof window === "undefined") return;
+
+  if (activeFetchPromise) {
+    return activeFetchPromise;
   }
 
-  const handleChange = () => {
-    cachedSnapshot = null;
-    cachedRaw = "";
-    callback();
-  };
+  setState({
+    isLoading: clientState.store === null,
+    isRefreshing: clientState.store !== null,
+    error: null,
+  });
 
-  window.addEventListener(GOVERNMENT_DEMO_EVENT, handleChange);
-  window.addEventListener("storage", handleChange);
+  activeFetchPromise = fetchGovernmentStoreData()
+    .then((result) => {
+      setState({
+        store: result.store,
+        isLoading: false,
+        isRefreshing: false,
+        isLiveSupabase: result.isLiveSupabase,
+        sessionEmail: result.sessionEmail ?? null,
+        error: null,
+        notice: result.notice ?? null,
+      });
+    })
+    .catch((err) => {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat memuat data instansi.";
+      setState({
+        store: clientState.store ?? getGovernmentDemoStore(),
+        isLoading: false,
+        isRefreshing: false,
+        isLiveSupabase: false,
+        error: message,
+      });
+    })
+    .finally(() => {
+      activeFetchPromise = null;
+    });
+
+  return activeFetchPromise;
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+
+  if (typeof window !== "undefined") {
+    if (!hasStartedInitialFetch) {
+      hasStartedInitialFetch = true;
+      void refreshGovernmentStore();
+    }
+
+    const handleLocalDemoEvent = () => {
+      if (!clientState.isLiveSupabase) {
+        setState({ store: getGovernmentDemoStore() });
+      }
+    };
+
+    window.addEventListener(GOVERNMENT_DEMO_EVENT, handleLocalDemoEvent);
+
+    return () => {
+      listeners.delete(listener);
+      window.removeEventListener(GOVERNMENT_DEMO_EVENT, handleLocalDemoEvent);
+    };
+  }
 
   return () => {
-    window.removeEventListener(GOVERNMENT_DEMO_EVENT, handleChange);
-    window.removeEventListener("storage", handleChange);
+    listeners.delete(listener);
+  };
+}
+
+function getClientSnapshot(): GovernmentDataState {
+  return clientState;
+}
+
+function getServerSnapshot(): GovernmentDataState {
+  return SERVER_SNAPSHOT;
+}
+
+export function useGovernmentData() {
+  const state = useSyncExternalStore(
+    subscribe,
+    getClientSnapshot,
+    getServerSnapshot
+  );
+
+  const refresh = useCallback(async () => {
+    await refreshGovernmentStore();
+  }, []);
+
+  const activateDemoSession = useCallback(async () => {
+    setState({ isRefreshing: true, error: null });
+    const res = await activateGovernmentDemoSession();
+    if (!res.ok) {
+      setState({
+        isRefreshing: false,
+        error: res.error ?? "Gagal mengaktifkan sesi demo instansi.",
+      });
+      return false;
+    }
+    await refreshGovernmentStore();
+    return true;
+  }, []);
+
+  return {
+    ...state,
+    refresh,
+    activateDemoSession,
   };
 }
 
 export function useGovernmentDemoStore(): GovernmentDemoStore | null {
-  return useSyncExternalStore(subscribe, readSnapshot, getServerSnapshot);
+  const state = useSyncExternalStore(
+    subscribe,
+    getClientSnapshot,
+    getServerSnapshot
+  );
+  return state.store;
 }

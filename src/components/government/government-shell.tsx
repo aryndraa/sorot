@@ -3,8 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, ChevronRight, Menu } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, ChevronRight, Database, Menu, RefreshCw } from "lucide-react";
 import { GovernmentSidebar } from "@/components/government/government-sidebar";
+import { useGovernmentData } from "@/services/government/use-government-demo";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface BreadcrumbSegment {
   label: string;
@@ -86,6 +89,15 @@ function buildBreadcrumbs(pathname: string): BreadcrumbSegment[] {
 export function GovernmentShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const {
+    isLoading,
+    isRefreshing,
+    isLiveSupabase,
+    error,
+    notice,
+    refresh,
+    activateDemoSession,
+  } = useGovernmentData();
 
   useEffect(() => {
     if (!isMobileOpen) return;
@@ -150,8 +162,22 @@ export function GovernmentShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <span className="hidden items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-zinc-700 sm:inline-flex">
-              <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
-              Petugas Instansi · Mode Demo
+              <span
+                className={cn(
+                  "h-2 w-2 rounded-full",
+                  isLoading
+                    ? "bg-zinc-400"
+                    : isLiveSupabase
+                      ? "bg-emerald-600"
+                      : "bg-primary"
+                )}
+                aria-hidden="true"
+              />
+              {isLoading
+                ? "Menghubungkan..."
+                : isLiveSupabase
+                  ? "Petugas Instansi · Supabase Live"
+                  : "Petugas Instansi · Mode Lokal"}
             </span>
 
             <Link
@@ -163,6 +189,47 @@ export function GovernmentShell({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
         </header>
+
+        {/* Connection / Error Notice Banner */}
+        {(error || (!isLoading && !isLiveSupabase && notice)) && (
+          <div className="border-b border-amber-200 bg-amber-50/90 px-4 py-2.5 sm:px-6">
+            <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2 text-xs font-medium text-amber-900">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" strokeWidth={1.75} />
+                <span>{error || notice}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {!isLiveSupabase && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isRefreshing}
+                    onClick={() => void activateDemoSession()}
+                    className="h-7 border-amber-300 bg-white px-2.5 text-xs text-amber-900 hover:bg-amber-100"
+                  >
+                    <Database className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    Aktifkan Sesi Demo Instansi
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={isRefreshing}
+                  onClick={() => void refresh()}
+                  className="h-7 px-2 text-xs text-amber-900 hover:bg-amber-100"
+                >
+                  <RefreshCw
+                    className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
+                    strokeWidth={1.75}
+                  />
+                  Coba Lagi
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Main Content */}
         <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 lg:py-8">

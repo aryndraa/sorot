@@ -1,14 +1,19 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   BadgeCheck,
   Building2,
   CalendarClock,
+  Database,
   FolderKanban,
   LayoutDashboard,
+  Loader2,
+  LogOut,
   MessageSquareText,
+  RefreshCw,
   RotateCcw,
   ShieldAlert,
   X,
@@ -16,7 +21,8 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { resetGovernmentDemoData } from "@/services/government/government-demo.service";
-import { useGovernmentDemoStore } from "@/services/government/use-government-demo";
+import { signOutGovernmentSession } from "@/services/government/government.service";
+import { useGovernmentData } from "@/services/government/use-government-demo";
 
 interface NavItem {
   label: string;
@@ -35,7 +41,15 @@ export function GovernmentSidebar({
   onCloseMobile,
 }: GovernmentSidebarProps) {
   const pathname = usePathname();
-  const store = useGovernmentDemoStore();
+  const router = useRouter();
+  const {
+    store,
+    isLiveSupabase,
+    isRefreshing,
+    refresh,
+    activateDemoSession,
+  } = useGovernmentData();
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   const pendingReportsCount = store
     ? store.reports.filter(
@@ -87,6 +101,18 @@ export function GovernmentSidebar({
     onCloseMobile();
   };
 
+  const handleSignOut = async () => {
+    setIsSigningOut(true);
+    try {
+      await signOutGovernmentSession();
+      onCloseMobile();
+      router.push("/login");
+      router.refresh();
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
+
   const sidebarContent = (
     <div className="flex h-full flex-col bg-card">
       {/* Brand & Mobile Close */}
@@ -121,16 +147,24 @@ export function GovernmentSidebar({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-foreground">
-                {store?.agency.name ?? "Dinas PUPR Provinsi Bali"}
+                {store?.agency.name ?? "Memuat instansi..."}
               </p>
               <p className="mt-0.5 truncate text-xs font-medium text-zinc-600">
-                {store?.agency.officerName ?? "Ir. I Wayan Sudarma, M.T."}
+                {store?.agency.officerName ?? "Petugas Instansi"}
               </p>
             </div>
           </div>
-          <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
-            <BadgeCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>Terverifikasi</span>
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+              <BadgeCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Terverifikasi</span>
+            </span>
+            {isLiveSupabase && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-zinc-700">
+                <Database className="h-3 w-3 text-emerald-600" strokeWidth={1.75} aria-hidden="true" />
+                <span>Database</span>
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -172,7 +206,7 @@ export function GovernmentSidebar({
                     "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums",
                     isActive
                       ? "bg-primary text-primary-foreground"
-                      : "bg-red-50 text-primary border border-red-200"
+                      : "border border-red-200 bg-red-50 text-primary"
                   )}
                 >
                   {item.badgeCount}
@@ -183,22 +217,79 @@ export function GovernmentSidebar({
         })}
       </nav>
 
-      {/* Demo Data Reset Footer */}
+      {/* Footer Actions */}
       <div className="border-t border-border p-4">
         <div className="rounded-2xl border border-border bg-secondary/50 p-3">
-          <p className="text-xs font-medium leading-relaxed text-zinc-700">
-            Perubahan proyek dan laporan tersimpan di browser lokal selama Mode Demo.
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleResetDemo}
-            className="mt-2.5 w-full justify-center text-xs"
-          >
-            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Reset Data Demo
-          </Button>
+          {isLiveSupabase ? (
+            <>
+              <p className="text-xs font-medium leading-relaxed text-zinc-700">
+                Terhubung langsung ke Supabase PostgreSQL. Seluruh pembaruan tersimpan otomatis.
+              </p>
+              <div className="mt-2.5 flex flex-col gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isRefreshing}
+                  onClick={() => void refresh()}
+                  className="w-full justify-center text-xs"
+                >
+                  <RefreshCw
+                    className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
+                    strokeWidth={1.75}
+                  />
+                  {isRefreshing ? "Menyegarkan..." : "Segarkan Data"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isSigningOut}
+                  onClick={() => void handleSignOut()}
+                  className="w-full justify-center text-xs text-zinc-700 hover:bg-red-50 hover:text-primary"
+                >
+                  {isSigningOut ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                  ) : (
+                    <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  )}
+                  {isSigningOut ? "Keluar..." : "Keluar Akun"}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-xs font-medium leading-relaxed text-zinc-700">
+                Sedang menggunakan cadangan data lokal. Aktifkan sesi instansi untuk menyimpan ke database.
+              </p>
+              <div className="mt-2.5 flex flex-col gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isRefreshing}
+                  onClick={() => void activateDemoSession()}
+                  className="w-full justify-center text-xs"
+                >
+                  {isRefreshing ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                  ) : (
+                    <Database className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  )}
+                  Aktifkan Sesi Demo
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResetDemo}
+                  className="w-full justify-center text-xs"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  Reset Data Lokal
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

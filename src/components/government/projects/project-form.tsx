@@ -7,10 +7,12 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   FileText,
   ImagePlus,
+  Loader2,
   Plus,
   Save,
   Trash2,
@@ -29,10 +31,13 @@ import {
   type ProjectFormValues,
 } from "@/lib/validations/project.schema";
 import {
-  createGovernmentProject,
-  updateGovernmentProject,
-} from "@/services/government/government-demo.service";
-import { useGovernmentDemoStore } from "@/services/government/use-government-demo";
+  createGovernmentProjectAsync,
+  updateGovernmentProjectAsync,
+} from "@/services/government/government.service";
+import {
+  refreshGovernmentStore,
+  useGovernmentDemoStore,
+} from "@/services/government/use-government-demo";
 import type {
   GovernmentProject,
   GovernmentProjectDocument,
@@ -65,6 +70,7 @@ interface ProjectFormInnerProps {
 function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
   const router = useRouter();
   const [submitMessage, setSubmitMessage] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [coverImageUrl, setCoverImageUrl] = useState<string>(
     initialProject?.imageUrl ?? "/assets/images/hero-bali-infra.jpg"
   );
@@ -218,21 +224,38 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
     setSupportingDocs((prev) => prev.filter((item) => item.id !== docId));
   };
 
-  const onSubmit = (values: ProjectFormValues) => {
+  const onSubmit = async (values: ProjectFormValues) => {
+    setSubmitError(null);
+    setSubmitMessage(null);
+
     const extras = {
       imageUrl: coverImageUrl,
       supportingDocuments: supportingDocs,
     };
 
     if (mode === "create") {
-      const created = createGovernmentProject(values, extras);
-      setSubmitMessage("Proyek baru berhasil ditambahkan ke data instansi.");
-      router.push(`/government/projects/${created.id}`);
+      const result = await createGovernmentProjectAsync(values, extras);
+      if (result.error || !result.data) {
+        setSubmitError(result.error ?? "Gagal menambahkan proyek baru.");
+        return;
+      }
+      await refreshGovernmentStore();
+      setSubmitMessage("Proyek baru berhasil ditambahkan ke database instansi.");
+      router.push(`/government/projects/${result.data.id}`);
       return;
     }
 
     if (initialProject) {
-      updateGovernmentProject(initialProject.id, values, extras);
+      const result = await updateGovernmentProjectAsync(
+        initialProject.id,
+        values,
+        extras
+      );
+      if (result.error || !result.data) {
+        setSubmitError(result.error ?? "Gagal menyimpan perubahan data proyek.");
+        return;
+      }
+      await refreshGovernmentStore();
       setSubmitMessage("Perubahan data proyek berhasil disimpan.");
       router.push(`/government/projects/${initialProject.id}`);
     }
@@ -240,6 +263,16 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
+      {submitError && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} />
+          <span>{submitError}</span>
+        </div>
+      )}
+
       {submitMessage && (
         <div
           role="status"
@@ -751,8 +784,16 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
           Batal
         </Link>
         <Button type="submit" disabled={isSubmitting}>
-          <Save className="h-4 w-4" strokeWidth={1.75} />
-          {mode === "create" ? "Simpan Proyek Baru" : "Simpan Perubahan"}
+          {isSubmitting ? (
+            <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+          ) : (
+            <Save className="h-4 w-4" strokeWidth={1.75} />
+          )}
+          {isSubmitting
+            ? "Menyimpan..."
+            : mode === "create"
+              ? "Simpan Proyek Baru"
+              : "Simpan Perubahan"}
         </Button>
       </div>
     </form>
@@ -787,7 +828,7 @@ export function ProjectForm({
       <div className="rounded-2xl border border-border bg-card p-8 text-center">
         <h1 className="text-lg font-bold text-foreground">Proyek tidak ditemukan</h1>
         <p className="mt-1 text-sm font-medium text-zinc-600">
-          Data proyek yang ingin Anda sunting tidak tersedia di penyimpanan Demo Mode.
+          Data proyek yang ingin Anda sunting tidak tersedia pada instansi ini.
         </p>
         <Link
           href="/government/projects"
