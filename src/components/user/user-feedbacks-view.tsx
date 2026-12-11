@@ -34,12 +34,43 @@ const FILTER_OPTIONS: { value: UserFeedbackFilter; label: string }[] = [
 
 interface UserFeedbacksViewProps {
   feedbacks: UserFeedbackItem[];
+  focusedFeedbackId?: string | null;
 }
 
-export function UserFeedbacksView({ feedbacks }: UserFeedbacksViewProps) {
+export function UserFeedbacksView({
+  feedbacks,
+  focusedFeedbackId = null,
+}: UserFeedbacksViewProps) {
   const [statusFilter, setStatusFilter] = React.useState<UserFeedbackFilter>("all");
   const [isGiveFeedbackOpen, setIsGiveFeedbackOpen] = React.useState(false);
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = React.useState<string | null>(focusedFeedbackId);
+
+  React.useEffect(() => {
+    const hashTarget =
+      typeof window !== "undefined" && window.location.hash
+        ? window.location.hash.replace(/^#/, "")
+        : null;
+    const targetId = focusedFeedbackId || hashTarget;
+    if (!targetId) return;
+
+    const timer = setTimeout(() => {
+      const element = document.getElementById(targetId);
+      if (element) {
+        element.scrollIntoView({ behavior: "smooth", block: "center" });
+        setHighlightedId(targetId);
+      }
+    }, 120);
+
+    const clearTimer = setTimeout(() => {
+      setHighlightedId((prev) => (prev === targetId ? null : prev));
+    }, 3600);
+
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(clearTimer);
+    };
+  }, [focusedFeedbackId]);
 
   React.useEffect(() => {
     if (!toastMessage) return;
@@ -242,9 +273,12 @@ export function UserFeedbacksView({ feedbacks }: UserFeedbacksViewProps) {
               return (
                 <article
                   key={item.id}
+                  id={item.id}
                   className={cn(
-                    "space-y-4 rounded-2xl border bg-card p-5 transition-colors",
-                    isResponded ? "border-border" : "border-amber-200/80"
+                    "scroll-mt-24 space-y-4 rounded-2xl border bg-card p-5 transition-all duration-300",
+                    isResponded ? "border-border" : "border-amber-200/80",
+                    highlightedId === item.id &&
+                      "border-primary ring-2 ring-primary/30 shadow-md"
                   )}
                 >
                   {/* Top Row: Project Info + Status Badge */}

@@ -1,3 +1,6 @@
+"use client";
+
+import * as React from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -5,24 +8,25 @@ import {
   CheckCircle2,
   FilePlus2,
   FileText,
+  FolderSearch,
   Inbox,
   MessageSquare,
+  RotateCcw,
+  Search,
   Send,
   Wrench,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ReportPriority } from "@/lib/constants/report-status";
-import { formatDateId } from "@/lib/helpers/format-date";
-import { ReportStatusBadge } from "@/components/shared/status-badge";
 import { buttonVariants } from "@/components/ui/button";
-import type { UserActivityType, UserDashboardData } from "@/types/report.types";
-
-const PRIORITY_LABELS: Record<ReportPriority, { label: string; className: string }> = {
-  low: { label: "Prioritas Rendah", className: "bg-zinc-100 text-zinc-700" },
-  medium: { label: "Prioritas Sedang", className: "bg-amber-50 text-amber-800" },
-  high: { label: "Prioritas Tinggi", className: "bg-red-50 text-red-700" },
-  critical: { label: "Prioritas Kritis", className: "bg-red-100 text-red-800" },
-};
+import { Button } from "@/components/ui/button";
+import type {
+  UserActivityActionFilter,
+  UserActivityEntityType,
+  UserActivityItem,
+  UserActivityType,
+  UserDashboardData,
+} from "@/types/report.types";
 
 const ACTIVITY_ICONS: Record<UserActivityType, typeof Send> = {
   submitted: Send,
@@ -31,12 +35,32 @@ const ACTIVITY_ICONS: Record<UserActivityType, typeof Send> = {
   resolved: CheckCircle2,
 };
 
+type EntityFilterOption = "all" | UserActivityEntityType;
+type ActionFilterOption = "all" | UserActivityActionFilter;
+
+const ENTITY_FILTER_OPTIONS: { value: EntityFilterOption; label: string }[] = [
+  { value: "all", label: "Semua Aktivitas" },
+  { value: "report", label: "Laporan" },
+  { value: "feedback", label: "Feedback" },
+];
+
+function getActivityHref(activity: UserActivityItem): string {
+  if (activity.entityType === "feedback") {
+    return `/user/feedbacks?focus=${encodeURIComponent(activity.targetId)}#${activity.targetId}`;
+  }
+  return `/user/reports/${activity.targetId}`;
+}
+
 interface UserDashboardViewProps {
   data: UserDashboardData;
 }
 
 export function UserDashboardView({ data }: UserDashboardViewProps) {
-  const { user, stats, recentReports, recentActivities } = data;
+  const { user, stats, recentActivities } = data;
+
+  const [query, setQuery] = React.useState("");
+  const [entityFilter, setEntityFilter] = React.useState<EntityFilterOption>("all");
+  const [actionFilter, setActionFilter] = React.useState<ActionFilterOption>("all");
 
   const statItems = [
     {
@@ -65,6 +89,38 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
     },
   ];
 
+  const filteredActivities = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+
+    return recentActivities.filter((item) => {
+      if (entityFilter !== "all" && item.entityType !== entityFilter) return false;
+      if (actionFilter !== "all" && item.actionCategory !== actionFilter) return false;
+
+      if (q) {
+        const haystacks = [
+          item.description,
+          item.targetTitle,
+          item.targetCode,
+          item.agencyName ?? "",
+        ];
+        if (!haystacks.some((text) => text.toLowerCase().includes(q))) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [actionFilter, entityFilter, query, recentActivities]);
+
+  const hasActiveFilters =
+    query.trim() !== "" || entityFilter !== "all" || actionFilter !== "all";
+
+  const handleResetFilters = () => {
+    setQuery("");
+    setEntityFilter("all");
+    setActionFilter("all");
+  };
+
   return (
     <div className="space-y-8">
       {/* 1. Dashboard Header */}
@@ -74,7 +130,7 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
             Selamat datang kembali, {user.name}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Pantau perkembangan laporan kendala infrastruktur dan tindak lanjut instansi di{" "}
+            Pantau ringkasan statistik laporan dan seluruh aktivitas interaksi akun Anda di{" "}
             {user.region}.
           </p>
         </div>
@@ -121,142 +177,220 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
         })}
       </section>
 
-      {/* 3. Main Content: Recent Reports & Recent Activity */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Ringkasan Laporan Terbaru */}
-        <section
-          aria-label="Ringkasan laporan terbaru"
-          className="space-y-4 rounded-2xl border border-border bg-card p-5 lg:col-span-7"
-        >
-          <div className="flex items-center justify-between gap-3 border-b border-border pb-3.5">
-            <div>
-              <h2 className="font-heading text-lg font-bold text-foreground">
-                Laporan Terbaru
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Status penanganan terkini dari laporan yang Anda kirimkan.
-              </p>
-            </div>
-            <Link
-              href="/user/reports"
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              Lihat Semua
-            </Link>
-          </div>
-
-          {recentReports.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border bg-muted/40 px-5 py-10 text-center">
-              <p className="text-sm font-semibold text-foreground">Belum ada laporan</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Kirim laporan kendala proyek pembangunan untuk mulai memantau tindak lanjutnya.
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-border">
-              {recentReports.map((report) => {
-                const priorityMeta = PRIORITY_LABELS[report.priority];
-                return (
-                  <Link
-                    key={report.id}
-                    href={`/user/reports/${report.id}`}
-                    className="block py-3.5 transition-colors first:pt-1 last:pb-1 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start">
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                          <span className="font-mono font-medium tabular-nums">
-                            {report.code}
-                          </span>
-                          <span>·</span>
-                          <span className="tabular-nums">{formatDateId(report.createdAt)}</span>
-                          <span
-                            className={cn(
-                              "rounded-full px-2 py-0.5 text-[10px] font-medium",
-                              priorityMeta.className
-                            )}
-                          >
-                            {priorityMeta.label}
-                          </span>
-                        </div>
-
-                        <p className="text-sm font-bold text-foreground">{report.title}</p>
-                        <p className="line-clamp-1 text-xs text-muted-foreground">
-                          Proyek: {report.projectName}
-                        </p>
-                      </div>
-
-                      <div className="shrink-0">
-                        <ReportStatusBadge status={report.status} />
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Aktivitas Terbaru */}
-        <section
-          aria-label="Aktivitas terbaru"
-          className="space-y-4 rounded-2xl border border-border bg-card p-5 lg:col-span-5"
-        >
-          <div className="border-b border-border pb-3.5">
-            <h2 className="font-heading text-lg font-bold text-foreground">
+      {/* 3. Expanded Full-Width Aktivitas Terbaru (Laporan & Feedback Interactions) */}
+      <section
+        aria-label="Aktivitas terbaru akun"
+        className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-6"
+      >
+        {/* Section Header */}
+        <div className="flex flex-col justify-between gap-3 border-b border-border pb-4 sm:flex-row sm:items-end">
+          <div className="space-y-1">
+            <h2 className="font-heading text-lg font-bold text-foreground sm:text-xl">
               Aktivitas Terbaru
             </h2>
-            <p className="text-xs text-muted-foreground">
-              Perkembangan terbaru verifikasi dan tanggapan instansi.
+            <p className="text-xs text-muted-foreground sm:text-sm">
+              Riwayat interaksi akun untuk laporan dan feedback yang Anda buat maupun ditanggapi
+              instansi.
             </p>
           </div>
 
-          <ol className="space-y-4">
-            {recentActivities.map((activity, index) => {
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
+            <strong className="text-foreground">{filteredActivities.length}</strong> aktivitas
+            ditampilkan
+          </span>
+        </div>
+
+        {/* Sticky Search & Filters Bar */}
+        <div className="sticky top-14 z-20 -mx-5 border-b border-border/80 bg-card/95 px-5 py-3 backdrop-blur-md sm:-mx-6 sm:px-6">
+          <div className="space-y-3 rounded-2xl bg-muted/60 p-3.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Cari aktivitas, judul laporan/feedback, kode, atau instansi..."
+                aria-label="Cari aktivitas terbaru"
+                className="h-9 w-full rounded-xl border border-border bg-card pr-9 pl-10 text-xs font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Hapus pencarian aktivitas"
+                  className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <select
+              aria-label="Filter jenis aksi aktivitas"
+              value={actionFilter}
+              onChange={(event) => setActionFilter(event.target.value as ActionFilterOption)}
+              className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-44"
+            >
+              <option value="all">Semua Aksi</option>
+              <option value="created">Dibuat</option>
+              <option value="responded">Ditanggapi</option>
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="group"
+              aria-label="Filter tipe interaksi"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {ENTITY_FILTER_OPTIONS.map((option) => {
+                const isSelected = entityFilter === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setEntityFilter(option.value)}
+                    className={cn(
+                      "rounded-full px-3.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isSelected
+                        ? "bg-foreground text-background"
+                        : "border border-border bg-card text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleResetFilters}
+                className="h-7 gap-1 px-2.5 text-xs"
+              >
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>Reset Filter</span>
+              </Button>
+            )}
+          </div>
+          </div>
+        </div>
+
+        {/* Activity Feed or Empty State */}
+        {filteredActivities.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-muted/30 px-6 py-12 text-center">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-card text-foreground shadow-xs">
+              <FolderSearch className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <div className="max-w-md space-y-1">
+              <p className="text-sm font-bold text-foreground">
+                Tidak ada aktivitas yang sesuai
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Coba ubah kata kunci pencarian atau pilih filter interaksi lainnya.
+              </p>
+            </div>
+            {hasActiveFilters && (
+              <Button type="button" variant="outline" size="sm" onClick={handleResetFilters}>
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>Reset Filter</span>
+              </Button>
+            )}
+          </div>
+        ) : (
+          <ol className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-background">
+            {filteredActivities.map((activity) => {
               const Icon = ACTIVITY_ICONS[activity.type];
-              const isLast = index === recentActivities.length - 1;
+              const isFeedback = activity.entityType === "feedback";
+              const isResponded = activity.actionCategory === "responded";
 
               return (
-                <li key={activity.id} className="relative flex gap-3">
-                  {!isLast && (
-                    <span
-                      className="absolute top-8 bottom-[-16px] left-3.5 w-px bg-border"
-                      aria-hidden="true"
-                    />
-                  )}
-
-                  <span
-                    className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-foreground"
-                    aria-hidden="true"
+                <li key={activity.id}>
+                  <Link
+                    href={getActivityHref(activity)}
+                    className="group flex flex-col justify-between gap-3 px-4 py-4 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center sm:px-5"
                   >
-                    <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  </span>
+                    <div className="flex min-w-0 items-start gap-3.5">
+                      <span
+                        className={cn(
+                          "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border",
+                          isFeedback
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : "border-border bg-muted text-foreground"
+                        )}
+                        aria-hidden="true"
+                      >
+                        <Icon className="h-4 w-4" strokeWidth={1.75} />
+                      </span>
 
-                  <div className="min-w-0 flex-1 space-y-1 pb-1">
-                    <p className="text-xs leading-relaxed font-medium text-foreground">
-                      {activity.description}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
-                      <span className="font-mono tabular-nums">{activity.timestampLabel}</span>
-                      {activity.reportId && activity.reportCode && (
-                        <>
-                          <span>·</span>
-                          <Link
-                            href={`/user/reports/${activity.reportId}`}
-                            className="font-mono font-semibold text-primary hover:underline"
+                      <div className="min-w-0 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span
+                            className={cn(
+                              "rounded-full border px-2 py-0.5 font-semibold",
+                              isFeedback
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                : "border-zinc-200 bg-zinc-100 text-zinc-800"
+                            )}
                           >
-                            {activity.reportCode}
-                          </Link>
-                        </>
-                      )}
+                            {isFeedback ? "Feedback" : "Laporan"}
+                          </span>
+
+                          <span
+                            className={cn(
+                              "rounded-full px-2 py-0.5 font-medium",
+                              isResponded
+                                ? "bg-foreground text-background"
+                                : "bg-muted text-muted-foreground"
+                            )}
+                          >
+                            {isResponded ? "Ditanggapi" : "Dibuat"}
+                          </span>
+
+                          <span className="font-mono font-medium text-muted-foreground tabular-nums">
+                            {activity.targetCode}
+                          </span>
+                        </div>
+
+                        <p className="text-sm font-bold leading-snug text-foreground transition-colors group-hover:text-primary">
+                          {activity.targetTitle}
+                        </p>
+
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          {activity.description}
+                        </p>
+
+                        <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                          {activity.timestampLabel}
+                          {activity.agencyName ? ` · ${activity.agencyName}` : ""}
+                        </p>
+                      </div>
                     </div>
-                  </div>
+
+                    <div className="flex shrink-0 items-center gap-1.5 self-end text-xs font-semibold text-foreground transition-colors group-hover:text-primary sm:self-center">
+                      <span>{isFeedback ? "Lihat di Feedback" : "Detail Laporan"}</span>
+                      <ArrowUpRight
+                        className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </Link>
                 </li>
               );
             })}
           </ol>
-        </section>
-      </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -7,6 +7,13 @@ export const metadata: Metadata = {
   description: "Daftar masukan dan pertanyaan yang telah Anda kirim terkait proyek pembangunan Bali.",
 };
 
-export default function UserFeedbacksPage() {
-  return <UserFeedbacksView feedbacks={MOCK_USER_FEEDBACKS} />;
+interface UserFeedbacksPageProps {
+  searchParams: Promise<{ focus?: string | string[] }>;
+}
+
+export default async function UserFeedbacksPage({ searchParams }: UserFeedbacksPageProps) {
+  const params = await searchParams;
+  const focusedId = Array.isArray(params.focus) ? (params.focus[0] ?? null) : (params.focus ?? null);
+
+  return <UserFeedbacksView feedbacks={MOCK_USER_FEEDBACKS} focusedFeedbackId={focusedId} />;
 }

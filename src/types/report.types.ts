@@ -16,11 +16,21 @@ export interface UserReportSummary {
 
 export type UserActivityType = "submitted" | "verified" | "responded" | "resolved";
 
+export type UserActivityEntityType = "report" | "feedback";
+
+export type UserActivityActionFilter = "created" | "responded";
+
 export interface UserActivityItem {
   id: string;
   type: UserActivityType;
+  entityType: UserActivityEntityType;
+  actionCategory: UserActivityActionFilter;
   description: string;
   timestampLabel: string;
+  targetId: string;
+  targetCode: string;
+  targetTitle: string;
+  agencyName?: string;
   reportId?: string;
   reportCode?: string;
   reportTitle?: string;
