@@ -55,7 +55,7 @@ export function GovernmentToastViewport() {
     <div
       aria-live="polite"
       aria-label="Notifikasi aksi panel instansi"
-      className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5 sm:right-6 sm:bottom-6"
+      className="pointer-events-none fixed top-16 right-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5 sm:top-[4.5rem] sm:right-6"
     >
       {toasts.map((toast) => {
         const style = TOAST_STYLES[toast.type];
