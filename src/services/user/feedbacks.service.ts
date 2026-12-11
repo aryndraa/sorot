@@ -25,6 +25,41 @@ export interface UserFeedbackStats {
  * Local mock citizen feedbacks for /user/feedbacks UI development.
  * Structured to mirror public.feedbacks + joined project/agency fields.
  */
+export interface FeedbackProjectOption {
+  id: string;
+  label: string;
+}
+
+/**
+ * Daftar proyek contoh lokal untuk dropdown Give Feedback (tanpa koneksi database).
+ */
+export const MOCK_FEEDBACK_PROJECT_OPTIONS: FeedbackProjectOption[] = [
+  {
+    id: "fb-proj-1",
+    label: "Perbaikan Drainase & Saluran Pengendali Banjir Jl. Imam Bonjol (Denpasar)",
+  },
+  {
+    id: "fb-proj-2",
+    label: "Penataan Pedestrian & Utilitas Terpadu Koridor Seminyak — Kuta (Badung)",
+  },
+  {
+    id: "fb-proj-3",
+    label: "Revitalisasi Puskesmas Pembantu & Ruang Layanan Ibu Anak Ubud (Gianyar)",
+  },
+  {
+    id: "fb-proj-4",
+    label: "Peningkatan Ruas Jalan Penghubung Kintamani — Penelokan (Bangli)",
+  },
+  {
+    id: "fb-proj-5",
+    label: "Pembangunan Jaringan Perpipaan SPAM Pedesaan Kecamatan Selemadeg (Tabanan)",
+  },
+  {
+    id: "fb-proj-6",
+    label: "Rehabilitasi Jembatan Penghubung Desa Sangsit — Sawan (Buleleng)",
+  },
+];
+
 export const MOCK_USER_FEEDBACKS: UserFeedbackItem[] = [
   {
     id: "fb-2026-007",

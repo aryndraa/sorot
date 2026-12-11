@@ -12,15 +12,18 @@ import {
   MessageSquare,
   MessageSquarePlus,
   RotateCcw,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDateId } from "@/lib/helpers/format-date";
 import {
   computeUserFeedbackStats,
   filterUserFeedbacks,
+  MOCK_FEEDBACK_PROJECT_OPTIONS,
   type UserFeedbackFilter,
   type UserFeedbackItem,
 } from "@/services/user/feedbacks.service";
+import { GiveFeedbackBottomSheet } from "@/components/user/give-feedback-bottom-sheet";
 import { Button } from "@/components/ui/button";
 
 const FILTER_OPTIONS: { value: UserFeedbackFilter; label: string }[] = [
@@ -35,6 +38,21 @@ interface UserFeedbacksViewProps {
 
 export function UserFeedbacksView({ feedbacks }: UserFeedbacksViewProps) {
   const [statusFilter, setStatusFilter] = React.useState<UserFeedbackFilter>("all");
+  const [isGiveFeedbackOpen, setIsGiveFeedbackOpen] = React.useState(false);
+  const [toastMessage, setToastMessage] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!toastMessage) return;
+    const timer = setTimeout(() => setToastMessage(null), 5000);
+    return () => clearTimeout(timer);
+  }, [toastMessage]);
+
+  const handleSimulatedSubmit = (projectLabel: string) => {
+    setIsGiveFeedbackOpen(false);
+    setToastMessage(
+      `Simulasi pengiriman masukan berhasil untuk "${projectLabel}". Data belum disimpan permanen ke database.`
+    );
+  };
 
   const stats = React.useMemo(() => computeUserFeedbackStats(feedbacks), [feedbacks]);
   const filteredFeedbacks = React.useMemo(
@@ -80,12 +98,39 @@ export function UserFeedbacksView({ feedbacks }: UserFeedbacksViewProps) {
           type="button"
           variant="default"
           size="default"
+          onClick={() => setIsGiveFeedbackOpen(true)}
           className="shrink-0 self-start sm:self-auto"
         >
           <MessageSquarePlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           <span>Give Feedback</span>
         </Button>
       </header>
+
+      {/* Simulation Toast Banner */}
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-start justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-900"
+        >
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2
+              className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <p className="leading-relaxed font-medium">{toastMessage}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToastMessage(null)}
+            aria-label="Tutup notifikasi"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-emerald-800 transition-colors hover:bg-emerald-100"
+          >
+            <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* B. Summary Cards */}
       <section aria-label="Ringkasan masukan warga" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -290,6 +335,14 @@ export function UserFeedbacksView({ feedbacks }: UserFeedbacksViewProps) {
           </div>
         )}
       </section>
+
+      {/* Give Feedback Slide-Up Bottom Sheet */}
+      <GiveFeedbackBottomSheet
+        isOpen={isGiveFeedbackOpen}
+        projectOptions={MOCK_FEEDBACK_PROJECT_OPTIONS}
+        onClose={() => setIsGiveFeedbackOpen(false)}
+        onSimulatedSubmit={handleSimulatedSubmit}
+      />
     </div>
   );
 }
