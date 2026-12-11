@@ -34,6 +34,7 @@ import {
   createGovernmentProjectAsync,
   updateGovernmentProjectAsync,
 } from "@/services/government/government.service";
+import { notifyGovernment } from "@/services/government/government-toast";
 import {
   refreshGovernmentStore,
   useGovernmentDemoStore,
@@ -218,10 +219,23 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
     setDocTitle("");
     setDocSummary("");
     setDocFileMeta(null);
+    notifyGovernment({
+      type: "info",
+      title: "Dokumen pendukung ditambahkan",
+      description: `"${newDoc.title}" siap disimpan bersama data proyek.`,
+    });
   };
 
   const handleRemoveDocument = (docId: string) => {
+    const target = supportingDocs.find((item) => item.id === docId);
     setSupportingDocs((prev) => prev.filter((item) => item.id !== docId));
+    if (target) {
+      notifyGovernment({
+        type: "info",
+        title: "Dokumen pendukung dihapus",
+        description: `"${target.title}" dihapus dari daftar dokumen proyek.`,
+      });
+    }
   };
 
   const onSubmit = async (values: ProjectFormValues) => {
@@ -236,11 +250,22 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
     if (mode === "create") {
       const result = await createGovernmentProjectAsync(values, extras);
       if (result.error || !result.data) {
-        setSubmitError(result.error ?? "Gagal menambahkan proyek baru.");
+        const message = result.error ?? "Gagal menambahkan proyek baru.";
+        setSubmitError(message);
+        notifyGovernment({
+          type: "error",
+          title: "Gagal menambahkan proyek",
+          description: message,
+        });
         return;
       }
       await refreshGovernmentStore();
       setSubmitMessage("Proyek baru berhasil ditambahkan ke database instansi.");
+      notifyGovernment({
+        type: "success",
+        title: "Proyek baru berhasil ditambahkan",
+        description: `${values.code.toUpperCase()} — ${values.name}`,
+      });
       router.push(`/government/projects/${result.data.id}`);
       return;
     }
@@ -252,11 +277,22 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
         extras
       );
       if (result.error || !result.data) {
-        setSubmitError(result.error ?? "Gagal menyimpan perubahan data proyek.");
+        const message = result.error ?? "Gagal menyimpan perubahan data proyek.";
+        setSubmitError(message);
+        notifyGovernment({
+          type: "error",
+          title: "Gagal memperbarui proyek",
+          description: message,
+        });
         return;
       }
       await refreshGovernmentStore();
       setSubmitMessage("Perubahan data proyek berhasil disimpan.");
+      notifyGovernment({
+        type: "success",
+        title: "Data proyek berhasil diperbarui",
+        description: `${values.code.toUpperCase()} — ${values.name}`,
+      });
       router.push(`/government/projects/${initialProject.id}`);
     }
   };

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateId } from "@/lib/helpers/format-date";
 import { replyToGovernmentFeedbackAsync } from "@/services/government/government.service";
+import { notifyGovernment } from "@/services/government/government-toast";
 import {
   refreshGovernmentStore,
   useGovernmentDemoStore,
@@ -48,11 +49,21 @@ export function FeedbacksView() {
           ...prev,
           [feedbackId]: result.error ?? "Gagal mengirim tanggapan.",
         }));
+        notifyGovernment({
+          type: "error",
+          title: "Gagal mengirim tanggapan",
+          description: result.error ?? "Terjadi kesalahan saat menyimpan balasan.",
+        });
         return;
       }
 
       await refreshGovernmentStore();
       setDraftReplies((prev) => ({ ...prev, [feedbackId]: "" }));
+      notifyGovernment({
+        type: "success",
+        title: "Tanggapan resmi terkirim",
+        description: "Balasan instansi telah disimpan dan dapat dilihat warga.",
+      });
     } finally {
       setSubmittingId(null);
     }

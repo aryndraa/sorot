@@ -32,6 +32,7 @@ import {
 } from "@/lib/validations/report.schema";
 import { PRIORITY_LABELS } from "@/services/government/government-demo.service";
 import { updateGovernmentReportStatusAsync } from "@/services/government/government.service";
+import { notifyGovernment } from "@/services/government/government-toast";
 import {
   refreshGovernmentStore,
   useGovernmentDemoStore,
@@ -85,7 +86,13 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
 
     const result = await updateGovernmentReportStatusAsync(report.id, values);
     if (result.error || !result.data) {
-      setErrorMessage(result.error ?? "Gagal menyimpan tindak lanjut laporan.");
+      const message = result.error ?? "Gagal menyimpan tindak lanjut laporan.";
+      setErrorMessage(message);
+      notifyGovernment({
+        type: "error",
+        title: "Gagal menyimpan tindak lanjut",
+        description: message,
+      });
       return;
     }
 
@@ -93,6 +100,11 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
     setSuccessMessage(
       `Status laporan diperbarui menjadi "${REPORT_STATUS_LABELS[values.status]}" dan dicatat di timeline tindak lanjut.`
     );
+    notifyGovernment({
+      type: "success",
+      title: "Tindak lanjut laporan disimpan",
+      description: `Status diperbarui ke "${REPORT_STATUS_LABELS[values.status]}" (Prioritas ${PRIORITY_LABELS[values.priority]}).`,
+    });
     reset({
       status: values.status,
       priority: values.priority,

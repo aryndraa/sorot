@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateId } from "@/lib/helpers/format-date";
 import { resetGovernmentDemoData } from "@/services/government/government-demo.service";
 import { updateGovernmentAgencyProfileAsync } from "@/services/government/government.service";
+import { notifyGovernment } from "@/services/government/government-toast";
 import {
   refreshGovernmentStore,
   useGovernmentData,
@@ -85,6 +86,11 @@ export function AgencyProfileView() {
 
       if (result.error) {
         setStatusMessage({ type: "error", text: result.error });
+        notifyGovernment({
+          type: "error",
+          title: "Gagal memperbarui profil instansi",
+          description: result.error,
+        });
         return;
       }
 
@@ -93,6 +99,11 @@ export function AgencyProfileView() {
       setStatusMessage({
         type: "success",
         text: "Profil kontak dan pejabat instansi berhasil diperbarui di database.",
+      });
+      notifyGovernment({
+        type: "success",
+        title: "Profil instansi diperbarui",
+        description: `Data pejabat ${officerName.trim()} dan kontak kantor berhasil disimpan.`,
       });
     } finally {
       setIsSaving(false);
@@ -277,7 +288,18 @@ export function AgencyProfileView() {
           </div>
         </div>
         {!isLiveSupabase && (
-          <Button type="button" variant="outline" onClick={() => resetGovernmentDemoData()}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              resetGovernmentDemoData();
+              notifyGovernment({
+                type: "info",
+                title: "Data lokal direset",
+                description: "Seluruh data cadangan lokal dikembalikan ke kondisi awal.",
+              });
+            }}
+          >
             <RotateCcw className="h-4 w-4" strokeWidth={1.75} />
             Reset Data Lokal
           </Button>

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AlertTriangle, ArrowUpRight, ChevronRight, Database, Menu, RefreshCw } from "lucide-react";
 import { GovernmentSidebar } from "@/components/government/government-sidebar";
+import { GovernmentToastViewport } from "@/components/government/government-toast";
+import { notifyGovernment } from "@/services/government/government-toast";
 import { useGovernmentData } from "@/services/government/use-government-demo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -205,7 +207,22 @@ export function GovernmentShell({ children }: { children: React.ReactNode }) {
                     size="sm"
                     variant="outline"
                     disabled={isRefreshing}
-                    onClick={() => void activateDemoSession()}
+                    onClick={async () => {
+                      const ok = await activateDemoSession();
+                      notifyGovernment(
+                        ok
+                          ? {
+                              type: "success",
+                              title: "Sesi demo instansi aktif",
+                              description: "Panel instansi kini terhubung langsung ke Supabase.",
+                            }
+                          : {
+                              type: "error",
+                              title: "Gagal mengaktifkan sesi demo",
+                              description: "Periksa koneksi internet atau konfigurasi Supabase.",
+                            }
+                      );
+                    }}
                     className="h-7 border-amber-300 bg-white px-2.5 text-xs text-amber-900 hover:bg-amber-100"
                   >
                     <Database className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -236,6 +253,8 @@ export function GovernmentShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+
+      <GovernmentToastViewport />
     </div>
   );
 }

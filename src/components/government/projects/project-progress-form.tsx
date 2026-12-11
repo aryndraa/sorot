@@ -28,6 +28,7 @@ import {
   type ProjectProgressValues,
 } from "@/lib/validations/project.schema";
 import { updateGovernmentProjectProgressAsync } from "@/services/government/government.service";
+import { notifyGovernment } from "@/services/government/government-toast";
 import {
   refreshGovernmentStore,
   useGovernmentDemoStore,
@@ -161,9 +162,13 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
     setSuccessMessage(null);
 
     if (values.progress < project.progress) {
-      setServerError(
-        `Progres fisik tidak boleh diturunkan lebih rendah dari progres saat ini (${project.progress}%).`
-      );
+      const message = `Progres fisik tidak boleh diturunkan lebih rendah dari progres saat ini (${project.progress}%).`;
+      setServerError(message);
+      notifyGovernment({
+        type: "warning",
+        title: "Pembaruan progres ditolak",
+        description: message,
+      });
       return;
     }
 
@@ -178,7 +183,13 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
     });
 
     if (result.error || !result.data) {
-      setServerError(result.error ?? "Gagal memperbarui progres proyek.");
+      const message = result.error ?? "Gagal memperbarui progres proyek.";
+      setServerError(message);
+      notifyGovernment({
+        type: "error",
+        title: "Gagal memperbarui progres",
+        description: message,
+      });
       return;
     }
 
@@ -187,6 +198,11 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
     setSuccessMessage(
       `Progres fisik berhasil diperbarui menjadi ${result.data.progress}% beserta ${normalizedPhotos.length} foto dokumentasi dan ${uploadedDocs.length} dokumen pendukung.`
     );
+    notifyGovernment({
+      type: "success",
+      title: `Progres fisik diperbarui ke ${result.data.progress}%`,
+      description: `${values.title} (${normalizedPhotos.length} foto, ${uploadedDocs.length} dokumen).`,
+    });
     setUploadedPhotos([]);
     setUploadedDocs([]);
     reset({

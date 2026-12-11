@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { resetGovernmentDemoData } from "@/services/government/government-demo.service";
 import { signOutGovernmentSession } from "@/services/government/government.service";
+import { notifyGovernment } from "@/services/government/government-toast";
 import { useGovernmentData } from "@/services/government/use-government-demo";
 
 interface NavItem {
@@ -98,7 +99,38 @@ export function GovernmentSidebar({
 
   const handleResetDemo = () => {
     resetGovernmentDemoData();
+    notifyGovernment({
+      type: "info",
+      title: "Data lokal direset",
+      description: "Seluruh proyek, progres, dan laporan cadangan lokal dikembalikan ke kondisi awal.",
+    });
     onCloseMobile();
+  };
+
+  const handleRefresh = async () => {
+    await refresh();
+    notifyGovernment({
+      type: "info",
+      title: "Data instansi diperbarui",
+      description: "Data terbaru berhasil disinkronkan dari database.",
+    });
+  };
+
+  const handleActivateDemo = async () => {
+    const ok = await activateDemoSession();
+    notifyGovernment(
+      ok
+        ? {
+            type: "success",
+            title: "Sesi demo instansi aktif",
+            description: "Panel instansi kini terhubung langsung ke Supabase.",
+          }
+        : {
+            type: "error",
+            title: "Gagal mengaktifkan sesi demo",
+            description: "Periksa koneksi internet atau konfigurasi Supabase.",
+          }
+    );
   };
 
   const handleSignOut = async () => {
@@ -231,7 +263,7 @@ export function GovernmentSidebar({
                   variant="outline"
                   size="sm"
                   disabled={isRefreshing}
-                  onClick={() => void refresh()}
+                  onClick={() => void handleRefresh()}
                   className="w-full justify-center text-xs"
                 >
                   <RefreshCw
@@ -267,7 +299,7 @@ export function GovernmentSidebar({
                   type="button"
                   size="sm"
                   disabled={isRefreshing}
-                  onClick={() => void activateDemoSession()}
+                  onClick={() => void handleActivateDemo()}
                   className="w-full justify-center text-xs"
                 >
                   {isRefreshing ? (

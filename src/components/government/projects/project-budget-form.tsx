@@ -40,6 +40,7 @@ import {
   removeGovernmentBudgetExpenditureAsync,
   updateGovernmentProjectBudgetAsync,
 } from "@/services/government/government.service";
+import { notifyGovernment } from "@/services/government/government-toast";
 import {
   refreshGovernmentStore,
   useGovernmentDemoStore,
@@ -174,12 +175,31 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
     );
     if (result.error) {
       setErrorMessage(result.error);
+      notifyGovernment({
+        type: "error",
+        title: "Gagal memperbarui anggaran",
+        description: result.error,
+      });
       return;
     }
 
     await refreshGovernmentStore();
     setSuccessMessage(
       "Pagu, realisasi anggaran, dan rincian alokasi per kategori berhasil diperbarui di database."
+    );
+    notifyGovernment(
+      values.realization > values.budgetCeiling
+        ? {
+            type: "warning",
+            title: "Anggaran diperbarui (Realisasi melebihi pagu)",
+            description:
+              "Data tersimpan. Proyek ditandai sebagai anomali pembengkakan anggaran.",
+          }
+        : {
+            type: "success",
+            title: "Pagu & kategori anggaran diperbarui",
+            description: `Realisasi tercatat ${formatCurrencyFull(values.realization)} dari pagu ${formatCurrencyFull(values.budgetCeiling)}.`,
+          }
     );
   };
 
@@ -194,6 +214,11 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
     );
     if (result.error) {
       setErrorMessage(result.error);
+      notifyGovernment({
+        type: "error",
+        title: "Gagal mencatat pencairan termin",
+        description: result.error,
+      });
       return;
     }
 
@@ -211,6 +236,11 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
     setSuccessMessage(
       `Catatan pencairan "${values.title}" berhasil ditambahkan dan realisasi anggaran diperbarui.`
     );
+    notifyGovernment({
+      type: "success",
+      title: "Pencairan termin dicatat",
+      description: `${values.title} (${formatCurrencyFull(values.amount)}).`,
+    });
     resetExp({
       title: "",
       date: new Date().toISOString().slice(0, 10),
@@ -236,6 +266,11 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
       );
       if (result.error) {
         setErrorMessage(result.error);
+        notifyGovernment({
+          type: "error",
+          title: "Gagal menghapus pencairan",
+          description: result.error,
+        });
         return;
       }
       if (target) {
@@ -251,6 +286,13 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
         });
       }
       await refreshGovernmentStore();
+      notifyGovernment({
+        type: "success",
+        title: "Catatan pencairan dihapus",
+        description: target
+          ? `"${target.title}" telah dihapus dan realisasi disesuaikan.`
+          : "Catatan pencairan berhasil dihapus.",
+      });
     } finally {
       setIsMutatingExtra(false);
     }
@@ -299,29 +341,53 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
 
       if (result.error) {
         setBDocError(result.error);
+        notifyGovernment({
+          type: "error",
+          title: "Gagal menambahkan dokumen anggaran",
+          description: result.error,
+        });
         return;
       }
 
+      const addedTitle = bDocTitle.trim();
       await refreshGovernmentStore();
       setBDocTitle("");
       setBDocSummary("");
       setBDocFileMeta(null);
       setSuccessMessage("Dokumen anggaran berhasil ditambahkan.");
+      notifyGovernment({
+        type: "success",
+        title: "Dokumen anggaran ditambahkan",
+        description: `${bDocType} — "${addedTitle}".`,
+      });
     } finally {
       setIsMutatingExtra(false);
     }
   };
 
   const handleRemoveBudgetDoc = async (docId: string) => {
+    const target = project.budgetData.documents.find((item) => item.id === docId);
     setIsMutatingExtra(true);
     setErrorMessage(null);
     try {
       const result = await removeGovernmentBudgetDocumentAsync(project.id, docId);
       if (result.error) {
         setErrorMessage(result.error);
+        notifyGovernment({
+          type: "error",
+          title: "Gagal menghapus dokumen anggaran",
+          description: result.error,
+        });
         return;
       }
       await refreshGovernmentStore();
+      notifyGovernment({
+        type: "success",
+        title: "Dokumen anggaran dihapus",
+        description: target
+          ? `"${target.title}" telah dihapus dari daftar dokumen anggaran.`
+          : "Dokumen anggaran berhasil dihapus.",
+      });
     } finally {
       setIsMutatingExtra(false);
     }
