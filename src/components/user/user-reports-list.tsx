@@ -5,13 +5,18 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowUpRight,
+  Calendar,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   FilePlus2,
   FileText,
   FolderSearch,
+  Inbox,
   RotateCcw,
   Search,
+  Tag,
+  Wrench,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,7 +26,8 @@ import {
   type ReportStatus,
 } from "@/lib/constants/report-status";
 import { formatDateId } from "@/lib/helpers/format-date";
-import { getUserReports } from "@/services/user/reports.service";
+import { computeUserDashboardStats } from "@/services/user/dashboard.service";
+import { getUserReports, type ReportPeriodOption } from "@/services/user/reports.service";
 import { ReportStatusBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { UserReportSummary } from "@/types/report.types";
@@ -43,26 +49,43 @@ const PRIORITY_LABELS: Record<ReportPriority, { label: string; className: string
 
 interface UserReportsListProps {
   reports: UserReportSummary[];
+  periodOptions: ReportPeriodOption[];
   initialFilter: {
     q: string;
     status: string;
+    period: string;
     page: number;
   };
 }
 
-export function UserReportsList({ reports, initialFilter }: UserReportsListProps) {
+export function UserReportsList({
+  reports,
+  periodOptions,
+  initialFilter,
+}: UserReportsListProps) {
   const router = useRouter();
   const pathname = usePathname();
 
   const [query, setQuery] = React.useState(initialFilter.q);
   const [status, setStatus] = React.useState(initialFilter.status);
+  const [period, setPeriod] = React.useState(initialFilter.period);
   const [page, setPage] = React.useState(initialFilter.page);
 
+  const stats = React.useMemo(() => computeUserDashboardStats(reports), [reports]);
+
+  const statItems = [
+    { label: "Total Laporan", value: stats.total, icon: FileText },
+    { label: "Diterima", value: stats.received, icon: Inbox },
+    { label: "Ditindaklanjuti", value: stats.inProgress, icon: Wrench },
+    { label: "Selesai", value: stats.resolved, icon: CheckCircle2 },
+  ];
+
   const syncUrl = React.useCallback(
-    (next: { q: string; status: string; page: number }) => {
+    (next: { q: string; status: string; period: string; page: number }) => {
       const params = new URLSearchParams();
       if (next.q.trim()) params.set("q", next.q.trim());
       if (next.status !== "all") params.set("status", next.status);
+      if (next.period !== "all") params.set("period", next.period);
       if (next.page > 1) params.set("page", String(next.page));
 
       const search = params.toString();
@@ -73,26 +96,28 @@ export function UserReportsList({ reports, initialFilter }: UserReportsListProps
 
   const updateFilter = React.useCallback(
     (
-      patch: Partial<{ q: string; status: string; page: number }>,
+      patch: Partial<{ q: string; status: string; period: string; page: number }>,
       resetPage = true
     ) => {
       const next = {
         q: patch.q ?? query,
         status: patch.status ?? status,
+        period: patch.period ?? period,
         page: resetPage ? 1 : (patch.page ?? page),
       };
 
       setQuery(next.q);
       setStatus(next.status);
+      setPeriod(next.period);
       setPage(next.page);
 
       syncUrl(next);
     },
-    [page, query, status, syncUrl]
+    [page, period, query, status, syncUrl]
   );
 
   const handleResetFilters = () => {
-    updateFilter({ q: "", status: "all", page: 1 });
+    updateFilter({ q: "", status: "all", period: "all", page: 1 });
   };
 
   const result = React.useMemo(
@@ -101,14 +126,15 @@ export function UserReportsList({ reports, initialFilter }: UserReportsListProps
         {
           q: query,
           status,
+          period,
           page,
         },
         reports
       ),
-    [page, query, reports, status]
+    [page, period, query, reports, status]
   );
 
-  const hasActiveFilters = query.trim() !== "" || status !== "all";
+  const hasActiveFilters = query.trim() !== "" || status !== "all" || period !== "all";
   const startItem = result.totalItems === 0 ? 0 : (result.currentPage - 1) * result.pageSize + 1;
   const endItem = Math.min(result.currentPage * result.pageSize, result.totalItems);
 
@@ -144,9 +170,32 @@ export function UserReportsList({ reports, initialFilter }: UserReportsListProps
         </Link>
       </header>
 
-      {/* 2. Search & Status Filter */}
+      {/* 2. Ringkasan Statistik Laporan */}
+      <section aria-label="Ringkasan statistik laporan" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {statItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div
+              key={item.label}
+              className="rounded-2xl border border-border bg-card p-4 sm:p-5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-foreground">
+                  <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                </span>
+              </div>
+              <p className="mt-2 font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
+                {item.value}
+              </p>
+            </div>
+          );
+        })}
+      </section>
+
+      {/* 3. Search, Status Filter & Period Filter */}
       <section aria-label="Pencarian dan filter laporan" className="rounded-2xl border border-border bg-card p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search
               className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -157,7 +206,7 @@ export function UserReportsList({ reports, initialFilter }: UserReportsListProps
               type="search"
               value={query}
               onChange={(e) => updateFilter({ q: e.target.value })}
-              placeholder="Cari judul laporan atau nama proyek..."
+              placeholder="Cari judul laporan, kode, atau nama proyek..."
               aria-label="Cari laporan saya"
               className="h-10 w-full rounded-xl border border-border bg-background pr-9 pl-10 text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
@@ -173,12 +222,12 @@ export function UserReportsList({ reports, initialFilter }: UserReportsListProps
             )}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <select
               aria-label="Filter status laporan"
               value={status}
               onChange={(e) => updateFilter({ status: e.target.value })}
-              className="h-10 min-w-[180px] rounded-xl border border-border bg-background px-3.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-10 min-w-[165px] flex-1 rounded-xl border border-border bg-background px-3.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none"
             >
               <option value="all">Semua Status</option>
               {STATUS_FILTER_OPTIONS.map((option) => (
@@ -187,6 +236,27 @@ export function UserReportsList({ reports, initialFilter }: UserReportsListProps
                 </option>
               ))}
             </select>
+
+            <div className="relative flex-1 sm:flex-none">
+              <Calendar
+                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <select
+                aria-label="Filter periode laporan"
+                value={period}
+                onChange={(e) => updateFilter({ period: e.target.value })}
+                className="h-10 w-full min-w-[175px] rounded-xl border border-border bg-background pr-3.5 pl-8.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="all">Semua Periode</option>
+                {periodOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             {hasActiveFilters && (
               <Button
@@ -259,7 +329,14 @@ export function UserReportsList({ reports, initialFilter }: UserReportsListProps
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                      <span className="font-mono font-medium tabular-nums">{report.code}</span>
+                      <span className="font-mono font-medium text-foreground tabular-nums">
+                        {report.code}
+                      </span>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                        <Tag className="h-3 w-3 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+                        {report.category}
+                      </span>
                       <span>·</span>
                       <span className="tabular-nums">{formatDateId(report.createdAt)}</span>
                       <span

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import "leaflet/dist/leaflet.css";
+import L from "leaflet";
 import {
   CircleMarker,
   MapContainer,
@@ -25,33 +26,61 @@ interface ReportProjectLocationMapProps {
   projectRegion: string | null;
   projectCenter: { latitude: number; longitude: number } | null;
   pinPosition: ReportProblemCoordinates | null;
-  onPinPositionChange: (next: ReportProblemCoordinates) => void;
+  onPinPositionChange?: (next: ReportProblemCoordinates) => void;
+  readOnly?: boolean;
+  fitBothPins?: boolean;
 }
 
 function MapViewportController({
   projectCenter,
+  pinPosition,
+  fitBothPins,
 }: {
   projectCenter: { latitude: number; longitude: number } | null;
+  pinPosition: ReportProblemCoordinates | null;
+  fitBothPins: boolean;
 }) {
   const map = useMap();
   const prevKeyRef = React.useRef<string>("none");
 
   React.useEffect(() => {
     const nextKey = projectCenter
-      ? `${projectCenter.latitude.toFixed(5)},${projectCenter.longitude.toFixed(5)}`
+      ? `${projectCenter.latitude.toFixed(5)},${projectCenter.longitude.toFixed(5)}|${
+          fitBothPins && pinPosition
+            ? `${pinPosition.latitude.toFixed(5)},${pinPosition.longitude.toFixed(5)}`
+            : ""
+        }`
       : "none";
 
     if (prevKeyRef.current === nextKey) return;
     prevKeyRef.current = nextKey;
 
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (fitBothPins && projectCenter && pinPosition) {
+      const bounds = L.latLngBounds(
+        [projectCenter.latitude, projectCenter.longitude],
+        [pinPosition.latitude, pinPosition.longitude]
+      );
+      if (prefersReducedMotion) {
+        map.fitBounds(bounds, { padding: [48, 48], maxZoom: 16, animate: false });
+      } else {
+        map.flyToBounds(bounds, {
+          padding: [48, 48],
+          maxZoom: 16,
+          duration: 0.75,
+          easeLinearity: 0.25,
+        });
+      }
+      return;
+    }
+
     const targetCenter: [number, number] = projectCenter
       ? [projectCenter.latitude, projectCenter.longitude]
       : BALI_DEFAULT_CENTER;
     const targetZoom = projectCenter ? 15 : 9;
-
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     if (prefersReducedMotion) {
       map.setView(targetCenter, targetZoom, { animate: false });
@@ -59,7 +88,7 @@ function MapViewportController({
     }
 
     map.flyTo(targetCenter, targetZoom, { duration: 0.85, easeLinearity: 0.25 });
-  }, [map, projectCenter]);
+  }, [fitBothPins, map, pinPosition, projectCenter]);
 
   return null;
 }
@@ -69,11 +98,11 @@ function MapClickPinHandler({
   onSelectPoint,
 }: {
   enabled: boolean;
-  onSelectPoint: (lat: number, lng: number) => void;
+  onSelectPoint?: (lat: number, lng: number) => void;
 }) {
   useMapEvents({
     click: (event) => {
-      if (!enabled) return;
+      if (!enabled || !onSelectPoint) return;
       onSelectPoint(
         Number(event.latlng.lat.toFixed(6)),
         Number(event.latlng.lng.toFixed(6))
@@ -89,6 +118,8 @@ export function ReportProjectLocationMap({
   projectCenter,
   pinPosition,
   onPinPositionChange,
+  readOnly = false,
+  fitBothPins = false,
 }: ReportProjectLocationMapProps) {
   const hasValidCenter = Boolean(
     projectCenter &&
@@ -96,9 +127,10 @@ export function ReportProjectLocationMap({
       Number.isFinite(projectCenter.longitude)
   );
 
-  const initialCenter: [number, number] = hasValidCenter && projectCenter
-    ? [projectCenter.latitude, projectCenter.longitude]
-    : BALI_DEFAULT_CENTER;
+  const initialCenter: [number, number] =
+    hasValidCenter && projectCenter
+      ? [projectCenter.latitude, projectCenter.longitude]
+      : BALI_DEFAULT_CENTER;
 
   return (
     <MapContainer
@@ -117,42 +149,49 @@ export function ReportProjectLocationMap({
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
 
-      <MapViewportController projectCenter={hasValidCenter ? projectCenter : null} />
+      <MapViewportController
+        projectCenter={hasValidCenter ? projectCenter : null}
+        pinPosition={pinPosition}
+        fitBothPins={fitBothPins}
+      />
 
       <MapClickPinHandler
-        enabled={hasValidCenter}
+        enabled={!readOnly && hasValidCenter}
         onSelectPoint={(latitude, longitude) =>
-          onPinPositionChange({ latitude, longitude, isCustomPin: true })
+          onPinPositionChange?.({ latitude, longitude, isCustomPin: true })
         }
       />
 
-      {/* Project Center Reference Marker */}
+      {/* Project Center Marker */}
       {hasValidCenter && projectCenter && (
         <CircleMarker
           center={[projectCenter.latitude, projectCenter.longitude]}
-          radius={pinPosition?.isCustomPin ? 7 : 18}
-          interactive={!pinPosition?.isCustomPin}
+          radius={readOnly ? 9 : pinPosition?.isCustomPin ? 7 : 18}
+          interactive={readOnly || !pinPosition?.isCustomPin}
           pathOptions={{
-            color: "#0D0D0F",
+            color: readOnly ? "#FFFFFF" : "#0D0D0F",
             fillColor: "#0D0D0F",
-            fillOpacity: pinPosition?.isCustomPin ? 0.35 : 0.14,
-            weight: 1.5,
+            fillOpacity: readOnly ? 0.92 : pinPosition?.isCustomPin ? 0.35 : 0.14,
+            weight: readOnly ? 2.5 : 1.5,
           }}
         >
           <Tooltip direction="top" offset={[0, -8]}>
             <div className="space-y-0.5 font-sans">
               <p className="text-[11px] font-bold text-foreground">
-                {projectName ?? "Lokasi Proyek"}
+                Titik Proyek: {projectName ?? "Lokasi Proyek"}
               </p>
               {projectRegion && (
                 <p className="text-[10px] text-muted-foreground">{projectRegion}</p>
               )}
+              <p className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                {projectCenter.latitude.toFixed(5)}, {projectCenter.longitude.toFixed(5)}
+              </p>
             </div>
           </Tooltip>
         </CircleMarker>
       )}
 
-      {/* Problem Location Pin (initialized at project center, adjustable by clicking map) */}
+      {/* Problem Location Marker */}
       {hasValidCenter && pinPosition && (
         <CircleMarker
           center={[pinPosition.latitude, pinPosition.longitude]}
@@ -167,7 +206,9 @@ export function ReportProjectLocationMap({
           <Tooltip direction="top" offset={[0, -10]}>
             <div className="space-y-0.5 font-sans">
               <p className="text-[11px] font-bold text-foreground">
-                {pinPosition.isCustomPin ? "Titik Permasalahan Dipilih" : "Titik Lokasi Proyek"}
+                {readOnly || pinPosition.isCustomPin
+                  ? "Titik Masalah Dilaporkan"
+                  : "Titik Lokasi Proyek"}
               </p>
               <p className="font-mono text-[10px] text-muted-foreground tabular-nums">
                 {pinPosition.latitude.toFixed(5)}, {pinPosition.longitude.toFixed(5)}
