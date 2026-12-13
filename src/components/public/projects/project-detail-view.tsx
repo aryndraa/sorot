@@ -2,19 +2,22 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowUpRight,
   Building2,
   Calendar,
+  CheckCircle2,
   FolderOpen,
   MapPin,
   MessageSquare,
+  MessageSquarePlus,
   RotateCcw,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { PROJECT_STATUS_LABELS } from "@/lib/constants/project-status";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   formatCurrencyCompact,
   formatPercentage,
@@ -26,15 +29,19 @@ import { ProjectBudgetSection } from "@/components/public/projects/budget/projec
 import { ProjectOverviewSection } from "@/components/public/projects/overview/project-overview-section";
 import { PublicProjectCard } from "@/components/public/projects/public-project-card";
 import { ProjectTimeline } from "@/components/public/projects/timeline/project-timeline";
+import {
+  GiveFeedbackBottomSheet,
+  type GiveFeedbackSubmitPayload,
+  type GiveFeedbackSubmitResult,
+} from "@/components/shared/give-feedback-bottom-sheet";
 import { ProjectStatusBadge, RiskLevelBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 
-type DetailTab = "overview" | "budget" | "progress" | "timeline" | "feedback";
+type DetailTab = "overview" | "budget" | "timeline" | "feedback";
 
 const DETAIL_TABS: { id: DetailTab; label: string }[] = [
   { id: "overview", label: "Ringkasan" },
   { id: "budget", label: "Anggaran" },
-  { id: "progress", label: "Progres" },
   { id: "timeline", label: "Linimasa" },
   { id: "feedback", label: "Masukan" },
 ];
@@ -85,13 +92,95 @@ function SectionErrorState({
 
 interface ProjectDetailViewProps {
   detail: LiveProjectDetailData;
+  isAuthenticated?: boolean;
+  initialOpenFeedback?: boolean;
 }
 
-export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
+export function ProjectDetailView({
+  detail,
+  isAuthenticated = false,
+  initialOpenFeedback = false,
+}: ProjectDetailViewProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const { project, availability, updates, media, feedbacks, relatedProjects, partialErrors } =
     detail;
   const [activeTab, setActiveTab] = React.useState<DetailTab>("overview");
+  const [isFeedbackSheetOpen, setIsFeedbackSheetOpen] = React.useState(
+    Boolean(isAuthenticated && initialOpenFeedback)
+  );
+  const [feedbackToast, setFeedbackToast] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (isAuthenticated && initialOpenFeedback) {
+      router.replace(pathname, { scroll: false });
+    }
+  }, [initialOpenFeedback, isAuthenticated, pathname, router]);
+
+  React.useEffect(() => {
+    if (!feedbackToast) return;
+    const timer = setTimeout(() => setFeedbackToast(null), 6000);
+    return () => clearTimeout(timer);
+  }, [feedbackToast]);
+
+  const handleOpenFeedback = () => {
+    if (!isAuthenticated) {
+      const nextUrl = `${pathname}?feedback=open`;
+      router.push(`/login?next=${encodeURIComponent(nextUrl)}`);
+      return;
+    }
+    setIsFeedbackSheetOpen(true);
+  };
+
+  const handleSubmitPublicFeedback = async (
+    payload: GiveFeedbackSubmitPayload
+  ): Promise<GiveFeedbackSubmitResult> => {
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        return {
+          ok: false,
+          errorMessage: "Sesi login Anda telah berakhir. Silakan masuk kembali untuk mengirim masukan.",
+        };
+      }
+
+      const { error: insertError } = await supabase.from("feedbacks").insert({
+        project_id: project.id,
+        user_id: user.id,
+        content: payload.content,
+      });
+
+      if (insertError) {
+        console.error("[ProjectDetail] Failed to insert feedback:", insertError.message);
+        return {
+          ok: false,
+          errorMessage:
+            insertError.message.toLowerCase().includes("row-level security")
+              ? "Masukan hanya dapat dikirim menggunakan akun warga aktif."
+              : "Gagal menyimpan masukan ke database. Silakan coba beberapa saat lagi.",
+        };
+      }
+
+      setIsFeedbackSheetOpen(false);
+      setActiveTab("feedback");
+      setFeedbackToast(
+        `Masukan Anda untuk "${project.name}" berhasil dikirim dan tercatat di riwayat masukan Anda.`
+      );
+      router.refresh();
+      return { ok: true };
+    } catch (err) {
+      console.error("[ProjectDetail] Unexpected feedback submit error:", err);
+      return {
+        ok: false,
+        errorMessage: "Terjadi gangguan koneksi saat mengirim masukan. Silakan coba kembali.",
+      };
+    }
+  };
 
   const isPlannedProject = project.isPlanned || project.status === "planned";
   const computedRiskLevel = React.useMemo(() => {
@@ -135,11 +224,9 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
           ? "Belum dimulai"
           : "Sesuai status berjalan";
 
-  const latestUpdate = updates[0] ?? null;
-
   return (
     <div className="space-y-8">
-      {/* A. Breadcrumb: Home / Projects / Current Project Name */}
+      {/* A. Breadcrumb: Home / Projects or Planned / Current Project Name */}
       <nav
         aria-label="Breadcrumb"
         className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
@@ -148,8 +235,11 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
           Beranda
         </Link>
         <span>/</span>
-        <Link href="/projects" className="font-medium transition-colors hover:text-foreground">
-          Proyek
+        <Link
+          href={isPlannedProject ? "/planned" : "/projects"}
+          className="font-medium transition-colors hover:text-foreground"
+        >
+          {isPlannedProject ? "Rencana" : "Proyek"}
         </Link>
         <span>/</span>
         <span className="line-clamp-1 font-semibold text-foreground">{project.name}</span>
@@ -298,19 +388,57 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
             </p>
           </div>
 
-          <Link
-            href="/user/reports/create"
-            className={buttonVariants({ variant: "default", size: "sm", className: "w-full group" })}
-          >
-            <span>Laporkan Kendala Proyek</span>
-            <ArrowUpRight
-              className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          <div className="flex flex-col gap-2">
+            <Link
+              href="/user/reports/create"
+              className={buttonVariants({ variant: "default", size: "sm", className: "w-full group" })}
+            >
+              <span>Laporkan Kendala Proyek</span>
+              <ArrowUpRight
+                className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </Link>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleOpenFeedback}
+              className="w-full"
+            >
+              <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Berikan Masukan</span>
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {feedbackToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-start justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-900"
+        >
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2
+              className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
               strokeWidth={1.75}
               aria-hidden="true"
             />
-          </Link>
+            <p className="leading-relaxed font-medium">{feedbackToast}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedbackToast(null)}
+            aria-label="Tutup notifikasi masukan"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-emerald-800 transition-colors hover:bg-emerald-100"
+          >
+            <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          </button>
         </div>
-      </header>
+      )}
 
       {/* D. Detail Navigation Tabs */}
       <div
@@ -374,102 +502,7 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
         />
       )}
 
-      {/* Tab 3: Progress */}
-      {activeTab === "progress" && (
-        <section
-          aria-label="Ringkasan progres proyek"
-          className="space-y-5 rounded-2xl border border-border bg-card p-6"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-heading text-lg font-bold text-foreground">
-                {isPlannedProject ? "Informasi Perencanaan" : "Progres Pelaksanaan Fisik"}
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                {isPlannedProject
-                  ? "Proyek ini masih berada dalam tahap perencanaan dan belum memasuki pelaksanaan fisik."
-                  : "Data capaian progres aktual langsung dari catatan proyek di database."}
-              </p>
-            </div>
-            <ProjectStatusBadge status={project.status} />
-          </div>
-
-          {!isPlannedProject && (
-            <div className="space-y-2 rounded-xl bg-muted p-4">
-              <div className="flex items-baseline justify-between text-xs">
-                <span className="font-medium text-muted-foreground">Progres Fisik Aktual</span>
-                <span className="font-mono text-lg font-bold text-foreground tabular-nums">
-                  {formatPercentage(clampedProgress, clampedProgress % 1 === 0 ? 0 : 1)}
-                </span>
-              </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-background">
-                <div
-                  className={cn("h-full rounded-full", progressBarClass)}
-                  style={{ width: `${clampedProgress}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-          <dl className="grid grid-cols-1 gap-4 pt-1 text-xs sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <dt className="text-muted-foreground">Status Saat Ini</dt>
-              <dd className="mt-0.5 font-semibold text-foreground">
-                {PROJECT_STATUS_LABELS[project.status]}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Target Progres Jadwal</dt>
-              <dd className="mt-0.5 font-medium text-muted-foreground">
-                {availability.hasTargetProgress ? "-" : "Belum tersedia"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Periode Pelaksanaan</dt>
-              <dd className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
-                {project.startDate && project.endDate
-                  ? `${formatDateId(project.startDate)} – ${formatDateId(project.endDate)}`
-                  : "Belum tersedia"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Pembaruan Terakhir</dt>
-              <dd className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
-                {project.updatedAt ? formatDateId(project.updatedAt) : "Belum tersedia"}
-              </dd>
-            </div>
-          </dl>
-
-          <div className="border-t border-border/70 pt-4">
-            <p className="text-xs font-bold text-foreground">Catatan Progres Terbaru</p>
-            {partialErrors.updates ? (
-              <div className="mt-2">
-                <SectionErrorState
-                  message="Gagal memuat catatan progres terbaru."
-                  onRetry={() => router.refresh()}
-                />
-              </div>
-            ) : latestUpdate ? (
-              <div className="mt-2 rounded-xl bg-muted/60 p-3.5 text-xs">
-                <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                  {formatDateId(latestUpdate.createdAt)} · Progres{" "}
-                  {formatPercentage(
-                    latestUpdate.progress,
-                    latestUpdate.progress % 1 === 0 ? 0 : 1
-                  )}
-                </p>
-                <p className="mt-1 leading-relaxed text-foreground">{latestUpdate.notes}</p>
-              </div>
-            ) : (
-              <p className="mt-1.5 text-xs text-muted-foreground">
-                Belum ada catatan pembaruan progres untuk proyek ini.
-              </p>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* Tab 4: Timeline (from public.project_updates) */}
+      {/* Tab 3: Timeline (from public.project_updates) */}
       {activeTab === "timeline" && (
         <ProjectTimeline
           updates={updates}
@@ -484,15 +517,20 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
         <section aria-label="Masukan warga" className="space-y-4">
           <div className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-muted/50 p-4 sm:flex-row sm:items-center">
             <p className="text-xs text-muted-foreground">
-              Ingin menyampaikan masukan atau pertanyaan mengenai proyek ini? Silakan masuk dengan
-              akun warga.
+              {isAuthenticated
+                ? "Sampaikan pertanyaan, saran, atau pendapat Anda terkait proyek ini secara langsung."
+                : "Ingin menyampaikan masukan atau pertanyaan mengenai proyek ini? Silakan masuk dengan akun warga."}
             </p>
-            <Link
-              href="/login"
-              className={buttonVariants({ variant: "outline", size: "sm", className: "shrink-0" })}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleOpenFeedback}
+              className="shrink-0"
             >
-              Masuk untuk Beri Masukan
-            </Link>
+              <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>{isAuthenticated ? "Berikan Masukan" : "Masuk untuk Beri Masukan"}</span>
+            </Button>
           </div>
 
           {partialErrors.feedbacks ? (
@@ -550,7 +588,7 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
           <SectionEmptyState
             icon={FolderOpen}
             title="Belum ada proyek terkait"
-            description="Belum ditemukan proyek lain dalam kategori atau wilayah yang sama di database."
+            description="Belum ditemukan proyek lain dalam kategori yang sama di database."
           />
         ) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
@@ -560,6 +598,18 @@ export function ProjectDetailView({ detail }: ProjectDetailViewProps) {
           </div>
         )}
       </section>
+      {/* Give Feedback Slide-Up Bottom Sheet (Locked to Current Project) */}
+      <GiveFeedbackBottomSheet
+        isOpen={isFeedbackSheetOpen}
+        projectOptions={[]}
+        lockedProject={{
+          id: project.id,
+          name: project.name,
+          code: project.code,
+        }}
+        onClose={() => setIsFeedbackSheetOpen(false)}
+        onSubmitFeedback={handleSubmitPublicFeedback}
+      />
     </div>
   );
 }

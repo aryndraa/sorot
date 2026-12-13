@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { fetchPublicProjectDetailFromSupabase } from "@/services/public/project-detail-supabase.service";
 import { ProjectDetailView } from "@/components/public/projects/project-detail-view";
 import { ProjectsErrorState } from "@/components/public/projects/projects-error-state";
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 interface ProjectDetailPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ feedback?: string | string[] }>;
 }
 
 export async function generateMetadata({ params }: ProjectDetailPageProps): Promise<Metadata> {
@@ -33,9 +35,29 @@ export async function generateMetadata({ params }: ProjectDetailPageProps): Prom
   };
 }
 
-export default async function PublicProjectDetailPage({ params }: ProjectDetailPageProps) {
-  const { id } = await params;
+export default async function PublicProjectDetailPage({
+  params,
+  searchParams,
+}: ProjectDetailPageProps) {
+  const [{ id }, resolvedSearchParams] = await Promise.all([params, searchParams]);
   const outcome = await fetchPublicProjectDetailFromSupabase(id);
+
+  let isAuthenticated = false;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    isAuthenticated = Boolean(user);
+  } catch {
+    isAuthenticated = false;
+  }
+
+  const rawFeedbackParam = resolvedSearchParams.feedback;
+  const feedbackParam = Array.isArray(rawFeedbackParam)
+    ? (rawFeedbackParam[0] ?? null)
+    : (rawFeedbackParam ?? null);
+  const initialOpenFeedback = feedbackParam === "open";
 
   if (outcome.status === "not_found") {
     notFound();
@@ -58,7 +80,11 @@ export default async function PublicProjectDetailPage({ params }: ProjectDetailP
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 md:py-12 lg:px-8">
-      <ProjectDetailView detail={outcome.data} />
+      <ProjectDetailView
+        detail={outcome.data}
+        isAuthenticated={isAuthenticated}
+        initialOpenFeedback={initialOpenFeedback}
+      />
     </div>
   );
 }

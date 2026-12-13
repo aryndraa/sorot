@@ -211,7 +211,7 @@ export async function fetchPublicProjectDetailFromSupabase(
         `
         )
         .neq("id", row.id)
-        .or(`category_id.eq.${row.category_id},region_id.eq.${row.region_id}`)
+        .eq("category_id", row.category_id)
         .order("updated_at", { ascending: false })
         .limit(3),
     ]);
