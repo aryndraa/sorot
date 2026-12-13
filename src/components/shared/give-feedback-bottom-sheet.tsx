@@ -4,9 +4,11 @@ import * as React from "react";
 import {
   AlertCircle,
   Building2,
+  Check,
   ChevronDown,
   Loader2,
   MessageSquare,
+  Search,
   Send,
   X,
 } from "lucide-react";
@@ -56,9 +58,37 @@ export function GiveFeedbackBottomSheet({
 }: GiveFeedbackBottomSheetProps) {
   const prefersReducedMotion = useReducedMotion();
   const [selectedProjectId, setSelectedProjectId] = React.useState("");
+  const [projectSearch, setProjectSearch] = React.useState("");
+  const [isProjectDropdownOpen, setIsProjectDropdownOpen] = React.useState(false);
+  const [highlightedProjectIndex, setHighlightedProjectIndex] = React.useState(0);
   const [content, setContent] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const projectComboboxRef = React.useRef<HTMLDivElement | null>(null);
+
+  const filteredProjectOptions = React.useMemo(() => {
+    const q = projectSearch.trim().toLowerCase();
+    if (!q) return projectOptions;
+    return projectOptions.filter((opt) => opt.label.toLowerCase().includes(q));
+  }, [projectOptions, projectSearch]);
+
+  React.useEffect(() => {
+    if (!isProjectDropdownOpen) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        projectComboboxRef.current &&
+        !projectComboboxRef.current.contains(event.target as Node)
+      ) {
+        setIsProjectDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+    };
+  }, [isProjectDropdownOpen]);
 
   const isLockedProject = Boolean(lockedProject);
   const effectiveProjectId = lockedProject ? lockedProject.id : selectedProjectId;
@@ -92,9 +122,51 @@ export function GiveFeedbackBottomSheet({
   const handleClose = () => {
     if (isSubmitting) return;
     setSelectedProjectId("");
+    setProjectSearch("");
+    setIsProjectDropdownOpen(false);
+    setHighlightedProjectIndex(0);
     setContent("");
     setSubmitError(null);
     onClose();
+  };
+
+  const handleSelectProjectOption = (option: FeedbackProjectOption) => {
+    setSelectedProjectId(option.id);
+    setProjectSearch(option.label);
+    setIsProjectDropdownOpen(false);
+    setHighlightedProjectIndex(0);
+  };
+
+  const handleClearProjectSelection = () => {
+    setSelectedProjectId("");
+    setProjectSearch("");
+    setHighlightedProjectIndex(0);
+    setIsProjectDropdownOpen(true);
+  };
+
+  const handleProjectInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!isProjectDropdownOpen && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      setIsProjectDropdownOpen(true);
+      return;
+    }
+
+    if (!isProjectDropdownOpen || filteredProjectOptions.length === 0) return;
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setHighlightedProjectIndex((prev) => (prev + 1) % filteredProjectOptions.length);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setHighlightedProjectIndex(
+        (prev) => (prev - 1 + filteredProjectOptions.length) % filteredProjectOptions.length
+      );
+    } else if (event.key === "Enter") {
+      const target = filteredProjectOptions[highlightedProjectIndex];
+      if (target) {
+        event.preventDefault();
+        handleSelectProjectOption(target);
+      }
+    }
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -124,6 +196,8 @@ export function GiveFeedbackBottomSheet({
           return;
         }
         setSelectedProjectId("");
+        setProjectSearch("");
+        setIsProjectDropdownOpen(false);
         setContent("");
       } finally {
         setIsSubmitting(false);
@@ -135,6 +209,8 @@ export function GiveFeedbackBottomSheet({
     await new Promise((resolve) => setTimeout(resolve, 400));
     setIsSubmitting(false);
     setSelectedProjectId("");
+    setProjectSearch("");
+    setIsProjectDropdownOpen(false);
     setContent("");
     onSimulatedSubmit?.(chosenLabel);
   };
@@ -241,33 +317,115 @@ export function GiveFeedbackBottomSheet({
                       <span className="min-w-0 flex-1 leading-snug">{lockedProject.name}</span>
                     </div>
                   ) : (
-                    <div className="relative">
-                      <Building2
+                    <div ref={projectComboboxRef} className="relative">
+                      <Search
                         className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                         strokeWidth={1.75}
                         aria-hidden="true"
                       />
-                      <select
+                      <input
                         id="feedback-project-select"
-                        value={selectedProjectId}
-                        onChange={(event) => setSelectedProjectId(event.target.value)}
-                        className={cn(
-                          "h-11 w-full appearance-none rounded-xl border border-border bg-background pr-10 pl-10 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          selectedProjectId ? "text-foreground" : "text-muted-foreground"
-                        )}
-                      >
-                        <option value="">Pilih proyek...</option>
-                        {projectOptions.map((project) => (
-                          <option key={project.id} value={project.id} className="text-foreground">
-                            {project.label}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown
-                        className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                        strokeWidth={1.75}
-                        aria-hidden="true"
+                        type="text"
+                        role="combobox"
+                        aria-autocomplete="list"
+                        aria-expanded={isProjectDropdownOpen}
+                        aria-controls="feedback-project-listbox"
+                        value={projectSearch}
+                        onFocus={() => setIsProjectDropdownOpen(true)}
+                        onKeyDown={handleProjectInputKeyDown}
+                        onChange={(event) => {
+                          const nextSearch = event.target.value;
+                          setProjectSearch(nextSearch);
+                          setIsProjectDropdownOpen(true);
+                          setHighlightedProjectIndex(0);
+                          if (selectedProjectId) {
+                            const currentOption = projectOptions.find(
+                              (opt) => opt.id === selectedProjectId
+                            );
+                            if (currentOption && currentOption.label !== nextSearch) {
+                              setSelectedProjectId("");
+                            }
+                          }
+                        }}
+                        placeholder="Ketik untuk mencari atau pilih proyek..."
+                        className="h-11 w-full rounded-xl border border-border bg-background pr-16 pl-10 text-sm font-medium text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
+
+                      <div className="absolute top-1/2 right-3 flex -translate-y-1/2 items-center gap-1">
+                        {projectSearch && (
+                          <button
+                            type="button"
+                            onClick={handleClearProjectSelection}
+                            aria-label="Hapus pencarian proyek"
+                            className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          >
+                            <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setIsProjectDropdownOpen((prev) => !prev)}
+                          aria-label="Buka daftar proyek"
+                          className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        >
+                          <ChevronDown
+                            className={cn(
+                              "h-4 w-4 transition-transform duration-150",
+                              isProjectDropdownOpen && "rotate-180 text-foreground"
+                            )}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </div>
+
+                      {isProjectDropdownOpen && (
+                        <div
+                          id="feedback-project-listbox"
+                          role="listbox"
+                          aria-label="Daftar proyek pembangunan"
+                          className="absolute top-full right-0 left-0 z-30 mt-2 max-h-56 overflow-y-auto rounded-2xl border border-border bg-card p-1.5 shadow-lg"
+                        >
+                          {filteredProjectOptions.length === 0 ? (
+                            <p className="px-3 py-3 text-center text-xs text-muted-foreground">
+                              Tidak ada proyek yang cocok dengan pencarian Anda.
+                            </p>
+                          ) : (
+                            filteredProjectOptions.map((project, index) => {
+                              const isSelected = project.id === selectedProjectId;
+                              const isHighlighted = index === highlightedProjectIndex;
+                              return (
+                                <button
+                                  key={project.id}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={isSelected}
+                                  onMouseDown={(event) => event.preventDefault()}
+                                  onMouseEnter={() => setHighlightedProjectIndex(index)}
+                                  onClick={() => handleSelectProjectOption(project)}
+                                  className={cn(
+                                    "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-xs transition-colors",
+                                    isSelected
+                                      ? "bg-primary/10 font-semibold text-primary"
+                                      : isHighlighted
+                                        ? "bg-muted font-medium text-foreground"
+                                        : "font-medium text-foreground hover:bg-muted/70"
+                                  )}
+                                >
+                                  <span className="leading-snug">{project.label}</span>
+                                  {isSelected && (
+                                    <Check
+                                      className="h-3.5 w-3.5 shrink-0 text-primary"
+                                      strokeWidth={2}
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
