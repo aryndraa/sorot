@@ -26,6 +26,7 @@ import type {
   RegencyBoundaryFeature,
 } from "@/services/public/budget-map.types";
 import { MapRegionBudgetSidebar } from "@/components/public/map/map-region-budget-sidebar";
+import { PublicFilterDropdown } from "@/components/public/filter-dropdown";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -51,7 +52,11 @@ type BoundaryLoadState =
     }
   | { status: "error"; message: string };
 
-export function BudgetMapWorkspace() {
+interface BudgetMapWorkspaceProps {
+  floatingModeSwitcher?: React.ReactNode;
+}
+
+export function BudgetMapWorkspace({ floatingModeSwitcher }: BudgetMapWorkspaceProps) {
   const [boundaryState, setBoundaryState] = React.useState<BoundaryLoadState>({
     status: "loading",
   });
@@ -219,7 +224,8 @@ export function BudgetMapWorkspace() {
 
   if (boundaryState.status === "loading") {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-muted/50 p-6">
+      <div className="relative flex flex-1 flex-col items-center justify-center gap-3 bg-muted/50 p-6">
+        {floatingModeSwitcher}
         <Skeleton className="h-6 w-56 rounded-full bg-card" />
         <Skeleton className="h-4 w-72 rounded-full bg-card" />
       </div>
@@ -228,7 +234,8 @@ export function BudgetMapWorkspace() {
 
   if (boundaryState.status === "error") {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-muted/40 px-6 text-center">
+      <div className="relative flex flex-1 flex-col items-center justify-center gap-3 bg-muted/40 px-6 text-center">
+        {floatingModeSwitcher}
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-card text-primary shadow-xs">
           <AlertCircle className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </span>
@@ -274,8 +281,11 @@ export function BudgetMapWorkspace() {
           onExitToIsland={handleExitToIsland}
         />
 
+        {/* Floating Top-Right Mode Switcher */}
+        {floatingModeSwitcher}
+
         {/* Floating Top-Left: Breadcrumb (Bali / Gianyar / Ubud) + Filter Trigger */}
-        <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-col items-start gap-2 sm:top-4 sm:right-auto sm:left-4 sm:w-[440px]">
+        <div className="pointer-events-none absolute top-[4.25rem] right-3 left-3 z-20 flex flex-col items-start gap-2 sm:right-auto sm:left-4 sm:w-[440px] md:top-4">
           <div className="pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border border-border bg-card/95 px-3 py-1.5 shadow-md backdrop-blur-md">
             {/* Hierarchical Breadcrumb */}
             <nav
@@ -375,61 +385,59 @@ export function BudgetMapWorkspace() {
           {isFilterOpen && (
             <div className="pointer-events-auto w-full space-y-2.5 rounded-2xl border border-border bg-card/95 p-3.5 shadow-lg backdrop-blur-md">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <select
-                  aria-label="Filter tahun anggaran"
+                <PublicFilterDropdown
+                  id="budget-filter-year"
+                  ariaLabel="Filter tahun anggaran"
                   value={yearFilter}
-                  onChange={(e) => setYearFilter(e.target.value)}
-                  className="h-9 rounded-xl border border-border bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <option value="all">Semua Tahun Anggaran</option>
-                  {filterOptions.years.map((yr) => (
-                    <option key={yr} value={yr}>
-                      TA {yr}
-                    </option>
-                  ))}
-                </select>
+                  defaultValue="all"
+                  options={[
+                    { value: "all", label: "Semua Tahun Anggaran" },
+                    ...filterOptions.years.map((yr) => ({
+                      value: String(yr),
+                      label: `TA ${yr}`,
+                    })),
+                  ]}
+                  onChange={setYearFilter}
+                />
 
-                <select
-                  aria-label="Filter kategori proyek"
+                <PublicFilterDropdown
+                  id="budget-filter-category"
+                  ariaLabel="Filter kategori proyek"
                   value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="h-9 rounded-xl border border-border bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <option value="all">Semua Kategori</option>
-                  {filterOptions.categories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
+                  defaultValue="all"
+                  options={[
+                    { value: "all", label: "Semua Kategori" },
+                    ...filterOptions.categories.map((cat) => ({ value: cat, label: cat })),
+                  ]}
+                  onChange={setCategoryFilter}
+                />
 
-                <select
-                  aria-label="Filter sumber pendanaan"
+                <PublicFilterDropdown
+                  id="budget-filter-funding"
+                  ariaLabel="Filter sumber pendanaan"
                   value={fundingFilter}
-                  onChange={(e) => setFundingFilter(e.target.value)}
-                  className="h-9 rounded-xl border border-border bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <option value="all">Semua Sumber Dana</option>
-                  {filterOptions.fundingSources.map((src) => (
-                    <option key={src} value={src}>
-                      {src}
-                    </option>
-                  ))}
-                </select>
+                  defaultValue="all"
+                  options={[
+                    { value: "all", label: "Semua Sumber Dana" },
+                    ...filterOptions.fundingSources.map((src) => ({ value: src, label: src })),
+                  ]}
+                  onChange={setFundingFilter}
+                />
 
-                <select
-                  aria-label="Filter status proyek"
+                <PublicFilterDropdown
+                  id="budget-filter-status"
+                  ariaLabel="Filter status proyek"
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="h-9 rounded-xl border border-border bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <option value="all">Semua Status</option>
-                  {filterOptions.statuses.map((st) => (
-                    <option key={st} value={st}>
-                      {PROJECT_STATUS_LABELS[st]}
-                    </option>
-                  ))}
-                </select>
+                  defaultValue="all"
+                  options={[
+                    { value: "all", label: "Semua Status" },
+                    ...filterOptions.statuses.map((st) => ({
+                      value: st,
+                      label: PROJECT_STATUS_LABELS[st],
+                    })),
+                  ]}
+                  onChange={setStatusFilter}
+                />
               </div>
 
               <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-2 text-[11px] text-muted-foreground">
