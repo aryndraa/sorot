@@ -17,12 +17,10 @@ import {
   MapPin,
   RotateCcw,
   Search,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { PROJECT_CATEGORIES } from "@/lib/constants/project-status";
 import { formatDateId } from "@/lib/helpers/format-date";
 import {
   ALLOWED_REPORT_PHOTO_TYPES,
@@ -31,6 +29,7 @@ import {
   MAX_REPORT_PHOTO_SIZE_MB,
   type CreateReportInput,
 } from "@/lib/validations/report.schema";
+import { FilterDropdown } from "@/components/shared/filter-dropdown";
 import { ReportIncidentDatePicker } from "@/components/user/report-incident-date-picker";
 import type { ReportProblemCoordinates } from "@/components/user/report-project-location-map";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -64,8 +63,15 @@ interface PhotoAttachment {
   previewUrl: string;
 }
 
-const SELECT_CLASSES =
-  "h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+const REPORT_ISSUE_CATEGORIES = [
+  "Kerusakan Infrastruktur",
+  "Kualitas Pembangunan",
+  "Keterlambatan Pembangunan",
+  "Keselamatan dan Keamanan",
+  "Dampak Lingkungan",
+  "Gangguan Aktivitas Masyarakat",
+  "Lainnya",
+] as const;
 
 function hasValidProjectCoordinates(project: PublicProjectSummary | null): boolean {
   return Boolean(
@@ -78,10 +84,11 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
   const [isProjectDropdownOpen, setIsProjectDropdownOpen] = React.useState(false);
   const [highlightedIndex, setHighlightedIndex] = React.useState(0);
   const [problemPin, setProblemPin] = React.useState<ReportProblemCoordinates | null>(null);
+  const [latInput, setLatInput] = React.useState("");
+  const [lngInput, setLngInput] = React.useState("");
 
   const [photo, setPhoto] = React.useState<PhotoAttachment | null>(null);
   const [photoError, setPhotoError] = React.useState<string | null>(null);
-  const [showAiHint, setShowAiHint] = React.useState(false);
   const [isSubmittedSuccess, setIsSubmittedSuccess] = React.useState(false);
   const [submittedTitle, setSubmittedTitle] = React.useState("");
 
@@ -157,6 +164,43 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
     };
   }, [photo]);
 
+  const syncPinWithInputs = React.useCallback((nextPin: ReportProblemCoordinates | null) => {
+    setProblemPin(nextPin);
+    if (nextPin) {
+      setLatInput(nextPin.latitude.toFixed(6));
+      setLngInput(nextPin.longitude.toFixed(6));
+    } else {
+      setLatInput("");
+      setLngInput("");
+    }
+  }, []);
+
+  const handleCoordinateInputChange = (field: "lat" | "lng", rawValue: string) => {
+    const nextLatStr = field === "lat" ? rawValue : latInput;
+    const nextLngStr = field === "lng" ? rawValue : lngInput;
+    if (field === "lat") setLatInput(rawValue);
+    else setLngInput(rawValue);
+
+    const parsedLat = Number(nextLatStr.trim().replace(",", "."));
+    const parsedLng = Number(nextLngStr.trim().replace(",", "."));
+    if (
+      nextLatStr.trim() !== "" &&
+      nextLngStr.trim() !== "" &&
+      Number.isFinite(parsedLat) &&
+      Number.isFinite(parsedLng) &&
+      parsedLat >= -90 &&
+      parsedLat <= 90 &&
+      parsedLng >= -180 &&
+      parsedLng <= 180
+    ) {
+      setProblemPin({
+        latitude: parsedLat,
+        longitude: parsedLng,
+        isCustomPin: true,
+      });
+    }
+  };
+
   const handleSelectProject = (project: PublicProjectSummary) => {
     setValue("projectId", project.id, { shouldValidate: true });
     setProjectSearch(project.name);
@@ -164,27 +208,27 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
     setHighlightedIndex(0);
 
     if (hasValidProjectCoordinates(project)) {
-      setProblemPin({
+      syncPinWithInputs({
         latitude: project.latitude,
         longitude: project.longitude,
         isCustomPin: false,
       });
     } else {
-      setProblemPin(null);
+      syncPinWithInputs(null);
     }
   };
 
   const handleClearProject = () => {
     setValue("projectId", "", { shouldValidate: true });
     setProjectSearch("");
-    setProblemPin(null);
+    syncPinWithInputs(null);
     setHighlightedIndex(0);
     setIsProjectDropdownOpen(true);
   };
 
   const handleResetPinToProject = () => {
     if (!selectedProject || !hasValidProjectCoordinates(selectedProject)) return;
-    setProblemPin({
+    syncPinWithInputs({
       latitude: selectedProject.latitude,
       longitude: selectedProject.longitude,
       isCustomPin: false,
@@ -266,9 +310,8 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
     reset();
     setProjectSearch("");
     setIsProjectDropdownOpen(false);
-    setProblemPin(null);
+    syncPinWithInputs(null);
     handleRemovePhoto();
-    setShowAiHint(false);
     setIsSubmittedSuccess(false);
     setSubmittedTitle("");
   };
@@ -541,7 +584,7 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
                     : null
                 }
                 pinPosition={problemPin}
-                onPinPositionChange={setProblemPin}
+                onPinPositionChange={syncPinWithInputs}
               />
 
               {!selectedProject && (
@@ -559,18 +602,55 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
                   <span>
                     {selectedProject.region} ·{" "}
                     <span className="text-foreground">
-                      Klik peta untuk menyesuaikan titik masalah secara spesifik.
+                      Klik peta atau isi koordinat secara manual untuk menentukan titik masalah.
                     </span>
                   </span>
-                  {problemPin && (
-                    <span className="font-mono font-medium text-foreground tabular-nums">
-                      {problemPin.latitude.toFixed(5)}, {problemPin.longitude.toFixed(5)}
-                    </span>
-                  )}
                 </>
               ) : (
-                <span>Peta akan otomatis zoom ke koordinat proyek yang Anda pilih.</span>
+                <span>
+                  Peta akan otomatis zoom ke proyek terpilih, atau Anda dapat mengisi koordinat di
+                  bawah secara manual.
+                </span>
               )}
+            </div>
+
+            {/* 2 Manual / Auto-Filled Coordinate Inputs */}
+            <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label
+                  htmlFor="report-latitude"
+                  className="block text-[11px] font-semibold text-muted-foreground"
+                >
+                  Latitude (Garis Lintang)
+                </label>
+                <Input
+                  id="report-latitude"
+                  type="text"
+                  inputMode="decimal"
+                  value={latInput}
+                  onChange={(e) => handleCoordinateInputChange("lat", e.target.value)}
+                  placeholder="Contoh: -8.650000"
+                  className="h-9 font-mono text-xs tabular-nums"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="report-longitude"
+                  className="block text-[11px] font-semibold text-muted-foreground"
+                >
+                  Longitude (Garis Bujur)
+                </label>
+                <Input
+                  id="report-longitude"
+                  type="text"
+                  inputMode="decimal"
+                  value={lngInput}
+                  onChange={(e) => handleCoordinateInputChange("lng", e.target.value)}
+                  placeholder="Contoh: 115.216667"
+                  className="h-9 font-mono text-xs tabular-nums"
+                />
+              </div>
             </div>
           </div>
 
@@ -596,22 +676,23 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
               <label htmlFor="report-category" className="block text-xs font-bold text-foreground">
                 Kategori Laporan <span className="text-primary">*</span>
               </label>
-              <select
+              <input type="hidden" {...register("category")} />
+              <FilterDropdown
                 id="report-category"
-                aria-invalid={Boolean(errors.category)}
-                className={cn(
-                  SELECT_CLASSES,
-                  errors.category && "border-destructive focus-visible:ring-destructive"
-                )}
-                {...register("category")}
-              >
-                <option value="">Pilih kategori...</option>
-                {PROJECT_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
+                ariaLabel="Kategori laporan"
+                value={liveValues.category ?? ""}
+                defaultValue=""
+                placeholder="Pilih kategori..."
+                hasError={Boolean(errors.category)}
+                options={REPORT_ISSUE_CATEGORIES.map((category) => ({
+                  value: category,
+                  label: category,
+                }))}
+                onChange={(nextCategory) =>
+                  setValue("category", nextCategory, { shouldValidate: true })
+                }
+                triggerClassName="h-10 bg-card"
+              />
               {errors.category && (
                 <p className="text-xs font-medium text-destructive">{errors.category.message}</p>
               )}
@@ -639,41 +720,14 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
             </div>
           </div>
 
-          {/* E. Uraian Permasalahan + Optional AI Helper UI */}
+          {/* E. Uraian Permasalahan */}
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label
-                htmlFor="report-description"
-                className="block text-xs font-bold text-foreground"
-              >
-                Uraian Permasalahan <span className="text-primary">*</span>
-              </label>
-
-              <button
-                type="button"
-                onClick={() => setShowAiHint((prev) => !prev)}
-                aria-expanded={showAiHint}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-background"
-              >
-                <Sparkles className="h-3 w-3 text-primary" strokeWidth={1.75} aria-hidden="true" />
-                <span>Bantuan Penulisan (Opsional)</span>
-              </button>
-            </div>
-
-            {showAiHint && (
-              <div className="rounded-xl border border-border bg-muted/60 p-3 text-xs text-muted-foreground">
-                <p className="font-semibold text-foreground">
-                  Asisten AI belum terhubung pada tahap ini
-                </p>
-                <p className="mt-1 leading-relaxed">
-                  Anda tetap dapat menulis laporan secara langsung. Gunakan struktur singkat:{" "}
-                  <span className="font-medium text-foreground">
-                    (1) Kondisi yang ditemukan, (2) Dampak bagi warga/pengguna jalan, dan (3)
-                    Patokan lokasi sekitar.
-                  </span>
-                </p>
-              </div>
-            )}
+            <label
+              htmlFor="report-description"
+              className="block text-xs font-bold text-foreground"
+            >
+              Uraian Permasalahan <span className="text-primary">*</span>
+            </label>
 
             <textarea
               id="report-description"

@@ -29,6 +29,7 @@ import { formatDateId } from "@/lib/helpers/format-date";
 import { computeUserDashboardStats } from "@/services/user/dashboard.service";
 import { getUserReports, type ReportPeriodOption } from "@/services/user/reports.service";
 import { ReportStatusBadge } from "@/components/shared/status-badge";
+import { FilterDropdown } from "@/components/shared/filter-dropdown";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { UserReportSummary } from "@/types/report.types";
 
@@ -223,40 +224,35 @@ export function UserReportsList({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <select
-              aria-label="Filter status laporan"
+            <FilterDropdown
+              id="reports-filter-status"
+              ariaLabel="Filter status laporan"
               value={status}
-              onChange={(e) => updateFilter({ status: e.target.value })}
-              className="h-10 min-w-[165px] flex-1 rounded-xl border border-border bg-background px-3.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none"
-            >
-              <option value="all">Semua Status</option>
-              {STATUS_FILTER_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              defaultValue="all"
+              options={[
+                { value: "all", label: "Semua Status" },
+                ...STATUS_FILTER_OPTIONS,
+              ]}
+              onChange={(nextStatus) => updateFilter({ status: nextStatus })}
+              className="min-w-[170px] flex-1 sm:flex-none"
+              triggerClassName="h-10"
+            />
 
-            <div className="relative flex-1 sm:flex-none">
-              <Calendar
-                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <select
-                aria-label="Filter periode laporan"
-                value={period}
-                onChange={(e) => updateFilter({ period: e.target.value })}
-                className="h-10 w-full min-w-[175px] rounded-xl border border-border bg-background pr-3.5 pl-8.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <option value="all">Semua Periode</option>
-                {periodOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <FilterDropdown
+              id="reports-filter-period"
+              ariaLabel="Filter periode laporan"
+              value={period}
+              defaultValue="all"
+              icon={<Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />}
+              options={[
+                { value: "all", label: "Semua Periode" },
+                ...periodOptions,
+              ]}
+              onChange={(nextPeriod) => updateFilter({ period: nextPeriod })}
+              className="min-w-[180px] flex-1 sm:flex-none"
+              triggerClassName="h-10"
+              align="right"
+            />
 
             {hasActiveFilters && (
               <Button

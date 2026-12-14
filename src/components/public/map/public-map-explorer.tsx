@@ -23,6 +23,7 @@ import {
 } from "@/services/public/map.service";
 import { BudgetMapWorkspace } from "@/components/public/map/budget-map-workspace";
 import { MapProjectPreview } from "@/components/public/map/map-project-preview";
+import { PublicFilterDropdown } from "@/components/public/filter-dropdown";
 import { ProjectsErrorState } from "@/components/public/projects/projects-error-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -80,7 +81,6 @@ function resolveProjectIdByQuery(
 export function PublicMapExplorer({
   collection,
   totalProjectsCount,
-  unmappedProjectsCount,
   initialProjectQuery = null,
   initialMode = "projects",
   projectsErrorMessage = null,
@@ -156,87 +156,63 @@ export function PublicMapExplorer({
     router.replace(`${pathname}${search}`, { scroll: false });
   };
 
+  const floatingModeSwitcher = (
+    <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex justify-start md:top-4 md:right-4 md:left-auto">
+      <div
+        role="tablist"
+        aria-label="Mode peta pembangunan"
+        className="pointer-events-auto inline-flex items-center gap-1 rounded-2xl border border-border bg-card/95 p-1.5 shadow-md backdrop-blur-md"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mapMode === "projects"}
+          onClick={() => handleSwitchMode("projects")}
+          className={cn(
+            "inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            mapMode === "projects"
+              ? "bg-foreground text-background shadow-xs"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          )}
+        >
+          <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <span>Sebaran Proyek</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mapMode === "budget"}
+          onClick={() => handleSwitchMode("budget")}
+          className={cn(
+            "inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            mapMode === "budget"
+              ? "bg-foreground text-background shadow-xs"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          )}
+        >
+          <Wallet className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <span>Sebaran Anggaran</span>
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col overflow-hidden bg-background">
-      {/* A. Compact Page Header with Mode Switcher */}
-      <header className="flex shrink-0 flex-col justify-between gap-2.5 border-b border-border bg-card px-4 py-3 md:flex-row md:items-center sm:px-6">
-        <div className="min-w-0">
-          <h1 className="font-heading text-lg font-bold tracking-tight text-foreground sm:text-xl">
-            Peta Proyek Bali
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            {mapMode === "projects"
-              ? "Persebaran titik lokasi proyek pembangunan publik di Provinsi Bali."
-              : "Visualisasi bertingkat akumulasi pagu proyek tercatat per kabupaten/kota hingga kecamatan."}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2.5 md:justify-end">
-          {mapMode === "projects" && !projectsErrorMessage && (
-            <div className="hidden flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums lg:flex">
-              <span className="rounded-full bg-muted px-3 py-1 font-medium text-foreground">
-                <strong className="font-mono">{filteredFeatures.length}</strong> proyek ditampilkan
-              </span>
-              {unmappedProjectsCount > 0 && (
-                <span className="text-[11px]">
-                  ({unmappedProjectsCount} belum berkoordinat)
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Dual Mode Switcher: Sebaran Proyek | Sebaran Anggaran */}
-          <div
-            role="tablist"
-            aria-label="Mode peta pembangunan"
-            className="inline-flex items-center rounded-full border border-border bg-muted p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mapMode === "projects"}
-              onClick={() => handleSwitchMode("projects")}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                mapMode === "projects"
-                  ? "bg-foreground text-background shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Sebaran Proyek</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mapMode === "budget"}
-              onClick={() => handleSwitchMode("budget")}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                mapMode === "budget"
-                  ? "bg-foreground text-background shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Wallet className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Sebaran Anggaran</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
       {/* Mode 2: Sebaran Anggaran (2D Hierarchical Bali Administrative Map) */}
       {mapMode === "budget" ? (
-        <BudgetMapWorkspace />
+        <BudgetMapWorkspace floatingModeSwitcher={floatingModeSwitcher} />
       ) : projectsErrorMessage ? (
-        <div className="flex flex-1 items-center justify-center bg-muted/40 p-6">
+        <div className="relative flex flex-1 items-center justify-center bg-muted/40 p-6">
+          {floatingModeSwitcher}
           <div className="w-full max-w-xl">
             <ProjectsErrorState message={projectsErrorMessage} />
           </div>
         </div>
       ) : totalProjectsCount === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-muted/40 px-6 text-center">
+        <div className="relative flex flex-1 flex-col items-center justify-center gap-3 bg-muted/40 px-6 text-center">
+          {floatingModeSwitcher}
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-card text-foreground shadow-sm">
             <MapPinOff className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </span>
@@ -249,7 +225,8 @@ export function PublicMapExplorer({
           </p>
         </div>
       ) : collection.features.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-muted/40 px-6 text-center">
+        <div className="relative flex flex-1 flex-col items-center justify-center gap-3 bg-muted/40 px-6 text-center">
+          {floatingModeSwitcher}
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-card text-foreground shadow-sm">
             <MapPinOff className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </span>
@@ -278,8 +255,11 @@ export function PublicMapExplorer({
               }
             />
 
+            {/* Floating Top-Right Mode Switcher */}
+            {floatingModeSwitcher}
+
             {/* Floating Top-Left Search & Dynamic Filter Controls */}
-            <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-col items-start gap-2 sm:top-4 sm:right-auto sm:left-4 sm:w-[410px]">
+            <div className="pointer-events-none absolute top-[4.25rem] right-3 left-3 z-20 flex flex-col items-start gap-2 sm:right-auto sm:left-4 sm:w-[410px] md:top-4">
               <div className="pointer-events-auto flex w-full items-center gap-2 rounded-2xl border border-border bg-card/95 p-1.5 shadow-md backdrop-blur-md">
                 <div className="relative flex-1">
                   <Search
@@ -367,47 +347,44 @@ export function PublicMapExplorer({
               {isFilterOpen && (
                 <div className="pointer-events-auto w-full space-y-2.5 rounded-2xl border border-border bg-card/95 p-3.5 shadow-lg backdrop-blur-md">
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    <select
-                      aria-label="Filter status proyek di peta"
+                    <PublicFilterDropdown
+                      id="map-filter-status"
+                      ariaLabel="Filter status proyek di peta"
                       value={statusFilter}
-                      onChange={(e) => setStatusFilter(e.target.value)}
-                      className="h-9 rounded-xl border border-border bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <option value="all">Semua Status</option>
-                      {dynamicStatuses.map((status) => (
-                        <option key={status} value={status}>
-                          {PROJECT_STATUS_LABELS[status]}
-                        </option>
-                      ))}
-                    </select>
+                      defaultValue="all"
+                      options={[
+                        { value: "all", label: "Semua Status" },
+                        ...dynamicStatuses.map((status) => ({
+                          value: status,
+                          label: PROJECT_STATUS_LABELS[status],
+                        })),
+                      ]}
+                      onChange={setStatusFilter}
+                    />
 
-                    <select
-                      aria-label="Filter kategori proyek di peta"
+                    <PublicFilterDropdown
+                      id="map-filter-category"
+                      ariaLabel="Filter kategori proyek di peta"
                       value={categoryFilter}
-                      onChange={(e) => setCategoryFilter(e.target.value)}
-                      className="h-9 rounded-xl border border-border bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <option value="all">Semua Kategori</option>
-                      {dynamicCategories.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </select>
+                      defaultValue="all"
+                      options={[
+                        { value: "all", label: "Semua Kategori" },
+                        ...dynamicCategories.map((cat) => ({ value: cat, label: cat })),
+                      ]}
+                      onChange={setCategoryFilter}
+                    />
 
-                    <select
-                      aria-label="Filter wilayah proyek di peta"
+                    <PublicFilterDropdown
+                      id="map-filter-region"
+                      ariaLabel="Filter wilayah proyek di peta"
                       value={regionFilter}
-                      onChange={(e) => setRegionFilter(e.target.value)}
-                      className="h-9 rounded-xl border border-border bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <option value="all">Semua Wilayah</option>
-                      {dynamicRegions.map((reg) => (
-                        <option key={reg} value={reg}>
-                          {reg}
-                        </option>
-                      ))}
-                    </select>
+                      defaultValue="all"
+                      options={[
+                        { value: "all", label: "Semua Wilayah" },
+                        ...dynamicRegions.map((reg) => ({ value: reg, label: reg })),
+                      ]}
+                      onChange={setRegionFilter}
+                    />
                   </div>
 
                   <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-2 text-[11px] text-muted-foreground">
