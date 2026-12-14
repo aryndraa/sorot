@@ -11,7 +11,10 @@ export const dynamic = "force-dynamic";
 
 interface ProjectDetailPageProps {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ feedback?: string | string[] }>;
+  searchParams: Promise<{
+    feedback?: string | string[];
+    report?: string | string[];
+  }>;
 }
 
 export async function generateMetadata({ params }: ProjectDetailPageProps): Promise<Metadata> {
@@ -59,6 +62,12 @@ export default async function PublicProjectDetailPage({
     : (rawFeedbackParam ?? null);
   const initialOpenFeedback = feedbackParam === "open";
 
+  const rawReportParam = resolvedSearchParams.report;
+  const reportParam = Array.isArray(rawReportParam)
+    ? (rawReportParam[0] ?? null)
+    : (rawReportParam ?? null);
+  const initialOpenReport = reportParam === "open";
+
   if (outcome.status === "not_found") {
     notFound();
   }
@@ -84,6 +93,7 @@ export default async function PublicProjectDetailPage({
         detail={outcome.data}
         isAuthenticated={isAuthenticated}
         initialOpenFeedback={initialOpenFeedback}
+        initialOpenReport={initialOpenReport}
       />
     </div>
   );

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   FilePlus2,
@@ -14,6 +14,10 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  getCurrentCitizenProfile,
+  subscribeToAuthChanges,
+} from "@/services/auth/auth.service";
 import { MOCK_USER_PROFILE } from "@/lib/constants/mock-user-dashboard";
 
 const USER_NAV_ITEMS = [
@@ -112,7 +116,27 @@ function SidebarNavContent({
 
 export function UserShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [isMobileOpen, setIsMobileOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    const checkSession = async () => {
+      const profile = await getCurrentCitizenProfile();
+      if (!isMounted) return;
+      if (!profile) {
+        router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      }
+    };
+
+    const unsubscribe = subscribeToAuthChanges(() => {
+      void checkSession();
+    });
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [pathname, router]);
 
   React.useEffect(() => {
     if (!isMobileOpen) return;

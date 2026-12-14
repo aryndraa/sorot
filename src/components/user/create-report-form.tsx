@@ -3,10 +3,13 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import {
+  AlertCircle,
   ArrowLeft,
+  Building2,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -14,6 +17,7 @@ import {
   ImagePlus,
   Info,
   Loader2,
+  Lock,
   MapPin,
   RotateCcw,
   Search,
@@ -29,6 +33,11 @@ import {
   MAX_REPORT_PHOTO_SIZE_MB,
   type CreateReportInput,
 } from "@/lib/validations/report.schema";
+import {
+  getCurrentCitizenProfile,
+  subscribeToAuthChanges,
+} from "@/services/auth/auth.service";
+import { submitUserReportToSupabase } from "@/services/user/reports-submit.service";
 import { FilterDropdown } from "@/components/shared/filter-dropdown";
 import { ReportIncidentDatePicker } from "@/components/user/report-incident-date-picker";
 import type { ReportProblemCoordinates } from "@/components/user/report-project-location-map";
@@ -55,9 +64,11 @@ const ReportProjectLocationMap = dynamic(
 
 interface CreateReportFormProps {
   projects: PublicProjectSummary[];
+  lockedProject?: PublicProjectSummary | null;
 }
 
 interface PhotoAttachment {
+  file: File;
   fileName: string;
   sizeLabel: string;
   previewUrl: string;
@@ -79,18 +90,33 @@ function hasValidProjectCoordinates(project: PublicProjectSummary | null): boole
   );
 }
 
-export function CreateReportForm({ projects }: CreateReportFormProps) {
-  const [projectSearch, setProjectSearch] = React.useState("");
+export function CreateReportForm({
+  projects,
+  lockedProject = null,
+}: CreateReportFormProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const [projectSearch, setProjectSearch] = React.useState(lockedProject?.name ?? "");
   const [isProjectDropdownOpen, setIsProjectDropdownOpen] = React.useState(false);
   const [highlightedIndex, setHighlightedIndex] = React.useState(0);
-  const [problemPin, setProblemPin] = React.useState<ReportProblemCoordinates | null>(null);
-  const [latInput, setLatInput] = React.useState("");
-  const [lngInput, setLngInput] = React.useState("");
+  const [problemPin, setProblemPin] = React.useState<ReportProblemCoordinates | null>(() =>
+    lockedProject && hasValidProjectCoordinates(lockedProject)
+      ? {
+          latitude: lockedProject.latitude,
+          longitude: lockedProject.longitude,
+          isCustomPin: false,
+        }
+      : null
+  );
 
   const [photo, setPhoto] = React.useState<PhotoAttachment | null>(null);
   const [photoError, setPhotoError] = React.useState<string | null>(null);
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [isSubmittedSuccess, setIsSubmittedSuccess] = React.useState(false);
   const [submittedTitle, setSubmittedTitle] = React.useState("");
+  const [submittedReportId, setSubmittedReportId] = React.useState<string | null>(null);
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const comboboxRef = React.useRef<HTMLDivElement | null>(null);
@@ -105,13 +131,36 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
   } = useForm<CreateReportInput>({
     resolver: zodResolver(createReportSchema),
     defaultValues: {
-      projectId: "",
+      projectId: lockedProject?.id ?? "",
       title: "",
       category: "",
+      location: "",
       incidentDate: "",
       description: "",
     },
   });
+
+  // Redirect immediately if user logs out while page is open
+  React.useEffect(() => {
+    let isMounted = true;
+    const checkSession = async () => {
+      const profile = await getCurrentCitizenProfile();
+      if (!isMounted) return;
+      if (!profile) {
+        const search = searchParams.toString();
+        const currentUrl = search ? `${pathname}?${search}` : pathname;
+        router.replace(`/login?next=${encodeURIComponent(currentUrl)}`);
+      }
+    };
+
+    const unsubscribe = subscribeToAuthChanges(() => {
+      void checkSession();
+    });
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [pathname, router, searchParams]);
 
   const liveValues = useWatch({ control });
 
@@ -128,8 +177,8 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
   }, [projectSearch, projects]);
 
   const selectedProject = React.useMemo(
-    () => projects.find((item) => item.id === liveValues.projectId) ?? null,
-    [liveValues.projectId, projects]
+    () => lockedProject ?? projects.find((item) => item.id === liveValues.projectId) ?? null,
+    [liveValues.projectId, lockedProject, projects]
   );
 
   // Close project dropdown on outside click or Escape
@@ -164,71 +213,36 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
     };
   }, [photo]);
 
-  const syncPinWithInputs = React.useCallback((nextPin: ReportProblemCoordinates | null) => {
-    setProblemPin(nextPin);
-    if (nextPin) {
-      setLatInput(nextPin.latitude.toFixed(6));
-      setLngInput(nextPin.longitude.toFixed(6));
-    } else {
-      setLatInput("");
-      setLngInput("");
-    }
-  }, []);
-
-  const handleCoordinateInputChange = (field: "lat" | "lng", rawValue: string) => {
-    const nextLatStr = field === "lat" ? rawValue : latInput;
-    const nextLngStr = field === "lng" ? rawValue : lngInput;
-    if (field === "lat") setLatInput(rawValue);
-    else setLngInput(rawValue);
-
-    const parsedLat = Number(nextLatStr.trim().replace(",", "."));
-    const parsedLng = Number(nextLngStr.trim().replace(",", "."));
-    if (
-      nextLatStr.trim() !== "" &&
-      nextLngStr.trim() !== "" &&
-      Number.isFinite(parsedLat) &&
-      Number.isFinite(parsedLng) &&
-      parsedLat >= -90 &&
-      parsedLat <= 90 &&
-      parsedLng >= -180 &&
-      parsedLng <= 180
-    ) {
-      setProblemPin({
-        latitude: parsedLat,
-        longitude: parsedLng,
-        isCustomPin: true,
-      });
-    }
-  };
-
   const handleSelectProject = (project: PublicProjectSummary) => {
+    if (lockedProject) return;
     setValue("projectId", project.id, { shouldValidate: true });
     setProjectSearch(project.name);
     setIsProjectDropdownOpen(false);
     setHighlightedIndex(0);
 
     if (hasValidProjectCoordinates(project)) {
-      syncPinWithInputs({
+      setProblemPin({
         latitude: project.latitude,
         longitude: project.longitude,
         isCustomPin: false,
       });
     } else {
-      syncPinWithInputs(null);
+      setProblemPin(null);
     }
   };
 
   const handleClearProject = () => {
+    if (lockedProject) return;
     setValue("projectId", "", { shouldValidate: true });
     setProjectSearch("");
-    syncPinWithInputs(null);
+    setProblemPin(null);
     setHighlightedIndex(0);
     setIsProjectDropdownOpen(true);
   };
 
   const handleResetPinToProject = () => {
     if (!selectedProject || !hasValidProjectCoordinates(selectedProject)) return;
-    syncPinWithInputs({
+    setProblemPin({
       latitude: selectedProject.latitude,
       longitude: selectedProject.longitude,
       isCustomPin: false,
@@ -283,6 +297,7 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
 
     const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
     setPhoto({
+      file,
       fileName: file.name,
       sizeLabel: `${sizeMb} MB`,
       previewUrl: URL.createObjectURL(file),
@@ -301,17 +316,60 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
   };
 
   const onSubmit = async (values: CreateReportInput) => {
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    if (isSubmitting) return;
+    setSubmitError(null);
+
+    const effectiveProjectId = lockedProject ? lockedProject.id : values.projectId;
+    const result = await submitUserReportToSupabase({
+      projectId: effectiveProjectId,
+      title: values.title,
+      category: values.category,
+      location: values.location,
+      description: values.description,
+      photoFile: photo?.file ?? null,
+    });
+
+    if (!result.ok) {
+      if (result.isUnauthenticated) {
+        const search = searchParams.toString();
+        const currentUrl = search ? `${pathname}?${search}` : pathname;
+        router.replace(`/login?next=${encodeURIComponent(currentUrl)}`);
+        return;
+      }
+      setSubmitError(result.errorMessage);
+      return;
+    }
+
     setSubmittedTitle(values.title);
+    setSubmittedReportId(result.reportId);
     setIsSubmittedSuccess(true);
+    router.refresh();
+    router.push(`/user/reports/${result.reportId}?submitted=1`);
   };
 
   const handleCreateAnother = () => {
-    reset();
-    setProjectSearch("");
+    reset({
+      projectId: lockedProject?.id ?? "",
+      title: "",
+      category: "",
+      location: "",
+      incidentDate: "",
+      description: "",
+    });
+    setProjectSearch(lockedProject?.name ?? "");
     setIsProjectDropdownOpen(false);
-    syncPinWithInputs(null);
+    setProblemPin(
+      lockedProject && hasValidProjectCoordinates(lockedProject)
+        ? {
+            latitude: lockedProject.latitude,
+            longitude: lockedProject.longitude,
+            isCustomPin: false,
+          }
+        : null
+    );
     handleRemovePhoto();
+    setSubmitError(null);
+    setSubmittedReportId(null);
     setIsSubmittedSuccess(false);
     setSubmittedTitle("");
   };
@@ -326,29 +384,32 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
             </span>
             <div className="space-y-1">
               <h1 className="font-heading text-xl font-bold text-foreground sm:text-2xl">
-                Simulasi Pengiriman Laporan Berhasil
+                Laporan Berhasil Dikirim
               </h1>
               <p className="text-sm text-muted-foreground">
                 Laporan{" "}
                 <span className="font-semibold text-foreground">&ldquo;{submittedTitle}&rdquo;</span>{" "}
-                telah lolos validasi formulir.
+                telah tersimpan di sistem dan sedang menunggu verifikasi instansi terkait.
               </p>
             </div>
           </div>
 
-          <div className="mt-5 rounded-xl bg-muted p-4 text-xs leading-relaxed text-muted-foreground">
-            Catatan: Ini adalah simulasi pengiriman sisi antarmuka sebelum integrasi database dan
-            penyimpanan backend diaktifkan, sehingga data belum tersimpan secara permanen.
-          </div>
-
           <div className="mt-6 flex flex-wrap items-center gap-3">
+            {submittedReportId && (
+              <Link
+                href={`/user/reports/${submittedReportId}`}
+                className={buttonVariants({ variant: "default", size: "default" })}
+              >
+                Lihat Detail Laporan
+              </Link>
+            )}
             <Link
               href="/user/reports"
-              className={buttonVariants({ variant: "default", size: "default" })}
+              className={buttonVariants({ variant: "outline", size: "default" })}
             >
-              Lihat Daftar Laporan Saya
+              Daftar Laporan Saya
             </Link>
-            <Button type="button" variant="outline" size="default" onClick={handleCreateAnother}>
+            <Button type="button" variant="ghost" size="default" onClick={handleCreateAnother}>
               <FilePlus2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               <span>Buat Laporan Lain</span>
             </Button>
@@ -412,14 +473,40 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
       >
         {/* Left: Form Inputs */}
         <div className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-6 lg:col-span-7">
-          {/* A. Unified Searchable Project Combobox */}
+          {/* A. Unified Searchable Project Combobox or Locked Project */}
           <div ref={comboboxRef} className="space-y-2">
-            <label htmlFor="report-project-search" className="block text-xs font-bold text-foreground">
-              Proyek Terkait <span className="text-primary">*</span>
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="report-project-search" className="block text-xs font-bold text-foreground">
+                Proyek Terkait <span className="text-primary">*</span>
+              </label>
+              {lockedProject && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                  <Lock className="h-2.5 w-2.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Otomatis terpilih</span>
+                </span>
+              )}
+            </div>
 
             <input type="hidden" {...register("projectId")} />
 
+            {lockedProject ? (
+              <div
+                aria-label="Proyek terkait terkunci"
+                className="flex min-h-10 items-center gap-3 rounded-xl border border-border bg-muted/50 px-3.5 py-2 text-sm font-medium text-foreground"
+              >
+                <Building2
+                  className="h-4 w-4 shrink-0 text-muted-foreground"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-foreground">{lockedProject.name}</p>
+                  <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                    {lockedProject.code} · {lockedProject.region}
+                  </p>
+                </div>
+              </div>
+            ) : (
             <div className="relative">
               <Search
                 className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -545,6 +632,7 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
                 </ul>
               )}
             </div>
+            )}
 
             {errors.projectId && (
               <p className="text-xs font-medium text-destructive">{errors.projectId.message}</p>
@@ -584,73 +672,37 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
                     : null
                 }
                 pinPosition={problemPin}
-                onPinPositionChange={syncPinWithInputs}
+                onPinPositionChange={setProblemPin}
               />
 
               {!selectedProject && (
                 <div className="pointer-events-none absolute inset-x-3 bottom-3 z-[400] flex justify-center">
                   <span className="rounded-full border border-border bg-card/95 px-3 py-1.5 text-[11px] font-medium text-foreground shadow-sm backdrop-blur-sm">
-                    Pilih proyek di atas untuk mengarahkan peta ke lokasi proyek.
+                    Pilih proyek di atas untuk melihat referensi lokasi proyek di peta.
                   </span>
                 </div>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-              {selectedProject ? (
-                <>
-                  <span>
-                    {selectedProject.region} ·{" "}
-                    <span className="text-foreground">
-                      Klik peta atau isi koordinat secara manual untuk menentukan titik masalah.
-                    </span>
-                  </span>
-                </>
+            {/* Required Text Location Input (matches public.reports.location) */}
+            <div className="space-y-1.5 pt-1">
+              <label htmlFor="report-location" className="block text-xs font-bold text-foreground">
+                Lokasi Masalah (Teks) <span className="text-primary">*</span>
+              </label>
+              <Input
+                id="report-location"
+                placeholder="Contoh: Jl. Imam Bonjol No. 118, Denpasar Barat (depan simpang pertokoan)"
+                aria-invalid={Boolean(errors.location)}
+                className={cn(errors.location && "border-destructive focus-visible:ring-destructive")}
+                {...register("location")}
+              />
+              {errors.location ? (
+                <p className="text-xs font-medium text-destructive">{errors.location.message}</p>
               ) : (
-                <span>
-                  Peta akan otomatis zoom ke proyek terpilih, atau Anda dapat mengisi koordinat di
-                  bawah secara manual.
-                </span>
+                <p className="text-[11px] text-muted-foreground">
+                  Tuliskan nama jalan, desa/kelurahan, kecamatan, atau patokan lokasi yang mudah dikenali.
+                </p>
               )}
-            </div>
-
-            {/* 2 Manual / Auto-Filled Coordinate Inputs */}
-            <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
-              <div className="space-y-1">
-                <label
-                  htmlFor="report-latitude"
-                  className="block text-[11px] font-semibold text-muted-foreground"
-                >
-                  Latitude (Garis Lintang)
-                </label>
-                <Input
-                  id="report-latitude"
-                  type="text"
-                  inputMode="decimal"
-                  value={latInput}
-                  onChange={(e) => handleCoordinateInputChange("lat", e.target.value)}
-                  placeholder="Contoh: -8.650000"
-                  className="h-9 font-mono text-xs tabular-nums"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label
-                  htmlFor="report-longitude"
-                  className="block text-[11px] font-semibold text-muted-foreground"
-                >
-                  Longitude (Garis Bujur)
-                </label>
-                <Input
-                  id="report-longitude"
-                  type="text"
-                  inputMode="decimal"
-                  value={lngInput}
-                  onChange={(e) => handleCoordinateInputChange("lng", e.target.value)}
-                  placeholder="Contoh: 115.216667"
-                  className="h-9 font-mono text-xs tabular-nums"
-                />
-              </div>
             </div>
           </div>
 
@@ -703,7 +755,7 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
                 htmlFor="report-incident-date"
                 className="block text-xs font-bold text-foreground"
               >
-                Tanggal Kejadian <span className="text-primary">*</span>
+                Tanggal Kejadian (Opsional)
               </label>
               <input type="hidden" {...register("incidentDate")} />
               <ReportIncidentDatePicker
@@ -844,24 +896,10 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
               )}
             </div>
 
-            {/* Map Coordinates Summary */}
             <div>
-              <dt className="text-muted-foreground">Titik Lokasi di Peta</dt>
-              <dd className="mt-0.5 text-foreground">
-                {selectedProject && problemPin ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono font-semibold tabular-nums">
-                      {problemPin.latitude.toFixed(5)}, {problemPin.longitude.toFixed(5)}
-                    </span>
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                      {problemPin.isCustomPin ? "Titik disesuaikan" : "Posisi proyek"}
-                    </span>
-                  </div>
-                ) : (
-                  <span className="font-medium text-muted-foreground">
-                    Menunggu pemilihan proyek
-                  </span>
-                )}
+              <dt className="text-muted-foreground">Lokasi Masalah</dt>
+              <dd className="mt-0.5 font-semibold text-foreground">
+                {liveValues.location?.trim() || "Belum diisi"}
               </dd>
             </div>
 
@@ -922,6 +960,20 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
           </dl>
 
           <div className="space-y-2.5 border-t border-border pt-4">
+            {submitError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50/80 px-3 py-2.5 text-xs text-red-900"
+              >
+                <AlertCircle
+                  className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <p className="leading-relaxed font-medium">{submitError}</p>
+              </div>
+            )}
+
             <Button
               type="submit"
               variant="default"
@@ -939,7 +991,7 @@ export function CreateReportForm({ projects }: CreateReportFormProps) {
               )}
             </Button>
             <p className="text-center text-[11px] text-muted-foreground">
-              Pengiriman masih menggunakan simulasi lokal sebelum integrasi backend aktif.
+              Laporan akan diteruskan ke instansi terkait untuk diverifikasi.
             </p>
           </div>
         </aside>
