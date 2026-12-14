@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   ArrowUpRight,
   BadgeCheck,
   CheckCircle2,
@@ -65,9 +67,14 @@ function getActivityHref(activity: UserActivityItem): string {
 
 interface UserDashboardViewProps {
   data: UserDashboardData;
+  errorMessage?: string | null;
 }
 
-export function UserDashboardView({ data }: UserDashboardViewProps) {
+export function UserDashboardView({
+  data,
+  errorMessage = null,
+}: UserDashboardViewProps) {
+  const router = useRouter();
   const { user, stats, recentActivities } = data;
 
   const [query, setQuery] = React.useState("");
@@ -149,6 +156,37 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
   return (
     <div className="space-y-8">
       {/* 1. Dashboard Header */}
+      {errorMessage ? (
+        <div
+          role="alert"
+          className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-red-200 bg-red-50/70 p-5 sm:flex-row sm:items-center sm:p-6"
+        >
+          <div className="flex items-start gap-3">
+            <AlertCircle
+              className="mt-0.5 h-5 w-5 shrink-0 text-primary"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-red-900">
+                Gagal memuat data Dashboard dari database
+              </p>
+              <p className="text-xs text-red-800">{errorMessage}</p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => router.refresh()}
+            className="shrink-0"
+          >
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>Coba Muat Ulang</span>
+          </Button>
+        </div>
+      ) : null}
+
       <header className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6">
         <div className="space-y-1">
           <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
