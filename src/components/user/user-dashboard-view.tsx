@@ -6,6 +6,8 @@ import {
   ArrowUpRight,
   BadgeCheck,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   FilePlus2,
   FileText,
   FolderSearch,
@@ -14,10 +16,12 @@ import {
   RotateCcw,
   Search,
   Send,
+  SlidersHorizontal,
   Wrench,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FilterDropdown } from "@/components/shared/filter-dropdown";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import type {
@@ -38,10 +42,18 @@ const ACTIVITY_ICONS: Record<UserActivityType, typeof Send> = {
 type EntityFilterOption = "all" | UserActivityEntityType;
 type ActionFilterOption = "all" | UserActivityActionFilter;
 
+const ACTIVITIES_PAGE_SIZE = 5;
+
 const ENTITY_FILTER_OPTIONS: { value: EntityFilterOption; label: string }[] = [
   { value: "all", label: "Semua Aktivitas" },
   { value: "report", label: "Laporan" },
   { value: "feedback", label: "Feedback" },
+];
+
+const ACTION_FILTER_OPTIONS: { value: ActionFilterOption; label: string }[] = [
+  { value: "all", label: "Semua Aksi" },
+  { value: "created", label: "Dibuat" },
+  { value: "responded", label: "Ditanggapi" },
 ];
 
 function getActivityHref(activity: UserActivityItem): string {
@@ -61,6 +73,7 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
   const [query, setQuery] = React.useState("");
   const [entityFilter, setEntityFilter] = React.useState<EntityFilterOption>("all");
   const [actionFilter, setActionFilter] = React.useState<ActionFilterOption>("all");
+  const [page, setPage] = React.useState(1);
 
   const statItems = [
     {
@@ -112,6 +125,17 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
     });
   }, [actionFilter, entityFilter, query, recentActivities]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredActivities.length / ACTIVITIES_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedActivities = React.useMemo(() => {
+    const start = (currentPage - 1) * ACTIVITIES_PAGE_SIZE;
+    return filteredActivities.slice(start, start + ACTIVITIES_PAGE_SIZE);
+  }, [currentPage, filteredActivities]);
+
+  const startItem =
+    filteredActivities.length === 0 ? 0 : (currentPage - 1) * ACTIVITIES_PAGE_SIZE + 1;
+  const endItem = Math.min(currentPage * ACTIVITIES_PAGE_SIZE, filteredActivities.length);
+
   const hasActiveFilters =
     query.trim() !== "" || entityFilter !== "all" || actionFilter !== "all";
 
@@ -119,6 +143,7 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
     setQuery("");
     setEntityFilter("all");
     setActionFilter("all");
+    setPage(1);
   };
 
   return (
@@ -200,9 +225,8 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
           </span>
         </div>
 
-        {/* Sticky Search & Filters Bar */}
-        <div className="sticky top-14 z-20 -mx-5 border-b border-border/80 bg-card/95 px-5 py-3 backdrop-blur-md sm:-mx-6 sm:px-6">
-          <div className="space-y-3 rounded-2xl bg-muted/60 p-3.5">
+        {/* Search & Filters Bar (Non-sticky) */}
+        <div className="space-y-3 rounded-2xl bg-muted/60 p-3.5">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative flex-1">
               <Search
@@ -213,7 +237,10 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
               <input
                 type="search"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setPage(1);
+                }}
                 placeholder="Cari aktivitas, judul laporan/feedback, kode, atau instansi..."
                 aria-label="Cari aktivitas terbaru"
                 className="h-9 w-full rounded-xl border border-border bg-card pr-9 pl-10 text-xs font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
@@ -221,7 +248,10 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
               {query && (
                 <button
                   type="button"
-                  onClick={() => setQuery("")}
+                  onClick={() => {
+                    setQuery("");
+                    setPage(1);
+                  }}
                   aria-label="Hapus pencarian aktivitas"
                   className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
@@ -230,16 +260,21 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
               )}
             </div>
 
-            <select
-              aria-label="Filter jenis aksi aktivitas"
+            <FilterDropdown
+              id="dashboard-action-filter"
+              ariaLabel="Filter jenis aksi aktivitas"
               value={actionFilter}
-              onChange={(event) => setActionFilter(event.target.value as ActionFilterOption)}
-              className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-44"
-            >
-              <option value="all">Semua Aksi</option>
-              <option value="created">Dibuat</option>
-              <option value="responded">Ditanggapi</option>
-            </select>
+              defaultValue="all"
+              icon={<SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} />}
+              options={ACTION_FILTER_OPTIONS}
+              onChange={(nextAction) => {
+                setActionFilter(nextAction as ActionFilterOption);
+                setPage(1);
+              }}
+              className="sm:w-48"
+              triggerClassName="bg-card"
+              align="right"
+            />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -255,7 +290,10 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
                     key={option.value}
                     type="button"
                     aria-pressed={isSelected}
-                    onClick={() => setEntityFilter(option.value)}
+                    onClick={() => {
+                      setEntityFilter(option.value);
+                      setPage(1);
+                    }}
                     className={cn(
                       "rounded-full px-3.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isSelected
@@ -282,7 +320,6 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
               </Button>
             )}
           </div>
-          </div>
         </div>
 
         {/* Activity Feed or Empty State */}
@@ -307,8 +344,9 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
             )}
           </div>
         ) : (
-          <ol className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-background">
-            {filteredActivities.map((activity) => {
+          <div className="space-y-4">
+            <ol className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-background">
+              {paginatedActivities.map((activity) => {
               const Icon = ACTIVITY_ICONS[activity.type];
               const isFeedback = activity.entityType === "feedback";
               const isResponded = activity.actionCategory === "responded";
@@ -388,7 +426,71 @@ export function UserDashboardView({ data }: UserDashboardViewProps) {
                 </li>
               );
             })}
-          </ol>
+            </ol>
+
+            {/* Pagination Footer */}
+            <div className="flex flex-col items-center justify-between gap-3 pt-1 sm:flex-row">
+              <p className="text-xs text-muted-foreground tabular-nums">
+                Menampilkan <span className="font-semibold text-foreground">{startItem}</span>–
+                <span className="font-semibold text-foreground">{endItem}</span> dari{" "}
+                <span className="font-semibold text-foreground">{filteredActivities.length}</span>{" "}
+                aktivitas
+              </p>
+
+              {totalPages > 1 && (
+                <nav
+                  aria-label="Navigasi halaman aktivitas terbaru"
+                  className="flex items-center gap-1.5"
+                >
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={currentPage <= 1}
+                    onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+                    aria-label="Halaman aktivitas sebelumnya"
+                  >
+                    <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Sebelumnya</span>
+                  </Button>
+
+                  {Array.from({ length: totalPages }, (_, index) => index + 1).map(
+                    (pageNumber) => {
+                      const isCurrent = pageNumber === currentPage;
+                      return (
+                        <button
+                          key={pageNumber}
+                          type="button"
+                          onClick={() => setPage(pageNumber)}
+                          aria-current={isCurrent ? "page" : undefined}
+                          className={cn(
+                            "flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            isCurrent
+                              ? "bg-foreground text-background"
+                              : "border border-border bg-card text-foreground hover:bg-muted"
+                          )}
+                        >
+                          {pageNumber}
+                        </button>
+                      );
+                    }
+                  )}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+                    aria-label="Halaman aktivitas berikutnya"
+                  >
+                    <span>Berikutnya</span>
+                    <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  </Button>
+                </nav>
+              )}
+            </div>
+          </div>
         )}
       </section>
     </div>

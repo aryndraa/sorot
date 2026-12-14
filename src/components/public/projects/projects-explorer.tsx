@@ -21,6 +21,7 @@ import {
   type PublicProjectsFilter,
 } from "@/services/public/project.service";
 import { BudgetRangeSlider } from "@/components/public/budget-range-slider";
+import { PublicFilterDropdown } from "@/components/public/filter-dropdown";
 import { PublicProjectCard } from "@/components/public/projects/public-project-card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -50,9 +51,6 @@ interface ProjectsExplorerProps {
     >
   >;
 }
-
-const SELECT_CLASSES =
-  "h-9 w-full appearance-none rounded-xl border border-border bg-card px-3 pr-8 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function ProjectsExplorer({
   projects,
@@ -317,28 +315,20 @@ export function ProjectsExplorer({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <div className="relative flex-1 sm:w-48 sm:flex-none">
-                    <select
-                      id="project-sort"
-                      aria-label="Urutkan proyek"
-                      value={sort}
-                      onChange={(event) =>
-                        updateFilter({ sort: event.target.value as ProjectSortOption })
-                      }
-                      className={SELECT_CLASSES}
-                    >
-                      {SORT_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          Urutkan: {option.label}
-                        </option>
-                      ))}
-                    </select>
-                    <SlidersHorizontal
-                      className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </div>
+                  <PublicFilterDropdown
+                    id="project-sort"
+                    ariaLabel="Urutkan proyek"
+                    value={sort}
+                    defaultValue="newest"
+                    prefixLabel="Urutkan:"
+                    icon={<SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                    options={SORT_OPTIONS}
+                    onChange={(nextSort) =>
+                      updateFilter({ sort: nextSort as ProjectSortOption })
+                    }
+                    className="flex-1 sm:w-56 sm:flex-none"
+                    align="right"
+                  />
 
                   <p className="hidden shrink-0 text-xs text-muted-foreground tabular-nums md:block">
                     <span className="font-semibold text-foreground">{visibleProjects.length}</span>/
@@ -362,56 +352,41 @@ export function ProjectsExplorer({
 
               {/* Row 2: 4 Compact Filters */}
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <div>
-                  <select
-                    id="filter-status"
-                    aria-label="Filter status proyek"
-                    value={status}
-                    onChange={(event) => updateFilter({ status: event.target.value })}
-                    className={SELECT_CLASSES}
-                  >
-                    <option value="all">Semua Status</option>
-                    {STATUS_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <PublicFilterDropdown
+                  id="filter-status"
+                  ariaLabel="Filter status proyek"
+                  value={status}
+                  defaultValue="all"
+                  options={[
+                    { value: "all", label: "Semua Status" },
+                    ...STATUS_OPTIONS,
+                  ]}
+                  onChange={(nextStatus) => updateFilter({ status: nextStatus })}
+                />
 
-                <div>
-                  <select
-                    id="filter-category"
-                    aria-label="Filter kategori proyek"
-                    value={category}
-                    onChange={(event) => updateFilter({ category: event.target.value })}
-                    className={SELECT_CLASSES}
-                  >
-                    <option value="all">Semua Kategori</option>
-                    {categoryOptions.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <PublicFilterDropdown
+                  id="filter-category"
+                  ariaLabel="Filter kategori proyek"
+                  value={category}
+                  defaultValue="all"
+                  options={[
+                    { value: "all", label: "Semua Kategori" },
+                    ...categoryOptions.map((item) => ({ value: item, label: item })),
+                  ]}
+                  onChange={(nextCategory) => updateFilter({ category: nextCategory })}
+                />
 
-                <div>
-                  <select
-                    id="filter-region"
-                    aria-label="Filter wilayah proyek"
-                    value={region}
-                    onChange={(event) => updateFilter({ region: event.target.value })}
-                    className={SELECT_CLASSES}
-                  >
-                    <option value="all">Semua Wilayah Bali</option>
-                    {regionOptions.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <PublicFilterDropdown
+                  id="filter-region"
+                  ariaLabel="Filter wilayah proyek"
+                  value={region}
+                  defaultValue="all"
+                  options={[
+                    { value: "all", label: "Semua Wilayah Bali" },
+                    ...regionOptions.map((item) => ({ value: item, label: item })),
+                  ]}
+                  onChange={(nextRegion) => updateFilter({ region: nextRegion })}
+                />
 
                 <div>
                   <BudgetRangeSlider

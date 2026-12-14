@@ -53,34 +53,21 @@ export function PublicProjectCard({ project }: PublicProjectCardProps) {
       {/* Bottom white floating sub-container */}
       <div className="mt-2.5 flex flex-1 flex-col justify-between space-y-3.5 rounded-2xl bg-card p-4">
         <div className="space-y-2.5">
-          {/* Agency & Project Code */}
-          <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-            <span className="truncate font-medium">{project.agency}</span>
-            <span className="shrink-0 font-mono tabular-nums">{project.code}</span>
+          {/* Category & Region above Title */}
+          <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+            <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+              {project.category}
+            </span>
+            <span className="inline-flex min-w-0 items-center gap-1 text-[11px]">
+              <MapPin className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span className="truncate">{project.region}</span>
+            </span>
           </div>
 
           {/* Project Name */}
           <h3 className="line-clamp-2 font-heading text-base font-bold leading-snug text-foreground transition-colors group-hover:text-primary">
             {project.name}
           </h3>
-
-          {/* Category & Region */}
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-            <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-foreground">
-              {project.category}
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px]">
-              <MapPin className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span className="truncate">{project.region}</span>
-            </span>
-          </div>
-
-          {/* Short Description */}
-          {project.description && (
-            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-              {project.description}
-            </p>
-          )}
 
           {/* Progress Bar strictly from projects.progress + Target End Date */}
           <div className="space-y-1.5 pt-0.5">

@@ -1,6 +1,6 @@
 import type { ProjectStatus, PublicProjectSummary } from "@/types/project.types";
 
-export const PROJECTS_BATCH_SIZE = 8;
+export const PROJECTS_BATCH_SIZE = 12;
 
 export type ProjectSortOption =
   | "newest"

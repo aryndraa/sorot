@@ -23,9 +23,9 @@ export default function PublicProjectsLoading() {
       {/* Compact Sticky Filter Bar Skeleton */}
       <Skeleton className="h-28 w-full rounded-2xl" />
 
-      {/* 8 Project Card Skeletons (Initial Batch) */}
+      {/* 12 Project Card Skeletons (Initial Batch) */}
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 8 }).map((_, index) => (
+        {Array.from({ length: 12 }).map((_, index) => (
           <div key={index} className="rounded-3xl bg-muted p-2.5">
             <Skeleton className="aspect-[16/10] w-full rounded-2xl bg-card" />
             <div className="mt-2.5 space-y-3 rounded-2xl bg-card p-4">

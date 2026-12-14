@@ -673,15 +673,13 @@ export function BaliBudgetMap({
       {/* Cartographic 2D background + smooth vector transitions respecting prefers-reduced-motion */}
       <style>{`
         .sorot-budget-map.leaflet-container {
-          background-color: #DCE6F1;
+          background-color: #AAD3DF;
           background-image:
-            radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.42) 0%, rgba(196, 212, 229, 0.35) 100%),
-            radial-gradient(rgba(15, 23, 42, 0.085) 1px, transparent 1px);
-          background-size: 100% 100%, 22px 22px;
+            radial-gradient(circle at 50% 45%, rgba(188, 224, 234, 0.55) 0%, rgba(154, 202, 217, 0.45) 100%);
           font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
         }
         .sorot-budget-map .leaflet-island-shadow-pane {
-          filter: drop-shadow(0 12px 20px rgba(15, 23, 42, 0.14));
+          filter: drop-shadow(0 12px 22px rgba(15, 42, 66, 0.16));
         }
         .sorot-budget-map path.leaflet-interactive,
         .sorot-budget-map path.sorot-vector-path {
@@ -739,7 +737,7 @@ export function BaliBudgetMap({
               renderer={svgRenderer}
               interactive={false}
               pathOptions={{
-                fillColor: "#CBD5E1",
+                fillColor: "#8DBCCB",
                 fillOpacity: 1,
                 stroke: false,
               }}
@@ -850,41 +848,75 @@ export function BaliBudgetMap({
           })}
         </Pane>
 
-        {/* Layer 3: Hover Highlight Border Above Neighbor Fills (prevents half-cut strokes) */}
+        {/* Layer 3: Soft Premium Hover Highlight Border Above Neighbor Fills */}
         <Pane name="hover-outline-pane" style={{ zIndex: 428, pointerEvents: "none" }}>
           {hoveredRegencyShape && (
-            <Polygon
-              key={`hover-reg-${hoveredRegencyShape.feature.properties.code}`}
-              positions={hoveredRegencyShape.positions}
-              renderer={svgRenderer}
-              interactive={false}
-              pathOptions={{
-                className: "sorot-vector-path",
-                fill: false,
-                color: "#0D0D0F",
-                weight: 2.3,
-                opacity: 0.88,
-                lineJoin: "round",
-                lineCap: "round",
-              }}
-            />
+            <>
+              <Polygon
+                key={`hover-reg-halo-${hoveredRegencyShape.feature.properties.code}`}
+                positions={hoveredRegencyShape.positions}
+                renderer={svgRenderer}
+                interactive={false}
+                pathOptions={{
+                  className: "sorot-vector-path",
+                  fill: false,
+                  color: "#FFFFFF",
+                  weight: 4.2,
+                  opacity: 0.55,
+                  lineJoin: "round",
+                  lineCap: "round",
+                }}
+              />
+              <Polygon
+                key={`hover-reg-${hoveredRegencyShape.feature.properties.code}`}
+                positions={hoveredRegencyShape.positions}
+                renderer={svgRenderer}
+                interactive={false}
+                pathOptions={{
+                  className: "sorot-vector-path",
+                  fill: false,
+                  color: "#0F172A",
+                  weight: 1.6,
+                  opacity: 0.62,
+                  lineJoin: "round",
+                  lineCap: "round",
+                }}
+              />
+            </>
           )}
           {hoveredDistrictShape && areDistrictsVisible && (
-            <Polygon
-              key={`hover-dist-${hoveredDistrictShape.feature.properties.code}`}
-              positions={hoveredDistrictShape.positions}
-              renderer={svgRenderer}
-              interactive={false}
-              pathOptions={{
-                className: "sorot-vector-path",
-                fill: false,
-                color: "#0D0D0F",
-                weight: 2.3,
-                opacity: 0.92,
-                lineJoin: "round",
-                lineCap: "round",
-              }}
-            />
+            <>
+              <Polygon
+                key={`hover-dist-halo-${hoveredDistrictShape.feature.properties.code}`}
+                positions={hoveredDistrictShape.positions}
+                renderer={svgRenderer}
+                interactive={false}
+                pathOptions={{
+                  className: "sorot-vector-path",
+                  fill: false,
+                  color: "#FFFFFF",
+                  weight: 4,
+                  opacity: 0.58,
+                  lineJoin: "round",
+                  lineCap: "round",
+                }}
+              />
+              <Polygon
+                key={`hover-dist-${hoveredDistrictShape.feature.properties.code}`}
+                positions={hoveredDistrictShape.positions}
+                renderer={svgRenderer}
+                interactive={false}
+                pathOptions={{
+                  className: "sorot-vector-path",
+                  fill: false,
+                  color: "#0F172A",
+                  weight: 1.55,
+                  opacity: 0.65,
+                  lineJoin: "round",
+                  lineCap: "round",
+                }}
+              />
+            </>
           )}
         </Pane>
 
