@@ -11,3 +11,17 @@ export const REPORT_STATUS_LABELS: Record<ReportStatus, string> = {
   resolved: "Selesai",
   rejected: "Ditolak",
 };
+
+export const REPORT_MODERATION_LABELS: Record<ReportModerationStatus, string> = {
+  pending: "Menunggu Moderasi",
+  approved: "Disetujui",
+  flagged: "Ditandai",
+  hidden: "Disembunyikan",
+};
+
+export const REPORT_PRIORITY_LABELS: Record<ReportPriority, string> = {
+  low: "Rendah",
+  medium: "Sedang",
+  high: "Tinggi",
+  critical: "Kritis",
+};

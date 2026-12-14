@@ -124,7 +124,7 @@ export interface GovernmentAgencyProfile {
   name: string;
   shortName: string;
   email: string;
-  status: "verified";
+  status: "pending" | "verified" | "rejected" | "suspended";
   officerName: string;
   officerTitle: string;
   address: string;
@@ -137,4 +137,6 @@ export interface GovernmentDemoStore {
   projects: GovernmentProject[];
   reports: GovernmentReport[];
   feedbacks: GovernmentFeedback[];
+  availableRegions?: string[];
+  availableCategories?: string[];
 }

@@ -91,3 +91,16 @@ Implementasikan fungsi pure di `src/lib/helpers/project-risk.ts` agar konsisten 
 - **Government (`src/app/government/`, `src/app/api/government/`):** `/government/dashboard`, `/government/projects/*` (`create`, `[id]`, `edit`, `progress`, `budget`), `/government/reports/*`, `/government/feedbacks`, `/government/planned`, `/government/profile`, `/government/settings`
 - **Admin (`src/app/admin/`, `src/app/api/admin/`):** `/admin/dashboard`, `/admin/agencies/*`, `/admin/users/*`, `/admin/projects/*`, `/admin/reports/*`, `/admin/oversight`, `/admin/regions`, `/admin/categories`, `/admin/activity-logs`, `/admin/settings`
 - **AI (`src/app/api/ai/`):** `/api/ai/public-assistant`, `/api/ai/report-assistant` (wajib fallback NFR-12)
+
+
+---
+
+## Aturan Sinkronisasi Antar-Panel
+
+1. **Moderasi Laporan → Panel Government:** Laporan dengan `moderation_status = 'hidden'` disembunyikan dari daftar `/government/reports` dan hitungan badge sidebar. Laporan `flagged` dan `pending` tetap tampil dengan label moderasi masing-masing. Admin hanya mengubah `moderation_status` (+ `updated_at`), tidak pernah mengubah `status` atau `priority`.
+2. **Penangguhan Instansi → Panel Government & Public:** Sidebar Government membaca `agencies.status` asli dari database. Jika status bukan `verified`, Panel Government menampilkan banner peringatan penangguhan dan RLS `is_verified_agency_staff()` memblokir penulisan. Di Public (`0005_admin_sync_policies.sql`), policy `agencies_public_select_verified` mengizinkan `SELECT` untuk `status IN ('verified', 'suspended')` agar nama instansi proyek tetap tampil.
+3. **Penangguhan Pengguna → Autentikasi:** `signInWithEmail` di `src/services/auth/auth.service.ts` menolak login akun `status = 'suspended'` untuk seluruh peran (`citizen`, `government`, `admin`).
+4. **Master Data → Government & Public:** Pilihan wilayah (`regions` tipe `regency`/`city`) dan kategori (`project_categories`) dibaca dinamis dari Supabase, dengan konstanta `BALI_REGIONS`/`PROJECT_CATEGORIES` hanya sebagai cadangan offline.
+5. **Rumus Risiko Tunggal:** Admin, Government, dan Public wajib memakai `calculateProjectRisk` (`src/lib/helpers/project-risk.ts`).
+6. **Batas Read-Only Admin:** Admin tidak mengubah `projects`, `project_updates`, `project_media`, atau `budget_data`.
+7. **Standar Nama Aksi `activity_logs`:** `verify_agency`, `reject_agency`, `suspend_agency`, `reactivate_agency`, `moderate_report`, `delete_feedback`, `suspend_user`, `activate_user`, `assign_government_role`, `revoke_government_role`, `create_region`, `update_region`, `delete_region`, `create_category`, `update_category`, `delete_category`, `update_setting`, serta aksi instansi (`create_project`, `update_project`, `update_progress`, `update_budget`, `update_report_status`, `reply_feedback`, `update_agency_profile`).

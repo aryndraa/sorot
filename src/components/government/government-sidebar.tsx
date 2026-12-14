@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  BadgeCheck,
   Building2,
   CalendarClock,
   Database,
@@ -20,6 +19,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { AgencyStatusBadge } from "@/components/shared/status-badge";
 import { resetGovernmentDemoData } from "@/services/government/government-demo.service";
 import { signOutGovernmentSession } from "@/services/government/government.service";
 import { notifyGovernment } from "@/services/government/government-toast";
@@ -54,7 +54,9 @@ export function GovernmentSidebar({
 
   const pendingReportsCount = store
     ? store.reports.filter(
-        (report) => report.status === "received" || report.status === "verified"
+        (report) =>
+          report.moderationStatus !== "hidden" &&
+          (report.status === "received" || report.status === "verified")
       ).length
     : 0;
 
@@ -187,10 +189,10 @@ export function GovernmentSidebar({
             </div>
           </div>
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
-              <BadgeCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Terverifikasi</span>
-            </span>
+            <AgencyStatusBadge
+              status={store?.agency.status ?? "verified"}
+              className="text-[11px]"
+            />
             {isLiveSupabase && (
               <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-zinc-700">
                 <Database className="h-3 w-3 text-emerald-600" strokeWidth={1.75} aria-hidden="true" />

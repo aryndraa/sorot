@@ -21,6 +21,7 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useGovernmentData } from "@/services/government/use-government-demo";
 import {
   BALI_REGIONS,
   PROJECT_CATEGORIES,
@@ -70,6 +71,15 @@ interface ProjectFormInnerProps {
 
 function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
   const router = useRouter();
+  const { store } = useGovernmentData();
+  const categoryOptions =
+    store?.availableCategories && store.availableCategories.length > 0
+      ? store.availableCategories
+      : [...PROJECT_CATEGORIES];
+  const regionOptions =
+    store?.availableRegions && store.availableRegions.length > 0
+      ? store.availableRegions
+      : [...BALI_REGIONS];
   const [submitMessage, setSubmitMessage] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [coverImageUrl, setCoverImageUrl] = useState<string>(
@@ -382,7 +392,7 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
               {...register("category")}
               className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             >
-              {PROJECT_CATEGORIES.map((category) => (
+              {categoryOptions.map((category) => (
                 <option key={category} value={category}>
                   {category}
                 </option>
@@ -416,7 +426,7 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
               {...register("region")}
               className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             >
-              {BALI_REGIONS.map((region) => (
+              {regionOptions.map((region) => (
                 <option key={region} value={region}>
                   {region}
                 </option>

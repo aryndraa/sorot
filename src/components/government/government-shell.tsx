@@ -92,6 +92,7 @@ export function GovernmentShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const {
+    store,
     isLoading,
     isRefreshing,
     isLiveSupabase,
@@ -191,6 +192,18 @@ export function GovernmentShell({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
         </header>
+
+        {/* Agency Suspended / Unverified Banner */}
+        {store && store.agency.status !== "verified" && (
+          <div className="border-b border-red-200 bg-red-50 px-4 py-2.5 sm:px-6">
+            <div className="mx-auto flex max-w-[1280px] items-center gap-2 text-xs font-medium text-red-800">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} />
+              <span>
+                Instansi Anda sedang ditangguhkan / belum terverifikasi. Perubahan data dinonaktifkan sementara.
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Connection / Error Notice Banner */}
         {(error || (!isLoading && !isLiveSupabase && notice)) && (

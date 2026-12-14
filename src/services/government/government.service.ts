@@ -495,6 +495,7 @@ export async function fetchGovernmentStoreData(): Promise<GovernmentFetchResult>
           .from("reports")
           .select("*")
           .in("project_id", projectIds)
+          .neq("moderation_status", "hidden")
           .order("created_at", { ascending: false }),
         ctx.supabase
           .from("feedbacks")
@@ -564,7 +565,7 @@ export async function fetchGovernmentStoreData(): Promise<GovernmentFetchResult>
       name: agencyRow.name,
       shortName: agencyRow.short_name || agencyRow.name,
       email: agencyRow.email,
-      status: "verified",
+      status: agencyRow.status,
       officerName: agencyRow.officer_name || ctx.officerName,
       officerTitle:
         agencyRow.officer_title || "Pejabat Pembuat Komitmen (PPK) Infrastruktur",
@@ -750,12 +751,25 @@ export async function fetchGovernmentStoreData(): Promise<GovernmentFetchResult>
       };
     });
 
+    const availableRegions = Array.from(
+      new Set(
+        Array.from(lookups.regionsById.values()).filter(
+          (name) => name.startsWith("Kabupaten ") || name.startsWith("Kota ")
+        )
+      )
+    ).sort();
+    const availableCategories = Array.from(
+      new Set(Array.from(lookups.categoriesById.values()))
+    ).sort();
+
     return {
       store: {
         agency: agencyProfile,
         projects,
         reports,
         feedbacks,
+        availableRegions: availableRegions.length > 0 ? availableRegions : undefined,
+        availableCategories: availableCategories.length > 0 ? availableCategories : undefined,
       },
       isLiveSupabase: true,
       sessionEmail: ctx.email,
