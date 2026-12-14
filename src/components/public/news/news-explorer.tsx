@@ -24,6 +24,8 @@ import {
   type NewsRegion,
   type PublicNewsArticle,
 } from "@/services/public/news.types";
+import { CompactFloatingFilterBar } from "@/components/public/compact-floating-filter-bar";
+import { PublicFilterDropdown } from "@/components/public/filter-dropdown";
 import { FeaturedNewsCard } from "@/components/public/news/featured-news-card";
 import { NewsCard } from "@/components/public/news/news-card";
 import { Button } from "@/components/ui/button";
@@ -123,6 +125,7 @@ export function NewsExplorer({
   };
 
   const hasActiveFilter = query.trim() !== "" || category !== "all" || region !== "all";
+  const activeFilterCount = [category !== "all", region !== "all"].filter(Boolean).length;
 
   const paginated = React.useMemo(
     () =>
@@ -184,11 +187,11 @@ export function NewsExplorer({
         </section>
       )}
 
-      {/* D. Sticky Search and Filters */}
+      {/* D. In-Flow Search and Filters + Compact Floating Bar */}
       <section
         ref={listSectionRef}
         aria-label="Pencarian dan filter berita"
-        className="scroll-mt-20 sticky top-16 z-40 -mx-4 border-b border-border/80 bg-background/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+        className="scroll-mt-20"
       >
         <div className="space-y-2.5 rounded-2xl bg-muted p-3 md:p-3.5">
           {/* Top Row: Keyword Search + Region Select */}
@@ -219,28 +222,23 @@ export function NewsExplorer({
               )}
             </div>
 
-            <div className="relative sm:w-56">
-              <MapPin
-                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <select
-                aria-label="Filter wilayah kabupaten atau kota"
-                value={region}
-                onChange={(event) =>
-                  updateFilter({ region: event.target.value as NewsRegion | "all" })
-                }
-                className="h-9 w-full appearance-none rounded-xl border border-border bg-card pr-8 pl-8 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <option value="all">Semua Wilayah</option>
-                {NEWS_REGIONS.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <PublicFilterDropdown
+              id="news-filter-region"
+              ariaLabel="Filter wilayah kabupaten atau kota"
+              value={region}
+              defaultValue="all"
+              icon={<MapPin className="h-3.5 w-3.5" strokeWidth={1.75} />}
+              options={[
+                { value: "all", label: "Semua Wilayah" },
+                ...NEWS_REGIONS.map((item) => ({ value: item, label: item })),
+              ]}
+              onChange={(nextRegion) =>
+                updateFilter({ region: nextRegion as NewsRegion | "all" })
+              }
+              className="sm:w-56"
+              triggerClassName="bg-card"
+              align="right"
+            />
           </div>
 
           {/* Bottom Row: Category Pills + Count & Reset */}
@@ -300,6 +298,72 @@ export function NewsExplorer({
           </div>
         </div>
       </section>
+
+      <CompactFloatingFilterBar
+        targetRef={listSectionRef}
+        query={query}
+        onQueryChange={(nextQ) => updateFilter({ q: nextQ })}
+        searchPlaceholder="Cari judul berita atau kata kunci..."
+        searchAriaLabel="Cari berita pembangunan"
+        activeFilterCount={activeFilterCount}
+        hasAnyFilter={hasActiveFilter}
+        onResetFilters={handleResetFilters}
+        summaryText={
+          paginated.totalItems === 0 ? (
+            "0 berita ditemukan"
+          ) : (
+            <>
+              Menampilkan <strong className="text-foreground">{startItem}</strong>–
+              <strong className="text-foreground">{endItem}</strong> dari{" "}
+              <strong className="text-foreground">{paginated.totalItems}</strong> berita
+            </>
+          )
+        }
+        renderPopoverFilters={() => (
+          <div className="space-y-2.5">
+            <PublicFilterDropdown
+              id="floating-news-filter-region"
+              ariaLabel="Filter wilayah kabupaten atau kota"
+              value={region}
+              defaultValue="all"
+              icon={<MapPin className="h-3.5 w-3.5" strokeWidth={1.75} />}
+              options={[
+                { value: "all", label: "Semua Wilayah" },
+                ...NEWS_REGIONS.map((item) => ({ value: item, label: item })),
+              ]}
+              onChange={(nextRegion) =>
+                updateFilter({ region: nextRegion as NewsRegion | "all" })
+              }
+            />
+
+            <div
+              role="group"
+              aria-label="Filter kategori berita"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {CATEGORY_FILTER_OPTIONS.map((option) => {
+                const isSelected = category === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => updateFilter({ category: option.value })}
+                    className={cn(
+                      "rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isSelected
+                        ? "bg-foreground text-background"
+                        : "border border-border bg-background text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      />
 
       {/* C. Latest News Grid or Empty State */}
       <section aria-label="Daftar berita pembangunan terbaru" className="space-y-6">

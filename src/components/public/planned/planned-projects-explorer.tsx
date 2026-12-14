@@ -25,6 +25,7 @@ import {
 } from "@/services/public/planned.service";
 import { getBudgetBounds, PROJECTS_BATCH_SIZE } from "@/services/public/project.service";
 import { BudgetRangeSlider } from "@/components/public/budget-range-slider";
+import { CompactFloatingFilterBar } from "@/components/public/compact-floating-filter-bar";
 import { PublicFilterDropdown } from "@/components/public/filter-dropdown";
 import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -69,6 +70,7 @@ export function PlannedProjectsExplorer({
   const [isLoadingMore, setIsLoadingMore] = React.useState(false);
 
   const sentinelRef = React.useRef<HTMLDivElement | null>(null);
+  const mainFilterRef = React.useRef<HTMLElement | null>(null);
   const isLoadingMoreRef = React.useRef(false);
   const loadingTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -224,6 +226,14 @@ export function PlannedProjectsExplorer({
     minBudget !== null ||
     maxBudget !== null;
 
+  const activeFilterCount = [
+    year !== "all",
+    region !== "all",
+    category !== "all",
+    minBudget !== null || maxBudget !== null,
+    sort !== "newest",
+  ].filter(Boolean).length;
+
   const budgetYearsLabel =
     result.summary.budgetYears.length > 0
       ? result.summary.budgetYears.join(", ")
@@ -285,13 +295,14 @@ export function PlannedProjectsExplorer({
         </div>
       </section>
 
-      {/* C. Sticky Search & Dynamic Filters */}
+      {/* C. In-Flow Search & Dynamic Filters + Compact Floating Bar */}
       {projects.length > 0 && (
-        <section
-          aria-label="Pencarian dan filter rencana proyek"
-          className="sticky top-16 z-40 -mx-4 border-b border-border/80 bg-background/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
-        >
-          <div className="rounded-2xl bg-muted p-3 md:p-3.5">
+        <>
+          <section
+            ref={mainFilterRef}
+            aria-label="Pencarian dan filter rencana proyek"
+            className="rounded-2xl bg-muted p-3 md:p-3.5"
+          >
             <div className="space-y-2.5">
               {/* Row 1: Search, Sort & Counter */}
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -413,8 +424,94 @@ export function PlannedProjectsExplorer({
                 </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+
+          <CompactFloatingFilterBar
+            targetRef={mainFilterRef}
+            query={query}
+            onQueryChange={(nextQ) => updateFilter({ q: nextQ })}
+            searchPlaceholder="Cari rencana proyek, kode, atau wilayah..."
+            searchAriaLabel="Cari rencana proyek"
+            activeFilterCount={activeFilterCount}
+            hasAnyFilter={hasActiveFilters || sort !== "newest"}
+            onResetFilters={handleResetFilters}
+            summaryText={
+              <>
+                Menampilkan <strong className="text-foreground">{visiblePlanned.length}</strong> dari{" "}
+                <strong className="text-foreground">{totalFilteredPlanned}</strong> rencana
+              </>
+            }
+            renderPopoverFilters={() => (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <PublicFilterDropdown
+                    id="floating-planned-sort"
+                    ariaLabel="Urutkan rencana proyek"
+                    value={sort}
+                    defaultValue="newest"
+                    prefixLabel="Urutkan:"
+                    icon={<SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                    options={SORT_OPTIONS}
+                    onChange={(nextSort) =>
+                      updateFilter({ sort: nextSort as PlannedSortOption })
+                    }
+                  />
+
+                  <PublicFilterDropdown
+                    id="floating-planned-year"
+                    ariaLabel="Filter tahun anggaran"
+                    value={year}
+                    defaultValue="all"
+                    options={[
+                      { value: "all", label: "Semua Tahun" },
+                      ...filterOptions.years.map((yr) => ({
+                        value: String(yr),
+                        label: `TA ${yr}`,
+                      })),
+                    ]}
+                    onChange={(nextYear) => updateFilter({ year: nextYear })}
+                  />
+
+                  <PublicFilterDropdown
+                    id="floating-planned-region"
+                    ariaLabel="Filter wilayah rencana proyek"
+                    value={region}
+                    defaultValue="all"
+                    options={[
+                      { value: "all", label: "Semua Wilayah" },
+                      ...filterOptions.regions.map((item) => ({ value: item, label: item })),
+                    ]}
+                    onChange={(nextRegion) => updateFilter({ region: nextRegion })}
+                  />
+
+                  <PublicFilterDropdown
+                    id="floating-planned-category"
+                    ariaLabel="Filter kategori rencana proyek"
+                    value={category}
+                    defaultValue="all"
+                    options={[
+                      { value: "all", label: "Semua Kategori" },
+                      ...filterOptions.categories.map((item) => ({ value: item, label: item })),
+                    ]}
+                    onChange={(nextCategory) => updateFilter({ category: nextCategory })}
+                  />
+                </div>
+
+                <BudgetRangeSlider
+                  idPrefix="floating-planned-budget"
+                  minBound={budgetBounds.minBound}
+                  maxBound={budgetBounds.maxBound}
+                  step={budgetBounds.step}
+                  minValue={minBudget}
+                  maxValue={maxBudget}
+                  onChange={({ minBudget: nextMin, maxBudget: nextMax }) =>
+                    updateFilter({ minBudget: nextMin, maxBudget: nextMax })
+                  }
+                />
+              </div>
+            )}
+          />
+        </>
       )}
 
       {/* D. Planned Project List or Empty States */}
