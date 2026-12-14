@@ -3,7 +3,7 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { AlertCircle, ArrowUpRight, MapPinOff } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { BALI_REGIONS } from "@/lib/constants/project-status";
@@ -27,9 +27,13 @@ const ProjectMap = dynamic(
 
 interface BaliMapPreviewProps {
   projects: PublicProjectSummary[];
+  errorMessage?: string | null;
 }
 
-export function BaliMapPreview({ projects }: BaliMapPreviewProps) {
+export function BaliMapPreview({
+  projects,
+  errorMessage = null,
+}: BaliMapPreviewProps) {
   const prefersReducedMotion = useReducedMotion();
   const [selectedRegion, setSelectedRegion] = React.useState<string>("all");
 
@@ -129,28 +133,54 @@ export function BaliMapPreview({ projects }: BaliMapPreviewProps) {
           })}
         </div>
 
-        <div className="relative h-[380px] w-full overflow-hidden rounded-2xl bg-card md:h-[440px]">
-          <ProjectMap projects={filteredProjects} selectedRegion={selectedRegion} />
-
-          <div className="pointer-events-auto absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border border-border bg-card p-3 text-xs text-muted-foreground shadow-sm">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-foreground" aria-hidden="true" />
-              <span>Berjalan</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-600" aria-hidden="true" />
-              <span>Selesai</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
-              <span>Terlambat / Berisiko</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-zinc-500" aria-hidden="true" />
-              <span>Direncanakan</span>
-            </span>
+        {errorMessage ? (
+          <div
+            role="alert"
+            className="flex h-[380px] w-full flex-col items-center justify-center gap-3 rounded-2xl border border-red-200 bg-red-50/70 px-6 text-center md:h-[440px]"
+          >
+            <AlertCircle className="h-6 w-6 text-primary" strokeWidth={1.75} aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-red-900">Gagal memuat peta proyek Bali</p>
+              <p className="text-xs text-red-800">{errorMessage}</p>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="relative h-[380px] w-full overflow-hidden rounded-2xl bg-card md:h-[440px]">
+            <ProjectMap projects={filteredProjects} selectedRegion={selectedRegion} />
+
+            {filteredProjects.length === 0 && (
+              <div className="pointer-events-none absolute inset-x-4 top-4 z-[400] flex justify-center">
+                <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card/95 px-3.5 py-1.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-sm">
+                  <MapPinOff className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+                  <span>
+                    {projects.length === 0
+                      ? "Belum ada proyek berkoordinat valid di database."
+                      : "Belum ada proyek berkoordinat valid pada wilayah ini."}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="pointer-events-auto absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border border-border bg-card p-3 text-xs text-muted-foreground shadow-sm">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-foreground" aria-hidden="true" />
+                <span>Berjalan</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-emerald-600" aria-hidden="true" />
+                <span>Selesai</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
+                <span>Terlambat / Berisiko</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-zinc-500" aria-hidden="true" />
+                <span>Direncanakan</span>
+              </span>
+            </div>
+          </div>
+        )}
       </Reveal>
     </section>
   );

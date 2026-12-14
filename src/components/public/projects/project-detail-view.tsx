@@ -19,6 +19,10 @@ import {
 import { cn } from "@/lib/utils";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
+  getCurrentCitizenProfile,
+  subscribeToAuthChanges,
+} from "@/services/auth/auth.service";
+import {
   formatCurrencyCompact,
   formatPercentage,
 } from "@/lib/helpers/format-currency";
@@ -35,7 +39,7 @@ import {
   type GiveFeedbackSubmitResult,
 } from "@/components/shared/give-feedback-bottom-sheet";
 import { ProjectStatusBadge, RiskLevelBadge } from "@/components/shared/status-badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 
 type DetailTab = "overview" | "budget" | "timeline" | "feedback";
 
@@ -94,17 +98,20 @@ interface ProjectDetailViewProps {
   detail: LiveProjectDetailData;
   isAuthenticated?: boolean;
   initialOpenFeedback?: boolean;
+  initialOpenReport?: boolean;
 }
 
 export function ProjectDetailView({
   detail,
   isAuthenticated = false,
   initialOpenFeedback = false,
+  initialOpenReport = false,
 }: ProjectDetailViewProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { project, availability, updates, media, feedbacks, relatedProjects, partialErrors } =
     detail;
+  const [isAuth, setIsAuth] = React.useState(isAuthenticated);
   const [activeTab, setActiveTab] = React.useState<DetailTab>("overview");
   const [isFeedbackSheetOpen, setIsFeedbackSheetOpen] = React.useState(
     Boolean(isAuthenticated && initialOpenFeedback)
@@ -112,10 +119,39 @@ export function ProjectDetailView({
   const [feedbackToast, setFeedbackToast] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    if (isAuthenticated && initialOpenFeedback) {
+    let isMounted = true;
+    const syncAuth = async () => {
+      const profile = await getCurrentCitizenProfile();
+      if (!isMounted) return;
+      const hasSession = Boolean(profile);
+      setIsAuth(hasSession);
+      if (!hasSession) {
+        setIsFeedbackSheetOpen(false);
+      }
+    };
+
+    const unsubscribe = subscribeToAuthChanges(() => {
+      void syncAuth();
+    });
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (isAuth && initialOpenFeedback) {
       router.replace(pathname, { scroll: false });
     }
-  }, [initialOpenFeedback, isAuthenticated, pathname, router]);
+  }, [initialOpenFeedback, isAuth, pathname, router]);
+
+  React.useEffect(() => {
+    if (isAuth && initialOpenReport) {
+      router.replace(
+        `/user/reports/create?project=${encodeURIComponent(project.code)}`
+      );
+    }
+  }, [initialOpenReport, isAuth, project.code, router]);
 
   React.useEffect(() => {
     if (!feedbackToast) return;
@@ -124,12 +160,21 @@ export function ProjectDetailView({
   }, [feedbackToast]);
 
   const handleOpenFeedback = () => {
-    if (!isAuthenticated) {
+    if (!isAuth) {
       const nextUrl = `${pathname}?feedback=open`;
       router.push(`/login?next=${encodeURIComponent(nextUrl)}`);
       return;
     }
     setIsFeedbackSheetOpen(true);
+  };
+
+  const handleOpenCreateReport = () => {
+    if (!isAuth) {
+      const nextUrl = `${pathname}?report=open`;
+      router.push(`/login?next=${encodeURIComponent(nextUrl)}`);
+      return;
+    }
+    router.push(`/user/reports/create?project=${encodeURIComponent(project.code)}`);
   };
 
   const handleSubmitPublicFeedback = async (
@@ -389,9 +434,12 @@ export function ProjectDetailView({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Link
-              href="/user/reports/create"
-              className={buttonVariants({ variant: "default", size: "sm", className: "w-full group" })}
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={handleOpenCreateReport}
+              className="w-full group"
             >
               <span>Laporkan Kendala Proyek</span>
               <ArrowUpRight
@@ -399,7 +447,7 @@ export function ProjectDetailView({
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-            </Link>
+            </Button>
 
             <Button
               type="button"
@@ -517,7 +565,7 @@ export function ProjectDetailView({
         <section aria-label="Masukan warga" className="space-y-4">
           <div className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-muted/50 p-4 sm:flex-row sm:items-center">
             <p className="text-xs text-muted-foreground">
-              {isAuthenticated
+              {isAuth
                 ? "Sampaikan pertanyaan, saran, atau pendapat Anda terkait proyek ini secara langsung."
                 : "Ingin menyampaikan masukan atau pertanyaan mengenai proyek ini? Silakan masuk dengan akun warga."}
             </p>
@@ -529,7 +577,7 @@ export function ProjectDetailView({
               className="shrink-0"
             >
               <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>{isAuthenticated ? "Berikan Masukan" : "Masuk untuk Beri Masukan"}</span>
+              <span>{isAuth ? "Berikan Masukan" : "Masuk untuk Beri Masukan"}</span>
             </Button>
           </div>
 

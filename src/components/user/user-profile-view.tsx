@@ -1,21 +1,26 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import {
+  AlertCircle,
   Calendar,
   CheckCircle2,
   Eye,
   EyeOff,
   KeyRound,
+  Loader2,
   LogOut,
   Mail,
   MapPin,
   Pencil,
+  RotateCcw,
   User as UserIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { formatDateId } from "@/lib/helpers/format-date";
 import {
   changePasswordSchema,
@@ -23,6 +28,11 @@ import {
   type ChangePasswordInput,
   type UpdateProfileInput,
 } from "@/lib/validations/profile.schema";
+import {
+  signOutUser,
+  translateAuthError,
+  updatePassword,
+} from "@/services/auth/auth.service";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { UserProfileSummary } from "@/types/report.types";
@@ -36,14 +46,25 @@ function computeInitials(name: string): string {
 
 interface UserProfileViewProps {
   initialProfile: UserProfileSummary;
+  loadError?: string | null;
 }
 
-export function UserProfileView({ initialProfile }: UserProfileViewProps) {
+export function UserProfileView({
+  initialProfile,
+  loadError = null,
+}: UserProfileViewProps) {
+  const router = useRouter();
   const [profile, setProfile] = React.useState<UserProfileSummary>(initialProfile);
   const [isEditingProfile, setIsEditingProfile] = React.useState(false);
+  const [isSavingProfile, setIsSavingProfile] = React.useState(false);
+  const [isChangingPassword, setIsChangingPassword] = React.useState(false);
+  const [isSigningOut, setIsSigningOut] = React.useState(false);
+
   const [profileFeedback, setProfileFeedback] = React.useState<string | null>(null);
+  const [profileError, setProfileError] = React.useState<string | null>(null);
   const [passwordFeedback, setPasswordFeedback] = React.useState<string | null>(null);
-  const [logoutFeedback, setLogoutFeedback] = React.useState<string | null>(null);
+  const [passwordError, setPasswordError] = React.useState<string | null>(null);
+  const [logoutError, setLogoutError] = React.useState<string | null>(null);
 
   const [showCurrentPassword, setShowCurrentPassword] = React.useState(false);
   const [showNewPassword, setShowNewPassword] = React.useState(false);
@@ -72,6 +93,7 @@ export function UserProfileView({ initialProfile }: UserProfileViewProps) {
       email: profile.email,
     });
     setProfileFeedback(null);
+    setProfileError(null);
     setIsEditingProfile(true);
   };
 
@@ -80,40 +102,152 @@ export function UserProfileView({ initialProfile }: UserProfileViewProps) {
       name: profile.name,
       email: profile.email,
     });
+    setProfileError(null);
     setIsEditingProfile(false);
   };
 
-  const onSaveProfile = (values: UpdateProfileInput) => {
-    setProfile((prev) => ({
-      ...prev,
-      name: values.name,
-      email: values.email,
-      initials: computeInitials(values.name),
-    }));
-    setIsEditingProfile(false);
-    setProfileFeedback(
-      "Perubahan informasi profil diterapkan pada tampilan lokal (simulasi sebelum integrasi backend Auth)."
-    );
+  const onSaveProfile = async (values: UpdateProfileInput) => {
+    if (isSavingProfile) return;
+    setProfileFeedback(null);
+    setProfileError(null);
+    setIsSavingProfile(true);
+
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        router.replace("/login?next=/user/profile");
+        return;
+      }
+
+      const trimmedName = values.name.trim();
+      const trimmedEmail = values.email.trim();
+      const isEmailChanged =
+        trimmedEmail.toLowerCase() !== profile.email.trim().toLowerCase();
+
+      const { error: dbError } = await supabase
+        .from("profiles")
+        .update({ full_name: trimmedName })
+        .eq("id", user.id);
+
+      if (dbError) {
+        console.error("[UserProfile] Failed to update profiles:", dbError.message);
+        setProfileError("Gagal menyimpan perubahan nama profil ke database.");
+        return;
+      }
+
+      const { error: metaError } = await supabase.auth.updateUser({
+        data: { full_name: trimmedName },
+      });
+
+      if (metaError) {
+        console.error("[UserProfile] Failed to update auth metadata:", metaError.message);
+      }
+
+      let emailNotice = "";
+      if (isEmailChanged) {
+        const { error: emailError } = await supabase.auth.updateUser({
+          email: trimmedEmail,
+        });
+        if (emailError) {
+          setProfileError(translateAuthError(emailError.message));
+          return;
+        }
+        emailNotice =
+          " Tautan konfirmasi perubahan email telah dikirim ke alamat email baru Anda.";
+      }
+
+      setProfile((prev) => ({
+        ...prev,
+        name: trimmedName,
+        initials: computeInitials(trimmedName),
+      }));
+      setIsEditingProfile(false);
+      setProfileFeedback(`Informasi profil berhasil diperbarui.${emailNotice}`);
+      router.refresh();
+    } catch (err) {
+      console.error("[UserProfile] Unexpected save error:", err);
+      setProfileError("Terjadi gangguan koneksi saat menyimpan profil.");
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
-  const onChangePassword = () => {
-    passwordForm.reset();
-    setPasswordFeedback(
-      "Validasi formulir password berhasil (simulasi antarmuka; perubahan password permanen akan aktif setelah integrasi Auth)."
-    );
+  const onChangePassword = async (values: ChangePasswordInput) => {
+    if (isChangingPassword) return;
+    setPasswordFeedback(null);
+    setPasswordError(null);
+    setIsChangingPassword(true);
+
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error: verifyError } = await supabase.auth.signInWithPassword({
+        email: profile.email,
+        password: values.currentPassword,
+      });
+
+      if (verifyError) {
+        setPasswordError("Password saat ini tidak sesuai.");
+        return;
+      }
+
+      const updateResult = await updatePassword(values.newPassword);
+      if (!updateResult.success) {
+        setPasswordError(updateResult.message);
+        return;
+      }
+
+      passwordForm.reset();
+      setPasswordFeedback("Password akun Anda berhasil diperbarui.");
+    } catch (err) {
+      console.error("[UserProfile] Unexpected password change error:", err);
+      setPasswordError("Terjadi gangguan koneksi saat mengubah password.");
+    } finally {
+      setIsChangingPassword(false);
+    }
   };
 
-  const handleLogoutClick = () => {
-    setLogoutFeedback(
-      "Simulasi keluar akun: sistem autentikasi backend belum terhubung, sehingga belum ada sesi server yang diakhiri."
-    );
+  const handleLogoutClick = async () => {
+    if (isSigningOut) return;
+    setLogoutError(null);
+    setIsSigningOut(true);
+
+    const result = await signOutUser();
+    if (!result.success) {
+      setLogoutError(result.message);
+      setIsSigningOut(false);
+      return;
+    }
+
+    router.replace("/");
+    router.refresh();
   };
 
-  const joinedLabel = profile.joinedAt ? formatDateId(profile.joinedAt) : "14 Agu 2026";
+  const joinedLabel = profile.joinedAt ? formatDateId(profile.joinedAt) : "Belum tersedia";
 
   return (
     <div className="space-y-8">
       {/* 1. Profile Header */}
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-red-200 bg-red-50/70 px-4 py-3.5 sm:flex-row sm:items-center"
+        >
+          <div className="flex items-center gap-2.5 text-xs text-red-800">
+            <AlertCircle className="h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} aria-hidden="true" />
+            <span className="font-medium">{loadError}</span>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => router.refresh()}>
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>Coba Muat Ulang</span>
+          </Button>
+        </div>
+      )}
+
       <header className="space-y-5">
         <div className="space-y-1">
           <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
@@ -181,6 +315,20 @@ export function UserProfileView({ initialProfile }: UserProfileViewProps) {
                 aria-hidden="true"
               />
               <p className="leading-relaxed">{profileFeedback}</p>
+            </div>
+          )}
+
+          {profileError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800"
+            >
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <p className="leading-relaxed">{profileError}</p>
             </div>
           )}
 
@@ -271,17 +419,30 @@ export function UserProfileView({ initialProfile }: UserProfileViewProps) {
                     </p>
                   )}
                   <p className="text-[11px] text-muted-foreground">
-                    Perubahan email pada tahap ini hanya memperbarui tampilan lokal tanpa mengubah
-                    email autentikasi.
+                    Jika email diubah, Supabase Auth akan mengirimkan tautan konfirmasi ke alamat
+                    email baru Anda.
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                <Button type="submit" variant="default" size="sm">
-                  Simpan
+                <Button type="submit" variant="default" size="sm" disabled={isSavingProfile}>
+                  {isSavingProfile ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <span>Simpan</span>
+                  )}
                 </Button>
-                <Button type="button" variant="outline" size="sm" onClick={handleCancelEdit}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isSavingProfile}
+                  onClick={handleCancelEdit}
+                >
                   Batal
                 </Button>
               </div>
@@ -307,6 +468,20 @@ export function UserProfileView({ initialProfile }: UserProfileViewProps) {
                 aria-hidden="true"
               />
               <p className="leading-relaxed">{passwordFeedback}</p>
+            </div>
+          )}
+
+          {passwordError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800"
+            >
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <p className="leading-relaxed">{passwordError}</p>
             </div>
           )}
 
@@ -436,8 +611,15 @@ export function UserProfileView({ initialProfile }: UserProfileViewProps) {
             </div>
 
             <div className="pt-1">
-              <Button type="submit" variant="dark" size="sm">
-                Ubah Password
+              <Button type="submit" variant="dark" size="sm" disabled={isChangingPassword}>
+                {isChangingPassword ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    <span>Memperbarui...</span>
+                  </>
+                ) : (
+                  <span>Ubah Password</span>
+                )}
               </Button>
             </div>
           </form>
@@ -454,8 +636,10 @@ export function UserProfileView({ initialProfile }: UserProfileViewProps) {
           <p className="text-xs text-muted-foreground">
             Keluar dari sesi Panel Warga pada perangkat ini.
           </p>
-          {logoutFeedback && (
-            <p className="pt-1 text-xs font-medium text-foreground">{logoutFeedback}</p>
+          {logoutError && (
+            <p role="alert" className="pt-1 text-xs font-medium text-destructive">
+              {logoutError}
+            </p>
           )}
         </div>
 
@@ -463,11 +647,21 @@ export function UserProfileView({ initialProfile }: UserProfileViewProps) {
           type="button"
           variant="outline"
           size="default"
+          disabled={isSigningOut}
           onClick={handleLogoutClick}
           className="shrink-0 self-start text-destructive hover:border-destructive/40 hover:bg-red-50 hover:text-destructive sm:self-auto"
         >
-          <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>Keluar</span>
+          {isSigningOut ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <span>Keluar...</span>
+            </>
+          ) : (
+            <>
+              <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Keluar</span>
+            </>
+          )}
         </Button>
       </section>
     </div>

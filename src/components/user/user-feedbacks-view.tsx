@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   Building2,
   Calendar,
   CheckCircle2,
@@ -17,15 +19,20 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { formatDateId } from "@/lib/helpers/format-date";
 import {
   computeUserFeedbackStats,
   filterUserFeedbacks,
-  MOCK_FEEDBACK_PROJECT_OPTIONS,
+  type FeedbackProjectOption,
   type UserFeedbackFilter,
   type UserFeedbackItem,
 } from "@/services/user/feedbacks.service";
-import { GiveFeedbackBottomSheet } from "@/components/user/give-feedback-bottom-sheet";
+import {
+  GiveFeedbackBottomSheet,
+  type GiveFeedbackSubmitPayload,
+  type GiveFeedbackSubmitResult,
+} from "@/components/shared/give-feedback-bottom-sheet";
 import { Button } from "@/components/ui/button";
 
 const FEEDBACKS_PAGE_SIZE = 5;
@@ -38,13 +45,18 @@ const FILTER_OPTIONS: { value: UserFeedbackFilter; label: string }[] = [
 
 interface UserFeedbacksViewProps {
   feedbacks: UserFeedbackItem[];
+  projectOptions: FeedbackProjectOption[];
   focusedFeedbackId?: string | null;
+  errorMessage?: string | null;
 }
 
 export function UserFeedbacksView({
   feedbacks,
+  projectOptions,
   focusedFeedbackId = null,
+  errorMessage = null,
 }: UserFeedbacksViewProps) {
+  const router = useRouter();
   const [statusFilter, setStatusFilter] = React.useState<UserFeedbackFilter>("all");
   const [isGiveFeedbackOpen, setIsGiveFeedbackOpen] = React.useState(false);
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
@@ -82,11 +94,56 @@ export function UserFeedbacksView({
     return () => clearTimeout(timer);
   }, [toastMessage]);
 
-  const handleSimulatedSubmit = (projectLabel: string) => {
-    setIsGiveFeedbackOpen(false);
-    setToastMessage(
-      `Simulasi pengiriman masukan berhasil untuk "${projectLabel}". Data belum disimpan permanen ke database.`
-    );
+  const handleSubmitFeedback = async (
+    payload: GiveFeedbackSubmitPayload
+  ): Promise<GiveFeedbackSubmitResult> => {
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        router.replace("/login?next=/user/feedbacks");
+        return {
+          ok: false,
+          errorMessage: "Sesi login Anda telah berakhir. Silakan masuk kembali.",
+        };
+      }
+
+      const { error: insertError } = await supabase.from("feedbacks").insert({
+        project_id: payload.projectId,
+        user_id: user.id,
+        content: payload.content,
+      });
+
+      if (insertError) {
+        console.error("[UserFeedbacks] Failed to insert feedback:", insertError.message);
+        const isRlsDenied = insertError.message.toLowerCase().includes("row-level security");
+        return {
+          ok: false,
+          errorMessage: isRlsDenied
+            ? "Masukan hanya dapat dikirim menggunakan akun warga aktif."
+            : "Gagal menyimpan masukan ke database. Silakan coba lagi.",
+        };
+      }
+
+      setIsGiveFeedbackOpen(false);
+      setPage(1);
+      setStatusFilter("all");
+      setToastMessage(
+        `Masukan Anda untuk "${payload.projectLabel}" berhasil dikirim dan tersimpan di database.`
+      );
+      router.refresh();
+      return { ok: true };
+    } catch (err) {
+      console.error("[UserFeedbacks] Unexpected submit error:", err);
+      return {
+        ok: false,
+        errorMessage: "Terjadi gangguan koneksi saat mengirim masukan.",
+      };
+    }
   };
 
   const stats = React.useMemo(() => computeUserFeedbackStats(feedbacks), [feedbacks]);
@@ -261,9 +318,28 @@ export function UserFeedbacksView({
         </p>
       </section>
 
-      {/* D. Feedback List or E. Empty State */}
+      {/* D. Feedback List, Error State, or E. Empty State */}
       <section aria-label="Daftar masukan saya">
-        {filteredFeedbacks.length === 0 ? (
+        {errorMessage ? (
+          <div
+            role="alert"
+            className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-red-200 bg-red-50/70 px-6 py-12 text-center"
+          >
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-card text-primary shadow-xs">
+              <AlertCircle className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <div className="max-w-md space-y-1">
+              <h2 className="font-heading text-base font-bold text-red-900">
+                Gagal memuat daftar masukan
+              </h2>
+              <p className="text-xs leading-relaxed text-red-800">{errorMessage}</p>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={() => router.refresh()}>
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Coba Muat Ulang</span>
+            </Button>
+          </div>
+        ) : filteredFeedbacks.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-foreground">
               <FolderSearch className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
@@ -463,9 +539,9 @@ export function UserFeedbacksView({
       {/* Give Feedback Slide-Up Bottom Sheet */}
       <GiveFeedbackBottomSheet
         isOpen={isGiveFeedbackOpen}
-        projectOptions={MOCK_FEEDBACK_PROJECT_OPTIONS}
+        projectOptions={projectOptions}
         onClose={() => setIsGiveFeedbackOpen(false)}
-        onSimulatedSubmit={handleSimulatedSubmit}
+        onSubmitFeedback={handleSubmitFeedback}
       />
     </div>
   );

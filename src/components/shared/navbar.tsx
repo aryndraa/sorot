@@ -164,7 +164,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 h-16 bg-background/85 backdrop-blur-md">
-      <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+      <div className="relative mx-auto flex h-full max-w-6xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
         {/* Brand mark (monochrome + Signal Vermilion geometric accent) */}
         <Link
           href="/"
@@ -188,8 +188,11 @@ export function Navbar() {
           </span>
         </Link>
 
-        {/* Clean borderless desktop links */}
-        <nav aria-label="Navigasi publik utama" className="hidden items-center gap-7 md:flex">
+        {/* Clean borderless desktop links (centered in header) */}
+        <nav
+          aria-label="Navigasi publik utama"
+          className="hidden items-center md:absolute md:left-1/2 md:flex md:-translate-x-1/2 md:gap-5 lg:gap-7"
+        >
           {PUBLIC_NAV_ITEMS.map((item) => {
             const isActive =
               item.href === "/"
