@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  AlertCircle,
   ArrowUpRight,
   Calendar,
   CheckCircle2,
@@ -57,12 +58,14 @@ interface UserReportsListProps {
     period: string;
     page: number;
   };
+  errorMessage?: string | null;
 }
 
 export function UserReportsList({
   reports,
   periodOptions,
   initialFilter,
+  errorMessage = null,
 }: UserReportsListProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -270,7 +273,27 @@ export function UserReportsList({
         </div>
       </section>
 
-      {/* 3. Reports List or Empty State */}
+      {/* 3. Reports List, Error State, or Empty State */}
+      {errorMessage ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-red-200 bg-red-50/70 px-6 py-12 text-center"
+        >
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-card text-primary shadow-xs">
+            <AlertCircle className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+          </span>
+          <div className="max-w-md space-y-1">
+            <h2 className="font-heading text-base font-bold text-red-900">
+              Gagal memuat daftar laporan
+            </h2>
+            <p className="text-xs leading-relaxed text-red-800">{errorMessage}</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => router.refresh()}>
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>Coba Muat Ulang</span>
+          </Button>
+        </div>
+      ) : (
       <section aria-label="Daftar laporan saya">
         {result.totalAllReports === 0 ? (
           <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
@@ -368,6 +391,7 @@ export function UserReportsList({
           </div>
         )}
       </section>
+      )}
 
       {/* 4. Pagination */}
       {result.totalItems > 0 && (

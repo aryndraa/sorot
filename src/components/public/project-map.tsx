@@ -2,13 +2,24 @@
 
 import * as React from "react";
 import "leaflet/dist/leaflet.css";
+import type L from "leaflet";
 import Link from "next/link";
-import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from "react-leaflet";
+import { CircleMarker, MapContainer, Popup, TileLayer, ZoomControl, useMap } from "react-leaflet";
 import { formatCurrencyCompact } from "@/lib/helpers/format-currency";
 import { PROJECT_STATUS_LABELS } from "@/lib/constants/project-status";
 import type { ProjectStatus, PublicProjectSummary } from "@/types/project.types";
 
 const BALI_CENTER: [number, number] = [-8.4095, 115.1889];
+
+const BALI_FIT_BOUNDS: L.LatLngBoundsExpression = [
+  [-8.86, 114.42],
+  [-8.05, 115.73],
+];
+
+const BALI_MAX_BOUNDS: L.LatLngBoundsExpression = [
+  [-9.25, 114.05],
+  [-7.75, 116.1],
+];
 
 const REGION_VIEWPORTS: Record<string, { center: [number, number]; zoom: number }> = {
   all: { center: BALI_CENTER, zoom: 9 },
@@ -62,13 +73,34 @@ interface ProjectMapProps {
 }
 
 export function ProjectMap({ projects, selectedRegion = "all" }: ProjectMapProps) {
+  const validProjects = React.useMemo(
+    () =>
+      projects.filter(
+        (p) =>
+          Number.isFinite(p.latitude) &&
+          Number.isFinite(p.longitude) &&
+          !(p.latitude === 0 && p.longitude === 0) &&
+          p.latitude >= -9.3 &&
+          p.latitude <= -7.7 &&
+          p.longitude >= 114.0 &&
+          p.longitude <= 116.1
+      ),
+    [projects]
+  );
+
   return (
     <MapContainer
-      center={BALI_CENTER}
-      zoom={9}
-      scrollWheelZoom={false}
+      bounds={BALI_FIT_BOUNDS}
+      boundsOptions={{ padding: [20, 20] }}
+      maxBounds={BALI_MAX_BOUNDS}
+      maxBoundsViscosity={0.9}
+      minZoom={9}
+      maxZoom={17}
+      scrollWheelZoom
+      zoomControl={false}
       className="z-0 h-full w-full"
     >
+      <ZoomControl position="bottomright" />
       <MapCameraController selectedRegion={selectedRegion} />
 
       <TileLayer
@@ -76,8 +108,9 @@ export function ProjectMap({ projects, selectedRegion = "all" }: ProjectMapProps
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
 
-      {projects.map((project) => {
+      {validProjects.map((project) => {
         const colors = MARKER_COLORS[project.status];
+        const isPlanned = project.isPlanned || project.status === "planned";
 
         return (
           <CircleMarker
@@ -106,11 +139,11 @@ export function ProjectMap({ projects, selectedRegion = "all" }: ProjectMapProps
                 </p>
                 <p className="text-muted-foreground">{project.region}</p>
                 <div className="flex items-center justify-between border-t border-border pt-2 tabular-nums">
-                  <span>Progres: {project.progress}%</span>
+                  <span>{isPlanned ? "Tahap Perencanaan" : `Progres: ${project.progress}%`}</span>
                   <span>{formatCurrencyCompact(project.budgetCeiling)}</span>
                 </div>
                 <Link
-                  href={`/projects/${project.id}`}
+                  href={`/projects/${project.code}`}
                   className="inline-block font-medium text-primary hover:underline"
                 >
                   Lihat detail proyek →

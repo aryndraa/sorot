@@ -28,11 +28,18 @@ export const createReportSchema = z.object({
     .min(5, "Judul laporan minimal 5 karakter.")
     .max(140, "Judul laporan maksimal 140 karakter."),
   category: z.string().trim().min(1, "Pilih kategori laporan."),
+  location: z
+    .string()
+    .trim()
+    .min(5, "Lokasi masalah minimal 5 karakter (nama jalan, desa, kecamatan, atau patokan).")
+    .max(250, "Lokasi masalah maksimal 250 karakter."),
   incidentDate: z
     .string()
     .trim()
-    .min(1, "Pilih tanggal kejadian.")
+    .optional()
+    .or(z.literal(""))
     .refine((value) => {
+      if (!value) return true;
       const parsed = new Date(`${value}T00:00:00`);
       if (Number.isNaN(parsed.getTime())) return false;
       const today = new Date();

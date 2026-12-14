@@ -21,6 +21,7 @@ import {
   type PublicProjectsFilter,
 } from "@/services/public/project.service";
 import { BudgetRangeSlider } from "@/components/public/budget-range-slider";
+import { CompactFloatingFilterBar } from "@/components/public/compact-floating-filter-bar";
 import { PublicFilterDropdown } from "@/components/public/filter-dropdown";
 import { PublicProjectCard } from "@/components/public/projects/public-project-card";
 import { Button } from "@/components/ui/button";
@@ -75,6 +76,7 @@ export function ProjectsExplorer({
   const [isLoadingMore, setIsLoadingMore] = React.useState(false);
 
   const sentinelRef = React.useRef<HTMLDivElement | null>(null);
+  const mainFilterRef = React.useRef<HTMLElement | null>(null);
   const isLoadingMoreRef = React.useRef(false);
   const loadingTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -232,6 +234,14 @@ export function ProjectsExplorer({
     minBudget !== null ||
     maxBudget !== null;
 
+  const activeFilterCount = [
+    status !== "all",
+    category !== "all",
+    region !== "all",
+    minBudget !== null || maxBudget !== null,
+    sort !== "newest",
+  ].filter(Boolean).length;
+
   return (
     <div className="space-y-6">
       {/* A. Page Header */}
@@ -245,46 +255,16 @@ export function ProjectsExplorer({
             fisik, pagu anggaran, dan status pelaksanaan.
           </p>
         </div>
-
-        {/* Concise Statistics Summary */}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <div className="border-t border-dashed border-border pt-3">
-            <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {result.summary.totalProjects}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">Total Proyek Terdata</p>
-          </div>
-
-          <div className="border-t border-dashed border-border pt-3">
-            <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {result.summary.ongoingCount}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">Sedang Berjalan</p>
-          </div>
-
-          <div className="border-t border-dashed border-border pt-3">
-            <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {result.summary.completedCount}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">Telah Selesai</p>
-          </div>
-
-          <div className="border-t border-dashed border-border pt-3">
-            <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {formatCurrencyCompact(result.summary.totalBudgetCeiling)}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">Total Pagu Anggaran</p>
-          </div>
-        </div>
       </section>
 
-      {/* B & C & E. Sticky Search, Filter System, and Sorting */}
+      {/* B & C & E. In-Flow Search, Filter System, and Sorting + Compact Floating Bar */}
       {projects.length > 0 && (
-        <section
-          aria-label="Pencarian dan filter proyek"
-          className="sticky top-16 z-40 -mx-4 border-b border-border/80 bg-background/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
-        >
-          <div className="rounded-2xl bg-muted p-3 md:p-3.5">
+        <>
+          <section
+            ref={mainFilterRef}
+            aria-label="Pencarian dan filter proyek"
+            className="rounded-2xl bg-muted p-3 md:p-3.5"
+          >
             <div className="space-y-2.5">
               {/* Row 1: Search, Sort & Counter */}
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -403,8 +383,91 @@ export function ProjectsExplorer({
                 </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+
+          <CompactFloatingFilterBar
+            targetRef={mainFilterRef}
+            query={query}
+            onQueryChange={(nextQ) => updateFilter({ q: nextQ })}
+            searchPlaceholder="Cari nama proyek, lokasi, atau kata kunci..."
+            searchAriaLabel="Cari proyek"
+            activeFilterCount={activeFilterCount}
+            hasAnyFilter={hasActiveFilters || sort !== "newest"}
+            onResetFilters={handleResetFilters}
+            summaryText={
+              <>
+                Menampilkan <strong className="text-foreground">{visibleProjects.length}</strong> dari{" "}
+                <strong className="text-foreground">{result.totalItems}</strong> proyek
+              </>
+            }
+            renderPopoverFilters={() => (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <PublicFilterDropdown
+                    id="floating-project-sort"
+                    ariaLabel="Urutkan proyek"
+                    value={sort}
+                    defaultValue="newest"
+                    prefixLabel="Urutkan:"
+                    icon={<SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                    options={SORT_OPTIONS}
+                    onChange={(nextSort) =>
+                      updateFilter({ sort: nextSort as ProjectSortOption })
+                    }
+                  />
+
+                  <PublicFilterDropdown
+                    id="floating-filter-status"
+                    ariaLabel="Filter status proyek"
+                    value={status}
+                    defaultValue="all"
+                    options={[
+                      { value: "all", label: "Semua Status" },
+                      ...STATUS_OPTIONS,
+                    ]}
+                    onChange={(nextStatus) => updateFilter({ status: nextStatus })}
+                  />
+
+                  <PublicFilterDropdown
+                    id="floating-filter-category"
+                    ariaLabel="Filter kategori proyek"
+                    value={category}
+                    defaultValue="all"
+                    options={[
+                      { value: "all", label: "Semua Kategori" },
+                      ...categoryOptions.map((item) => ({ value: item, label: item })),
+                    ]}
+                    onChange={(nextCategory) => updateFilter({ category: nextCategory })}
+                  />
+
+                  <PublicFilterDropdown
+                    id="floating-filter-region"
+                    ariaLabel="Filter wilayah proyek"
+                    value={region}
+                    defaultValue="all"
+                    options={[
+                      { value: "all", label: "Semua Wilayah Bali" },
+                      ...regionOptions.map((item) => ({ value: item, label: item })),
+                    ]}
+                    onChange={(nextRegion) => updateFilter({ region: nextRegion })}
+                  />
+                </div>
+
+                <BudgetRangeSlider
+                  idPrefix="floating-projects-budget"
+                  minBound={budgetBounds.minBound}
+                  maxBound={budgetBounds.maxBound}
+                  step={budgetBounds.step}
+                  minValue={minBudget}
+                  maxValue={maxBudget}
+                  onChange={({ minBudget: nextMin, maxBudget: nextMax }) =>
+                    updateFilter({ minBudget: nextMin, maxBudget: nextMax })
+                  }
+                />
+              </div>
+            )}
+          />
+        </>
       )}
 
       {/* D. Project Listing / Empty States */}

@@ -73,15 +73,36 @@ function formatDateTimeId(isoString: string): string {
 
 interface UserReportDetailViewProps {
   report: UserReportDetail;
+  justSubmitted?: boolean;
 }
 
-export function UserReportDetailView({ report }: UserReportDetailViewProps) {
+export function UserReportDetailView({
+  report,
+  justSubmitted = false,
+}: UserReportDetailViewProps) {
   const isRejected = report.status === "rejected";
   const currentStageIndex =
     report.status === "rejected" ? -1 : STAGE_INDEX_MAP[report.status];
 
   return (
     <div className="space-y-6">
+      {justSubmitted && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3.5 text-xs text-emerald-900"
+        >
+          <CheckCircle2
+            className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <p className="leading-relaxed font-medium">
+            Laporan Anda berhasil dikirim dan tersimpan di sistem. Pantau perkembangan penanganannya
+            pada halaman ini.
+          </p>
+        </div>
+      )}
       {/* A. Breadcrumb & Back Navigation */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <nav

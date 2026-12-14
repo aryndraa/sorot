@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowUpRight, FolderOpen } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, ArrowUpRight, FolderOpen, RotateCcw } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -33,9 +34,14 @@ function matchesFilterTab(category: string, tab: FilterTab): boolean {
 
 interface LatestProjectsSectionProps {
   projects: PublicProjectSummary[];
+  errorMessage?: string | null;
 }
 
-export function LatestProjectsSection({ projects }: LatestProjectsSectionProps) {
+export function LatestProjectsSection({
+  projects,
+  errorMessage = null,
+}: LatestProjectsSectionProps) {
+  const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
   const [selectedCategory, setSelectedCategory] = React.useState<FilterTab>("Semua");
 
@@ -95,7 +101,40 @@ export function LatestProjectsSection({ projects }: LatestProjectsSectionProps) 
         </div>
       </Reveal>
 
-      {filteredProjects.length === 0 ? (
+      {errorMessage ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-red-200 bg-red-50/70 px-6 py-12 text-center"
+        >
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-card text-primary shadow-xs">
+            <AlertCircle className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+          </span>
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-red-900">Gagal memuat proyek terbaru</p>
+            <p className="text-xs text-red-800">{errorMessage}</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => router.refresh()}>
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>Coba Muat Ulang</span>
+          </Button>
+        </div>
+      ) : projects.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-3 rounded-3xl bg-muted px-6 py-12 text-center">
+          <FolderOpen
+            className="h-7 w-7 text-muted-foreground"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-foreground">
+              Belum ada proyek pembangunan terdaftar
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Saat ini belum terdapat proyek pembangunan publik yang tercatat di database.
+            </p>
+          </div>
+        </div>
+      ) : filteredProjects.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 rounded-3xl bg-muted px-6 py-12 text-center">
           <FolderOpen
             className="h-7 w-7 text-muted-foreground"

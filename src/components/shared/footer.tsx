@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Globe } from "lucide-react";
 import { BALI_REGIONS } from "@/lib/constants/project-status";
 
 const QUICK_PILL_LINKS = [
@@ -9,16 +9,44 @@ const QUICK_PILL_LINKS = [
   { label: "Peta Bali", href: "/map" },
   { label: "Berita", href: "/news" },
   { label: "Sampaikan Laporan", href: "/user/reports/create" },
-  { label: "Portal Instansi", href: "/login?role=government" },
+] as const;
+
+function InstagramIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function YoutubeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4" aria-hidden="true">
+      <rect x="2.5" y="5" width="19" height="14" rx="4" />
+      <polygon points="10,9 16,12 10,15" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function GlobeIcon() {
+  return <Globe className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />;
+}
+
+const SOCIAL_CHANNELS = [
+  { label: "Instagram resmi SOROT", Icon: InstagramIcon },
+  { label: "YouTube resmi SOROT", Icon: YoutubeIcon },
+  { label: "Portal web resmi SOROT", Icon: GlobeIcon },
 ] as const;
 
 export function Footer() {
   return (
     <footer className="mt-8 rounded-t-3xl bg-surface-dark text-white">
       <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-          {/* Left: Brand, description & quick pill navigation */}
-          <div className="space-y-5 lg:col-span-6">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
+          {/* Kolom 1: Brand & Social */}
+          <div className="space-y-5 md:col-span-2 lg:col-span-5">
             <div className="flex items-center gap-2.5">
               <span
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white"
@@ -41,8 +69,27 @@ export function Footer() {
               serapan anggaran, dan tindak lanjut laporan warga secara terbuka.
             </p>
 
-            {/* Bordered quick pill links */}
-            <div className="flex flex-wrap gap-2">
+            {/* Media Sosial (struktur siap tanpa tautan palsu) */}
+            <div className="space-y-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                {SOCIAL_CHANNELS.map(({ label, Icon }) => (
+                  <span
+                    key={label}
+                    aria-label={`${label} (tautan belum tersedia)`}
+                    title="Tautan media sosial resmi belum tersedia"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-zinc-300"
+                  >
+                    <Icon />
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Kolom 2: Navigasi */}
+          <div className="space-y-4 lg:col-span-4">
+            <h3 className="text-xs font-medium text-zinc-200">Navigasi</h3>
+            <nav aria-label="Navigasi footer" className="flex flex-wrap gap-2">
               {QUICK_PILL_LINKS.map((item) => (
                 <Link
                   key={item.href}
@@ -53,38 +100,30 @@ export function Footer() {
                   <ArrowUpRight className="h-3 w-3 opacity-70" strokeWidth={1.75} aria-hidden="true" />
                 </Link>
               ))}
-            </div>
+            </nav>
           </div>
 
-          {/* Right: 9 Bali regions + official disclaimer */}
-          <div className="space-y-6 lg:col-span-6">
-            <div className="space-y-3">
-              <h3 className="text-xs font-medium text-zinc-200">
-                Cakupan 9 Kabupaten &amp; Kota Provinsi Bali
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {BALI_REGIONS.map((region) => (
-                  <Link
-                    key={region}
-                    href={`/projects?region=${encodeURIComponent(region)}`}
-                    className="rounded-full border border-white/10 bg-surface-dark-elevated px-3 py-1 text-xs text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
-                  >
-                    {region.replace("Kabupaten ", "")}
-                  </Link>
-                ))}
-              </div>
+          {/* Kolom 3: Wilayah Bali */}
+          <div className="space-y-4 lg:col-span-3">
+            <h3 className="text-xs font-medium text-zinc-200">Wilayah Bali</h3>
+            <div className="flex flex-wrap gap-2">
+              {BALI_REGIONS.map((region) => (
+                <Link
+                  key={region}
+                  href={`/projects?region=${encodeURIComponent(region)}`}
+                  className="rounded-full border border-white/10 bg-surface-dark-elevated px-3 py-1 text-xs text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  {region.replace("Kabupaten ", "")}
+                </Link>
+              ))}
             </div>
-
-            <p className="rounded-2xl border border-white/10 bg-surface-dark-elevated p-4 text-xs leading-relaxed text-zinc-200">
-              Catatan: Laporan masyarakat merupakan masukan untuk proses verifikasi instansi
-              berwenang, bukan bukti otomatis terjadinya pelanggaran.
-            </p>
           </div>
         </div>
 
+        {/* Bottom Footer */}
         <div className="mt-12 flex flex-col items-start justify-between gap-2 border-t border-white/10 pt-6 text-xs text-zinc-300 sm:flex-row sm:items-center">
           <p>&copy; 2026 SOROT — Platform Transparansi Pembangunan Provinsi Bali.</p>
-          <p>Techomfest 2026 · Data Publik Terbuka</p>
+          <p>Techomfest 2026</p>
         </div>
       </div>
     </footer>

@@ -33,7 +33,7 @@ export function ProjectCard({
 
   return (
     <Link
-      href={`/projects/${project.id}`}
+      href={`/projects/${project.code}`}
       className="group flex h-full flex-col rounded-3xl bg-muted p-2.5 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {/* Top 16:10 photo with floating pill badge */}
