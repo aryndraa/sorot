@@ -3,8 +3,7 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ChevronLeft,
-  ChevronRight,
+  CheckCircle2,
   FolderSearch,
   Info,
   MapPin,
@@ -13,10 +12,8 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import {
-  DEFAULT_NEWS_PAGE_SIZE,
-  getFilteredPublicNews,
-} from "@/services/public/news.service";
+import { getFilteredPublicNews } from "@/services/public/news.service";
+import { PROJECTS_BATCH_SIZE } from "@/services/public/project.service";
 import {
   NEWS_CATEGORIES,
   NEWS_REGIONS,
@@ -29,6 +26,7 @@ import { PublicFilterDropdown } from "@/components/public/filter-dropdown";
 import { FeaturedNewsCard } from "@/components/public/news/featured-news-card";
 import { NewsCard } from "@/components/public/news/news-card";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const CATEGORY_FILTER_OPTIONS: { value: NewsCategory | "all"; label: string }[] = [
   { value: "all", label: "Semua Berita" },
@@ -54,24 +52,35 @@ export function NewsExplorer({
   const router = useRouter();
   const pathname = usePathname();
   const listSectionRef = React.useRef<HTMLElement | null>(null);
+  const sentinelRef = React.useRef<HTMLDivElement | null>(null);
+  const isLoadingMoreRef = React.useRef(false);
+  const loadingTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [query, setQuery] = React.useState(initialFilter.q);
   const [category, setCategory] = React.useState<NewsCategory | "all">(initialFilter.category);
   const [region, setRegion] = React.useState<NewsRegion | "all">(initialFilter.region);
-  const [page, setPage] = React.useState(initialFilter.page);
+  const [visibleCount, setVisibleCount] = React.useState(PROJECTS_BATCH_SIZE);
+  const [isLoadingMore, setIsLoadingMore] = React.useState(false);
+
+  const clearLoadingState = React.useCallback(() => {
+    if (loadingTimerRef.current) {
+      clearTimeout(loadingTimerRef.current);
+      loadingTimerRef.current = null;
+    }
+    isLoadingMoreRef.current = false;
+    setIsLoadingMore(false);
+  }, []);
 
   const syncUrl = React.useCallback(
     (next: {
       q: string;
       category: NewsCategory | "all";
       region: NewsRegion | "all";
-      page: number;
     }) => {
       const params = new URLSearchParams();
       if (next.q.trim()) params.set("q", next.q.trim());
       if (next.category !== "all") params.set("category", next.category);
       if (next.region !== "all") params.set("region", next.region);
-      if (next.page > 1) params.set("page", String(next.page));
 
       const search = params.toString();
       router.replace(search ? `${pathname}?${search}` : pathname, { scroll: false });
@@ -85,34 +94,24 @@ export function NewsExplorer({
         q: string;
         category: NewsCategory | "all";
         region: NewsRegion | "all";
-        page: number;
-      }>,
-      options?: { scrollToList?: boolean }
+      }>
     ) => {
-      const isChangingCriteria =
-        (patch.q !== undefined && patch.q !== query) ||
-        (patch.category !== undefined && patch.category !== category) ||
-        (patch.region !== undefined && patch.region !== region);
-
       const next = {
         q: patch.q ?? query,
         category: patch.category ?? category,
         region: patch.region ?? region,
-        page: isChangingCriteria ? 1 : (patch.page ?? page),
       };
+
+      clearLoadingState();
+      setVisibleCount(PROJECTS_BATCH_SIZE);
 
       setQuery(next.q);
       setCategory(next.category);
       setRegion(next.region);
-      setPage(next.page);
 
       syncUrl(next);
-
-      if (options?.scrollToList && listSectionRef.current) {
-        listSectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
     },
-    [category, page, query, region, syncUrl]
+    [category, clearLoadingState, query, region, syncUrl]
   );
 
   const handleResetFilters = () => {
@@ -120,35 +119,69 @@ export function NewsExplorer({
       q: "",
       category: "all",
       region: "all",
-      page: 1,
     });
   };
 
   const hasActiveFilter = query.trim() !== "" || category !== "all" || region !== "all";
   const activeFilterCount = [category !== "all", region !== "all"].filter(Boolean).length;
 
-  const paginated = React.useMemo(
+  const filteredResult = React.useMemo(
     () =>
       getFilteredPublicNews(
         {
           q: query,
           category,
           region,
-          page,
-          pageSize: DEFAULT_NEWS_PAGE_SIZE,
+          page: 1,
+          pageSize: Math.max(articles.length, 100),
           excludeFeaturedId: featuredArticle?.id ?? null,
         },
         articles
       ),
-    [articles, category, featuredArticle?.id, page, query, region]
+    [articles, category, featuredArticle?.id, query, region]
   );
 
-  const startItem =
-    paginated.totalItems === 0 ? 0 : (paginated.currentPage - 1) * paginated.pageSize + 1;
-  const endItem = Math.min(
-    paginated.currentPage * paginated.pageSize,
-    paginated.totalItems
+  const visibleNews = React.useMemo(
+    () => filteredResult.items.slice(0, visibleCount),
+    [filteredResult.items, visibleCount]
   );
+
+  const hasMore = visibleNews.length < filteredResult.totalItems;
+
+  React.useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel || !hasMore) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const [entry] = entries;
+        if (!entry?.isIntersecting || isLoadingMoreRef.current) return;
+
+        isLoadingMoreRef.current = true;
+        setIsLoadingMore(true);
+
+        loadingTimerRef.current = setTimeout(() => {
+          setVisibleCount((prev) =>
+            Math.min(prev + PROJECTS_BATCH_SIZE, filteredResult.totalItems)
+          );
+          isLoadingMoreRef.current = false;
+          setIsLoadingMore(false);
+          loadingTimerRef.current = null;
+        }, 250);
+      },
+      {
+        rootMargin: "160px 0px",
+        threshold: 0,
+      }
+    );
+
+    observer.observe(sentinel);
+
+    return () => {
+      observer.disconnect();
+      clearLoadingState();
+    };
+  }, [clearLoadingState, filteredResult.totalItems, hasMore]);
 
   return (
     <div className="space-y-8">
@@ -180,12 +213,24 @@ export function NewsExplorer({
         </div>
       </section>
 
-      {/* B. Featured News (Displayed when viewing default unfiltered feed on Page 1) */}
-      {featuredArticle && !hasActiveFilter && paginated.currentPage === 1 && (
+      {/* B. Featured News (Displayed when viewing default unfiltered feed) */}
+      {featuredArticle && !hasActiveFilter && (
         <section aria-label="Berita utama pembangunan Bali">
           <FeaturedNewsCard article={featuredArticle} />
         </section>
       )}
+
+      {/* C. Latest News Section Header (Placed above the filter bar) */}
+      <div className="space-y-1">
+        <h2 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          {hasActiveFilter ? "Hasil Pencarian & Filter Berita" : "Berita Terbaru"}
+        </h2>
+        <p className="text-xs text-muted-foreground sm:text-sm">
+          {hasActiveFilter
+            ? "Menampilkan berita pembangunan yang sesuai dengan kriteria pencarian Anda."
+            : "Perkembangan pengerjaan proyek konstruksi dan fasilitas publik lintas wilayah di Bali."}
+        </p>
+      </div>
 
       {/* D. In-Flow Search and Filters + Compact Floating Bar */}
       <section
@@ -270,14 +315,13 @@ export function NewsExplorer({
             </div>
 
             <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground lg:justify-end">
-              <span className="tabular-nums">
-                {paginated.totalItems === 0 ? (
+              <span className="font-mono tabular-nums">
+                {filteredResult.totalItems === 0 ? (
                   "0 berita ditemukan"
                 ) : (
                   <>
-                    Menampilkan <strong className="text-foreground">{startItem}</strong>–
-                    <strong className="text-foreground">{endItem}</strong> dari{" "}
-                    <strong className="text-foreground">{paginated.totalItems}</strong> berita
+                    <strong className="text-foreground">{visibleNews.length}</strong>/
+                    <strong className="text-foreground">{filteredResult.totalItems}</strong> berita
                   </>
                 )}
               </span>
@@ -309,13 +353,12 @@ export function NewsExplorer({
         hasAnyFilter={hasActiveFilter}
         onResetFilters={handleResetFilters}
         summaryText={
-          paginated.totalItems === 0 ? (
+          filteredResult.totalItems === 0 ? (
             "0 berita ditemukan"
           ) : (
             <>
-              Menampilkan <strong className="text-foreground">{startItem}</strong>–
-              <strong className="text-foreground">{endItem}</strong> dari{" "}
-              <strong className="text-foreground">{paginated.totalItems}</strong> berita
+              Menampilkan <strong className="text-foreground">{visibleNews.length}</strong> dari{" "}
+              <strong className="text-foreground">{filteredResult.totalItems}</strong> berita
             </>
           )
         }
@@ -365,20 +408,9 @@ export function NewsExplorer({
         )}
       />
 
-      {/* C. Latest News Grid or Empty State */}
+      {/* E. Latest News Grid (Infinite Scroll) or Empty State */}
       <section aria-label="Daftar berita pembangunan terbaru" className="space-y-6">
-        <div className="space-y-1">
-          <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
-            {hasActiveFilter ? "Hasil Pencarian & Filter Berita" : "Berita Terbaru"}
-          </h2>
-          <p className="text-xs text-muted-foreground sm:text-sm">
-            {hasActiveFilter
-              ? "Menampilkan berita pembangunan yang sesuai dengan kriteria pencarian Anda."
-              : "Perkembangan pengerjaan proyek konstruksi dan fasilitas publik lintas wilayah di Bali."}
-          </p>
-        </div>
-
-        {paginated.items.length === 0 ? (
+        {visibleNews.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-border bg-muted/40 px-6 py-14 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-card text-muted-foreground shadow-xs">
               <FolderSearch className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
@@ -398,85 +430,48 @@ export function NewsExplorer({
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {paginated.items.map((article) => (
-              <NewsCard key={article.id} article={article} />
-            ))}
-          </div>
-        )}
+          <>
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {visibleNews.map((article) => (
+                <NewsCard key={article.id} article={article} />
+              ))}
+            </div>
 
-        {/* E. Pagination */}
-        {paginated.totalPages > 1 && (
-          <div className="flex flex-col items-center justify-between gap-4 border-t border-border pt-6 sm:flex-row">
-            <p className="text-xs text-muted-foreground tabular-nums">
-              Halaman{" "}
-              <span className="font-mono font-semibold text-foreground">
-                {paginated.currentPage}
-              </span>{" "}
-              dari{" "}
-              <span className="font-mono font-semibold text-foreground">
-                {paginated.totalPages}
-              </span>
-            </p>
-
-            <nav aria-label="Navigasi halaman berita" className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={paginated.currentPage <= 1}
-                onClick={() =>
-                  updateFilter(
-                    { page: Math.max(1, paginated.currentPage - 1) },
-                    { scrollToList: true }
-                  )
-                }
+            {isLoadingMore && (
+              <div
+                aria-live="polite"
+                aria-label="Memuat berita berikutnya"
+                className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
               >
-                <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Sebelumnya</span>
-              </Button>
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <div key={index} className="rounded-3xl bg-muted p-2.5">
+                    <Skeleton className="aspect-[16/10] w-full rounded-2xl bg-card" />
+                    <div className="mt-2.5 space-y-3 rounded-2xl bg-card p-4">
+                      <Skeleton className="h-3 w-1/3 rounded-lg" />
+                      <Skeleton className="h-5 w-full rounded-lg" />
+                      <Skeleton className="h-4 w-4/5 rounded-lg" />
+                      <Skeleton className="h-8 w-32 rounded-full" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
-              {Array.from({ length: paginated.totalPages }, (_, idx) => idx + 1).map(
-                (pageNumber) => {
-                  const isCurrent = pageNumber === paginated.currentPage;
-                  return (
-                    <button
-                      key={pageNumber}
-                      type="button"
-                      aria-current={isCurrent ? "page" : undefined}
-                      onClick={() =>
-                        updateFilter({ page: pageNumber }, { scrollToList: true })
-                      }
-                      className={cn(
-                        "flex h-8 w-8 items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        isCurrent
-                          ? "bg-foreground text-background"
-                          : "border border-border bg-card text-foreground hover:bg-muted"
-                      )}
-                    >
-                      {pageNumber}
-                    </button>
-                  );
-                }
-              )}
+            {hasMore && <div ref={sentinelRef} aria-hidden="true" className="h-6 w-full" />}
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={paginated.currentPage >= paginated.totalPages}
-                onClick={() =>
-                  updateFilter(
-                    { page: Math.min(paginated.totalPages, paginated.currentPage + 1) },
-                    { scrollToList: true }
-                  )
-                }
-              >
-                <span>Berikutnya</span>
-                <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </Button>
-            </nav>
-          </div>
+            {!hasMore && (
+              <div className="flex items-center justify-center gap-2 border-t border-border pt-6 text-xs text-muted-foreground">
+                <CheckCircle2
+                  className="h-4 w-4 text-emerald-700"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span className="tabular-nums">
+                  Seluruh {filteredResult.totalItems} berita yang sesuai telah ditampilkan
+                </span>
+              </div>
+            )}
+          </>
         )}
       </section>
     </div>

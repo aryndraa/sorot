@@ -242,9 +242,9 @@ export function PlannedProjectsExplorer({
   const regionSummaryLabel =
     result.summary.regionDistribution.length > 0
       ? result.summary.regionDistribution
-          .slice(0, 2)
-          .map((item) => `${item.region.replace("Kabupaten ", "")} (${item.count})`)
-          .join(", ")
+        .slice(0, 2)
+        .map((item) => `${item.region.replace("Kabupaten ", "")} (${item.count})`)
+        .join(", ")
       : "Belum tersedia";
 
   return (
@@ -262,36 +262,6 @@ export function PlannedProjectsExplorer({
               <span> Tahun anggaran terdata: {budgetYearsLabel}.</span>
             )}
           </p>
-        </div>
-
-        {/* B. Dynamic Planning Statistics */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="border-t border-dashed border-border pt-3">
-            <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {result.summary.totalPlanned}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">Total Proyek Direncanakan</p>
-          </div>
-
-          <div className="border-t border-dashed border-border pt-3">
-            <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {result.summary.totalBudgetCeiling !== null
-                ? formatCurrencyCompact(result.summary.totalBudgetCeiling)
-                : "Belum tersedia"}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Total Estimasi Pagu Rencana
-            </p>
-          </div>
-
-          <div className="border-t border-dashed border-border pt-3">
-            <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {result.summary.regionDistribution.length > 0
-                ? `${result.summary.regionDistribution.length} wilayah`
-                : "Belum tersedia"}
-            </p>
-            <p className="mt-1 truncate text-xs text-muted-foreground">{regionSummaryLabel}</p>
-          </div>
         </div>
       </section>
 

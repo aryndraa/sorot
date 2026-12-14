@@ -1,4 +1,5 @@
 import { BaliMapPreview } from "@/components/public/bali-map-preview";
+import { ClosingCtaSection } from "@/components/public/closing-cta-section";
 import { HeroSection } from "@/components/public/hero-section";
 import { LatestProjectsSection } from "@/components/public/latest-projects-section";
 import { MonthlyBudgetReport } from "@/components/public/monthly-budget-report";
@@ -6,12 +7,24 @@ import { ProjectStatistics } from "@/components/public/project-statistics";
 import { PublicNewsSection } from "@/components/public/public-news-section";
 import { TransparencyEffortsSection } from "@/components/public/transparency-efforts-section";
 import { PUBLIC_NEWS_ITEMS } from "@/lib/constants/mock-projects";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { fetchHomepageDataFromSupabase } from "@/services/public/homepage-supabase.service";
 
 export const dynamic = "force-dynamic";
 
 export default async function LandingPage() {
   const outcome = await fetchHomepageDataFromSupabase();
+
+  let isAuthenticated = false;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    isAuthenticated = Boolean(user);
+  } catch {
+    isAuthenticated = false;
+  }
 
   const currentMakassarYear = Number(
     new Intl.DateTimeFormat("en-US", {
@@ -63,11 +76,19 @@ export default async function LandingPage() {
 
           <PublicNewsSection newsItems={PUBLIC_NEWS_ITEMS} />
         </div>
+
+        <ClosingCtaSection photos={[]} initialAuthenticated={isAuthenticated} />
       </>
     );
   }
 
-  const { statistics, latestProjects, mapProjects, budgetReport } = outcome.data;
+  const {
+    statistics,
+    latestProjects,
+    mapProjects,
+    completedProjectPhotos,
+    budgetReport,
+  } = outcome.data;
 
   return (
     <>
@@ -107,6 +128,11 @@ export default async function LandingPage() {
 
         <PublicNewsSection newsItems={PUBLIC_NEWS_ITEMS} />
       </div>
+
+      <ClosingCtaSection
+        photos={completedProjectPhotos}
+        initialAuthenticated={isAuthenticated}
+      />
     </>
   );
 }

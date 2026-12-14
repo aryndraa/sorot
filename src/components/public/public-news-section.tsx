@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
 import { Reveal } from "@/components/public/motion-primitives";
 import { formatDateId } from "@/lib/helpers/format-date";
 import type { PublicNewsItem } from "@/lib/constants/mock-projects";
@@ -120,36 +119,6 @@ export function PublicNewsSection({ newsItems }: PublicNewsSectionProps) {
           </div>
         </div>
       )}
-
-      {/* Compact Public Participation Callout with Signal Red CTA */}
-      <Reveal className="flex flex-col items-start justify-between gap-5 rounded-3xl bg-muted p-6 md:flex-row md:items-center md:p-8">
-        <div className="max-w-xl space-y-1.5">
-          <h3 className="font-heading text-xl font-bold tracking-tight text-foreground">
-            Melihat Proyek yang Bermasalah atau Terlambat di Wilayah Anda?
-          </h3>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Sampaikan laporan dilengkapi lokasi dan foto bukti agar dapat diverifikasi instansi
-            berwenang.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href="/user/reports/create"
-            className={buttonVariants({ variant: "default", size: "lg", className: "group" })}
-          >
-            <span>Sampaikan Laporan Warga</span>
-            <ArrowUpRight
-              className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          </Link>
-          <Link href="/register" className={buttonVariants({ variant: "outline", size: "lg" })}>
-            <span>Daftar Akun Warga</span>
-          </Link>
-        </div>
-      </Reveal>
     </section>
   );
 }

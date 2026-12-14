@@ -255,37 +255,6 @@ export function ProjectsExplorer({
             fisik, pagu anggaran, dan status pelaksanaan.
           </p>
         </div>
-
-        {/* Concise Statistics Summary */}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <div className="border-t border-dashed border-border pt-3">
-            <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {result.summary.totalProjects}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">Total Proyek Terdata</p>
-          </div>
-
-          <div className="border-t border-dashed border-border pt-3">
-            <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {result.summary.ongoingCount}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">Sedang Berjalan</p>
-          </div>
-
-          <div className="border-t border-dashed border-border pt-3">
-            <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {result.summary.completedCount}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">Telah Selesai</p>
-          </div>
-
-          <div className="border-t border-dashed border-border pt-3">
-            <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {formatCurrencyCompact(result.summary.totalBudgetCeiling)}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">Total Pagu Anggaran</p>
-          </div>
-        </div>
       </section>
 
       {/* B & C & E. In-Flow Search, Filter System, and Sorting + Compact Floating Bar */}

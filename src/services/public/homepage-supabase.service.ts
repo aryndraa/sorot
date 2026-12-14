@@ -29,10 +29,17 @@ export interface HomepageStatisticsData {
   reportingYear: number;
 }
 
+export interface HomepageCompletedPhoto {
+  id: string;
+  url: string;
+  projectName: string;
+}
+
 export interface HomepageData {
   statistics: HomepageStatisticsData;
   latestProjects: PublicProjectSummary[];
   mapProjects: PublicProjectSummary[];
+  completedProjectPhotos: HomepageCompletedPhoto[];
   budgetReport: HomepageBudgetSummary;
 }
 
@@ -203,6 +210,31 @@ export async function fetchHomepageDataFromSupabase(): Promise<FetchHomepageOutc
       .filter((row) => hasValidBaliCoordinates(row.latitude, row.longitude))
       .map(mapRowToSummary);
 
+    // Collect actual project_media images from registered projects, prioritizing status === 'completed'
+    const sortedForMedia = [...rows].sort((a, b) => {
+      const aCompleted = a.status === "completed" ? 0 : 1;
+      const bCompleted = b.status === "completed" ? 0 : 1;
+      return aCompleted - bCompleted;
+    });
+
+    const completedProjectPhotos: HomepageCompletedPhoto[] = [];
+    for (const row of sortedForMedia) {
+      const mediaList: JoinedMediaRow[] = Array.isArray(row.project_media)
+        ? [...row.project_media].sort(
+            (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          )
+        : [];
+      for (const m of mediaList) {
+        if (isImageMedia(m.file_type, m.file_path)) {
+          completedProjectPhotos.push({
+            id: m.id,
+            url: resolveProjectMediaUrl(supabase, m.file_path),
+            projectName: row.name,
+          });
+        }
+      }
+    }
+
     const statistics: HomepageStatisticsData = {
       totalProjects: activeRows.length,
       ongoingProjects: activeRows.filter((row) => row.status === "ongoing").length,
@@ -263,6 +295,7 @@ export async function fetchHomepageDataFromSupabase(): Promise<FetchHomepageOutc
         statistics,
         latestProjects,
         mapProjects,
+        completedProjectPhotos,
         budgetReport: {
           reportingYear: period.year,
           monthLabel: period.monthLabel,
