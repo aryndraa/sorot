@@ -1,10 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
   ArrowRight,
   Building2,
+  ChevronLeft,
+  ChevronRight,
   ShieldAlert,
   ShieldCheck,
   Wallet,
@@ -18,12 +21,73 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { cn } from "@/lib/utils";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrencyCompact, formatPercentage } from "@/lib/helpers/format-currency";
 import { formatDateId } from "@/lib/helpers/format-date";
+import type { ActivityLogItem } from "@/services/admin/admin-activity.service";
 import type { AdminDashboardData } from "@/services/admin/admin-dashboard.service";
 
+function getActivityHref(log: ActivityLogItem): string | null {
+  const meta = log.metadata as Record<string, unknown> | null;
+  const metaProjectId =
+    typeof meta?.project_id === "string"
+      ? meta.project_id
+      : typeof meta?.projectId === "string"
+        ? meta.projectId
+        : null;
+
+  if (log.entityType === "project" && log.entityId) {
+    return `/admin/projects/${log.entityId}`;
+  }
+  if (metaProjectId) {
+    return `/admin/projects/${metaProjectId}`;
+  }
+  if (log.entityType === "report" && log.entityId) {
+    return `/admin/reports/${log.entityId}`;
+  }
+  if (log.entityType === "agency" && log.entityId) {
+    return `/admin/agencies/${log.entityId}`;
+  }
+  if (log.entityType === "user" && log.entityId) {
+    return `/admin/users/${log.entityId}`;
+  }
+  if (log.entityType === "news" && log.entityId) {
+    return `/admin/news/${log.entityId}/edit`;
+  }
+  return null;
+}
+
 export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
+  const [regionGroupPage, setRegionGroupPage] = useState(0);
+  const [regionGroupSize, setRegionGroupSize] = useState(5);
+
+  useEffect(() => {
+    const updateSize = () => {
+      if (window.innerWidth < 640) setRegionGroupSize(3);
+      else if (window.innerWidth < 1024) setRegionGroupSize(4);
+      else setRegionGroupSize(5);
+    };
+    updateSize();
+    window.addEventListener("resize", updateSize);
+    return () => window.removeEventListener("resize", updateSize);
+  }, []);
+
+  const totalRegionGroups = Math.max(
+    1,
+    Math.ceil(data.budgetByRegionChart.length / regionGroupSize)
+  );
+  const safeRegionGroup = Math.min(regionGroupPage, totalRegionGroups - 1);
+  const regionStartIdx = safeRegionGroup * regionGroupSize;
+  const visibleBudgetByRegion = data.budgetByRegionChart.slice(
+    regionStartIdx,
+    regionStartIdx + regionGroupSize
+  );
+  const regionRangeLabel =
+    data.budgetByRegionChart.length > 0
+      ? `${regionStartIdx + 1}–${Math.min(regionStartIdx + regionGroupSize, data.budgetByRegionChart.length)} dari ${data.budgetByRegionChart.length} wilayah`
+      : "0 wilayah";
   const actionItems = [
     {
       title: "Instansi Menunggu Verifikasi",
@@ -182,26 +246,61 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
         </Card>
 
         <Card className="border-border bg-card lg:col-span-7">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-bold text-foreground">
-              Pagu & Realisasi per Kabupaten/Kota (Miliar Rp)
-            </CardTitle>
-            <p className="text-xs font-medium text-zinc-600">
-              Perbandingan pagu anggaran (hitam) dan realisasi (abu-abu) lintas wilayah Bali.
-            </p>
+          <CardHeader className="flex flex-col justify-between gap-3 pb-2 sm:flex-row sm:items-center">
+            <div>
+              <CardTitle className="text-base font-bold text-foreground">
+                Pagu & Realisasi per Kabupaten/Kota (Miliar Rp)
+              </CardTitle>
+              <p className="text-xs font-medium text-zinc-600">
+                Perbandingan pagu anggaran (hitam) dan realisasi (abu-abu) lintas wilayah Bali.
+              </p>
+            </div>
+
+            {data.budgetByRegionChart.length > 0 && (
+              <div className="flex items-center gap-2 self-start sm:self-center">
+                <span className="text-xs font-medium text-zinc-600 tabular-nums">
+                  {regionRangeLabel}
+                </span>
+                <div className="inline-flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={safeRegionGroup <= 0}
+                    onClick={() => setRegionGroupPage((prev) => Math.max(0, prev - 1))}
+                    aria-label="Kelompok wilayah sebelumnya"
+                    className="h-8 w-8"
+                  >
+                    <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={safeRegionGroup >= totalRegionGroups - 1}
+                    onClick={() =>
+                      setRegionGroupPage((prev) =>
+                        Math.min(totalRegionGroups - 1, prev + 1)
+                      )
+                    }
+                    aria-label="Kelompok wilayah berikutnya"
+                    className="h-8 w-8"
+                  >
+                    <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardHeader>
           <CardContent className="pt-2">
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.budgetByRegionChart} margin={{ top: 8, right: 12, left: -12, bottom: 20 }}>
+                <BarChart data={visibleBudgetByRegion} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" vertical={false} />
                   <XAxis
                     dataKey="regionName"
                     interval={0}
-                    angle={-22}
-                    textAnchor="end"
-                    height={48}
-                    tick={{ fontSize: 11, fill: "#3F3F46", fontWeight: 500 }}
+                    tick={{ fontSize: 12, fill: "#3F3F46", fontWeight: 500 }}
                     axisLine={{ stroke: "#E4E4E7" }}
                     tickLine={false}
                   />
@@ -244,27 +343,32 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
           </CardHeader>
           <CardContent className="space-y-3">
             {actionItems.map((item) => (
-              <Link
+              <div
                 key={item.href}
-                href={item.href}
-                className="group flex items-start justify-between gap-3 rounded-2xl border border-border bg-secondary/50 p-4 transition-colors duration-150 hover:bg-secondary"
+                className="rounded-2xl border border-border bg-secondary/50 p-4"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-bold text-foreground">{item.title}</p>
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-red-200 bg-red-50 px-1.5 text-[11px] font-bold tabular-nums text-primary">
+                    <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-red-200 bg-red-50 px-1.5 text-[11px] font-bold tabular-nums text-primary">
                       {item.count}
                     </span>
                   </div>
                   <p className="mt-1 text-xs font-medium leading-relaxed text-zinc-600">
                     {item.description}
                   </p>
-                  <span className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-foreground">
-                    {item.cta}
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.75} />
-                  </span>
+                  <Link
+                    href={item.href}
+                    className={cn(
+                      buttonVariants({ variant: "dark", size: "sm" }),
+                      "mt-3 w-full justify-center"
+                    )}
+                  >
+                    <span>{item.cta}</span>
+                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  </Link>
                 </div>
-              </Link>
+              </div>
             ))}
           </CardContent>
         </Card>
@@ -292,24 +396,53 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
               </div>
             ) : (
               <div className="divide-y divide-border">
-                {data.recentActivities.map((log) => (
-                  <div key={log.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                    <div className="flex min-w-0 items-start gap-3">
-                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary text-foreground">
-                        <Activity className="h-4 w-4" strokeWidth={1.75} />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-foreground">{log.actionLabel}</p>
-                        <p className="mt-0.5 truncate text-xs font-medium text-zinc-600">
-                          {log.actorName} · {log.entityType}
-                        </p>
+                {data.recentActivities.map((log) => {
+                  const targetHref = getActivityHref(log);
+                  const rowContent = (
+                    <>
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary text-foreground">
+                          <Activity className="h-4 w-4" strokeWidth={1.75} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-foreground">{log.actionLabel}</p>
+                          <p className="mt-0.5 truncate text-xs font-medium text-zinc-600 tabular-nums">
+                            {log.actorName} · {log.entityType} · {formatDateId(log.createdAt)}
+                          </p>
+                        </div>
                       </div>
+                      {targetHref && (
+                        <span
+                          aria-hidden="true"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors duration-150 group-hover:border-foreground group-hover:bg-foreground group-hover:text-background"
+                        >
+                          <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        </span>
+                      )}
+                    </>
+                  );
+
+                  if (targetHref) {
+                    return (
+                      <Link
+                        key={log.id}
+                        href={targetHref}
+                        className="group -mx-2 flex items-start justify-between gap-3 rounded-xl px-2 py-3 transition-colors duration-150 hover:bg-secondary/60 first:pt-2 last:pb-2"
+                      >
+                        {rowContent}
+                      </Link>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={log.id}
+                      className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                    >
+                      {rowContent}
                     </div>
-                    <span className="shrink-0 text-xs font-medium tabular-nums text-zinc-500">
-                      {formatDateId(log.createdAt)}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </CardContent>
