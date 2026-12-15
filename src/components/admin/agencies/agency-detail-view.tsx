@@ -20,7 +20,8 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AgencyStatusBadge, ProjectStatusBadge } from "@/components/shared/status-badge";
 import { formatCurrencyCompact, formatPercentage } from "@/lib/helpers/format-currency";
@@ -31,12 +32,34 @@ import type { AdminAgencyDetail } from "@/services/admin/admin-agencies.service"
 
 type DialogAction = "verified" | "rejected" | "suspended";
 
+const STAFF_PAGE_SIZE = 5;
+const AGENCY_PROJECTS_PAGE_SIZE = 5;
+
 export function AgencyDetailView({ agency }: { agency: AdminAgencyDetail }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [dialogAction, setDialogAction] = useState<DialogAction | null>(null);
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [staffPage, setStaffPage] = useState(1);
+  const [projectsPage, setProjectsPage] = useState(1);
+
+  const staffTotalPages = Math.max(1, Math.ceil(agency.staff.length / STAFF_PAGE_SIZE));
+  const safeStaffPage = Math.min(staffPage, staffTotalPages);
+  const paginatedStaff = agency.staff.slice(
+    (safeStaffPage - 1) * STAFF_PAGE_SIZE,
+    safeStaffPage * STAFF_PAGE_SIZE
+  );
+
+  const projectsTotalPages = Math.max(
+    1,
+    Math.ceil(agency.projects.length / AGENCY_PROJECTS_PAGE_SIZE)
+  );
+  const safeProjectsPage = Math.min(projectsPage, projectsTotalPages);
+  const paginatedProjects = agency.projects.slice(
+    (safeProjectsPage - 1) * AGENCY_PROJECTS_PAGE_SIZE,
+    safeProjectsPage * AGENCY_PROJECTS_PAGE_SIZE
+  );
 
   const openDialog = (action: DialogAction) => {
     setDialogAction(action);
@@ -101,12 +124,16 @@ export function AgencyDetailView({ agency }: { agency: AdminAgencyDetail }) {
         <div>
           <Link
             href="/admin/agencies"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-600 hover:text-foreground"
+            className={buttonVariants({
+              variant: "outline",
+              size: "sm",
+              className: "mb-5 bg-card",
+            })}
           >
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Kembali ke Daftar Instansi
+            <span>Kembali ke Daftar Instansi</span>
           </Link>
-          <div className="mt-2 flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">{agency.name}</h1>
             <AgencyStatusBadge status={agency.status} />
           </div>
@@ -301,18 +328,28 @@ export function AgencyDetailView({ agency }: { agency: AdminAgencyDetail }) {
                 Belum ada akun petugas terhubung ke instansi ini.
               </div>
             ) : (
-              <div className="divide-y divide-border">
-                {agency.staff.map((person) => (
-                  <div key={person.id} className="flex items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-foreground">{person.fullName}</p>
-                      <p className="truncate text-xs font-medium text-zinc-600">{person.email}</p>
+              <div className="space-y-4">
+                <div className="divide-y divide-border">
+                  {paginatedStaff.map((person) => (
+                    <div key={person.id} className="flex items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-foreground">{person.fullName}</p>
+                        <p className="truncate text-xs font-medium text-zinc-600">{person.email}</p>
+                      </div>
+                      <span className="shrink-0 rounded-full border border-border bg-secondary px-2.5 py-0.5 text-[11px] font-medium text-zinc-700">
+                        {person.status === "active" ? "Aktif" : "Ditangguhkan"}
+                      </span>
                     </div>
-                    <span className="shrink-0 rounded-full border border-border bg-secondary px-2.5 py-0.5 text-[11px] font-medium text-zinc-700">
-                      {person.status === "active" ? "Aktif" : "Ditangguhkan"}
-                    </span>
-                  </div>
-                ))}
+                  ))}
+                </div>
+                <AdminPagination
+                  currentPage={safeStaffPage}
+                  totalPages={staffTotalPages}
+                  totalItems={agency.staff.length}
+                  pageSize={STAFF_PAGE_SIZE}
+                  itemLabel="petugas"
+                  onPageChange={setStaffPage}
+                />
               </div>
             )}
           </CardContent>
@@ -331,19 +368,29 @@ export function AgencyDetailView({ agency }: { agency: AdminAgencyDetail }) {
                 Instansi ini belum memiliki proyek terdaftar.
               </div>
             ) : (
-              <div className="divide-y divide-border">
-                {agency.projects.map((project) => (
-                  <div key={project.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-foreground">{project.name}</p>
-                      <p className="mt-0.5 text-xs font-medium tabular-nums text-zinc-600">
-                        {project.code} · Pagu {formatCurrencyCompact(project.budgetCeiling)} · Progres{" "}
-                        {formatPercentage(project.progress)}
-                      </p>
+              <div className="space-y-4">
+                <div className="divide-y divide-border">
+                  {paginatedProjects.map((project) => (
+                    <div key={project.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-foreground">{project.name}</p>
+                        <p className="mt-0.5 text-xs font-medium tabular-nums text-zinc-600">
+                          {project.code} · Pagu {formatCurrencyCompact(project.budgetCeiling)} · Progres{" "}
+                          {formatPercentage(project.progress)}
+                        </p>
+                      </div>
+                      <ProjectStatusBadge status={project.status} />
                     </div>
-                    <ProjectStatusBadge status={project.status} />
-                  </div>
-                ))}
+                  ))}
+                </div>
+                <AdminPagination
+                  currentPage={safeProjectsPage}
+                  totalPages={projectsTotalPages}
+                  totalItems={agency.projects.length}
+                  pageSize={AGENCY_PROJECTS_PAGE_SIZE}
+                  itemLabel="proyek"
+                  onPageChange={setProjectsPage}
+                />
               </div>
             )}
           </CardContent>

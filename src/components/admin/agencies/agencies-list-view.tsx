@@ -208,12 +208,12 @@ export function AgenciesListView({
                     <th className="px-5 py-3.5 text-left">Pagu & Serapan</th>
                     <th className="px-5 py-3.5 text-left">Laporan</th>
                     <th className="px-5 py-3.5 text-left">Status</th>
-                    <th className="px-5 py-3.5 text-left">Aksi</th>
+                    <th className="px-5 py-3.5 text-center">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {paginated.map((agency) => (
-                    <tr key={agency.id} className="transition-colors hover:bg-secondary/40">
+                    <tr key={agency.id} className="align-middle transition-colors hover:bg-secondary/40">
                       <td className="px-5 py-3.5">
                         <p className="font-bold text-foreground">{agency.name}</p>
                         <p className="mt-0.5 text-xs font-medium capitalize text-zinc-600">
@@ -250,10 +250,10 @@ export function AgenciesListView({
                       <td className="px-5 py-3.5 whitespace-nowrap">
                         <AgencyStatusBadge status={agency.status} />
                       </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <td className="px-5 py-3.5 text-center whitespace-nowrap">
                         <Link
                           href={`/admin/agencies/${agency.id}`}
-                          className={buttonVariants({ variant: "outline", size: "sm" })}
+                          className={buttonVariants({ variant: "dark", size: "sm" })}
                         >
                           <span>Detail</span>
                           <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
