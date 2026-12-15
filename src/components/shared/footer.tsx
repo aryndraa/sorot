@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandLogo } from "@/components/shared/brand-logo";
 import { ArrowUpRight, Globe } from "lucide-react";
 import { BALI_REGIONS } from "@/lib/constants/project-status";
 
@@ -47,22 +48,7 @@ export function Footer() {
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Kolom 1: Brand & Social */}
           <div className="space-y-5 md:col-span-2 lg:col-span-5">
-            <div className="flex items-center gap-2.5">
-              <span
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white"
-                aria-hidden="true"
-              >
-                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4">
-                  <rect x="4" y="13" width="3.5" height="7" rx="1.5" fill="currentColor" />
-                  <rect x="10.25" y="8" width="3.5" height="12" rx="1.5" fill="currentColor" />
-                  <rect x="16.5" y="4" width="3.5" height="16" rx="1.5" className="fill-primary" />
-                </svg>
-              </span>
-              <span className="font-heading text-base font-semibold tracking-tight text-white">
-                SOROT
-              </span>
-              <span className="text-xs text-zinc-200">Provinsi Bali</span>
-            </div>
+            <BrandLogo tone="dark" size="md" />
 
             <p className="max-w-md text-sm leading-relaxed text-zinc-200">
               Platform transparansi pembangunan publik Provinsi Bali untuk memantau progres fisik,
