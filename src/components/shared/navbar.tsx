@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BrandLogo } from "@/components/shared/brand-logo";
 import { buttonVariants } from "@/components/ui/button";
 import {
   getCurrentCitizenProfile,
@@ -54,7 +55,6 @@ function getUserMenuItems(role: UserRole): UserMenuItem[] {
   if (role === "admin") {
     return [
       { label: "Dashboard Super Admin", href: "/admin/dashboard", icon: ShieldCheck },
-      { label: "Dashboard Warga", href: "/user/dashboard", icon: LayoutDashboard },
     ];
   }
 
@@ -86,6 +86,7 @@ export function Navbar() {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = React.useState(false);
   const [isMobileProfileOpen, setIsMobileProfileOpen] = React.useState(false);
   const [profile, setProfile] = React.useState<CitizenProfile | null>(null);
+  const [isLoadingProfile, setIsLoadingProfile] = React.useState(true);
   const [isSigningOut, setIsSigningOut] = React.useState(false);
 
   const profileMenuRef = React.useRef<HTMLDivElement | null>(null);
@@ -97,6 +98,7 @@ export function Navbar() {
       const current = await getCurrentCitizenProfile();
       if (isActive) {
         setProfile(current);
+        setIsLoadingProfile(false);
       }
     };
 
@@ -110,7 +112,7 @@ export function Navbar() {
       isActive = false;
       unsubscribe();
     };
-  }, []);
+  }, [pathname]);
 
   React.useEffect(() => {
     if (!isProfileMenuOpen) return;
@@ -168,24 +170,9 @@ export function Navbar() {
         {/* Brand mark (monochrome + Signal Vermilion geometric accent) */}
         <Link
           href="/"
-          className="flex items-center gap-2.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-dark text-white"
-            aria-hidden="true"
-          >
-            <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4">
-              <rect x="4" y="13" width="3.5" height="7" rx="1.5" fill="currentColor" />
-              <rect x="10.25" y="8" width="3.5" height="12" rx="1.5" fill="currentColor" />
-              <rect x="16.5" y="4" width="3.5" height="16" rx="1.5" className="fill-primary" />
-            </svg>
-          </span>
-          <span className="flex items-baseline gap-1.5">
-            <span className="font-heading text-base font-semibold tracking-tight text-foreground">
-              SOROT
-            </span>
-            <span className="text-xs font-medium text-muted-foreground">Bali</span>
-          </span>
+          <BrandLogo tone="light" size="md" />
         </Link>
 
         {/* Clean borderless desktop links (centered in header) */}
@@ -218,7 +205,12 @@ export function Navbar() {
 
         {/* Right actions: Profile Dropdown / Masuk + Signal Red Pill CTA */}
         <div className="hidden items-center gap-2 md:flex">
-          {profile ? (
+          {isLoadingProfile ? (
+            <div
+              aria-label="Memuat status akun"
+              className="h-9 w-28 animate-pulse rounded-full border border-border bg-muted"
+            />
+          ) : profile ? (
             <div ref={profileMenuRef} className="relative">
               <button
                 type="button"
