@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarClock, Eye, Pencil, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GovernmentPagination } from "@/components/government/government-pagination";
@@ -117,17 +118,23 @@ export function PlannedProjectsView() {
                     {formatDateId(project.startDate)} — {formatDateId(project.endDate)}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                <div className="flex flex-col gap-2 border-t border-border pt-3">
                   <Link
                     href={`/government/projects/${project.id}/edit`}
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "w-full justify-center bg-card"
+                    )}
                   >
                     <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>Edit Rencana</span>
                   </Link>
                   <Link
                     href={`/government/projects/${project.id}`}
-                    className={buttonVariants({ variant: "dark", size: "sm" })}
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "w-full justify-center bg-card"
+                    )}
                   >
                     <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>Lihat Detail</span>
