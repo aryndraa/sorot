@@ -37,10 +37,13 @@ export interface AdminGateState {
 export async function getAdminGateState(): Promise<AdminGateState> {
   try {
     const supabase = await createSupabaseServerClient();
-    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+    const { data: userData, error: userError } = await supabase.auth.getUser();
 
-    const userId = claimsData?.claims?.sub;
-    if (claimsError || !userId) {
+    const userId = userData?.user?.id;
+    if (userError || !userId) {
+      if (userError) {
+        console.warn("[AdminAuth] Session validation failed:", userError.message);
+      }
       return { adminContext: null, currentUser: null };
     }
 
@@ -51,6 +54,11 @@ export async function getAdminGateState(): Promise<AdminGateState> {
       .maybeSingle();
 
     if (profileError || !profile) {
+      console.warn(
+        "[AdminAuth] Profile lookup failed for user:",
+        userId,
+        profileError?.message ?? "Profile not found"
+      );
       return { adminContext: null, currentUser: null };
     }
 

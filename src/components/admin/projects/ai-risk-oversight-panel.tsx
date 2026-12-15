@@ -363,6 +363,23 @@ export function AiRiskOversightPanel({
                           <span>Data Berubah</span>
                         </span>
                       )}
+
+                      {item.jobStatus === "processing" && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary px-2.5 py-1 text-[11px] font-semibold text-foreground">
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <span>Sedang Diproses</span>
+                        </span>
+                      )}
+
+                      {item.jobStatus === "failed" && (
+                        <span
+                          title={item.jobLastError ?? undefined}
+                          className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-primary"
+                        >
+                          <AlertCircle className="h-3 w-3" strokeWidth={1.75} />
+                          <span>Analisis Ulang Gagal</span>
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -419,7 +436,12 @@ export function AiRiskOversightPanel({
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={isProcessing || !summary.isGeminiConfigured || migrationMissing}
+                        disabled={
+                          isProcessing ||
+                          item.jobStatus === "processing" ||
+                          !summary.isGeminiConfigured ||
+                          migrationMissing
+                        }
                         onClick={() => void runBatchAction("single", item.projectId)}
                       >
                         {isSingleLoading ? (
@@ -453,27 +475,61 @@ export function AiRiskOversightPanel({
             Proyek Menunggu Analisis Awal ({unanalyzedProjects.length})
           </p>
           <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {unanalyzedProjects.slice(0, 6).map((p) => (
-              <div
-                key={p.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/30 px-3 py-2 text-xs"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-foreground">{p.name}</p>
-                  <p className="font-mono text-[11px] text-muted-foreground">{p.code}</p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isProcessing || !summary.isGeminiConfigured || migrationMissing}
-                  onClick={() => void runBatchAction("single", p.id)}
-                  className="shrink-0"
+            {unanalyzedProjects.slice(0, 6).map((p) => {
+              const jobStatusLabel =
+                p.jobStatus === "processing"
+                  ? "Sedang diproses"
+                  : p.jobStatus === "pending"
+                    ? "Menunggu"
+                    : p.jobStatus === "failed"
+                      ? "Gagal"
+                      : "Belum dianalisis";
+              const jobStatusClass =
+                p.jobStatus === "processing"
+                  ? "border-border bg-secondary text-foreground"
+                  : p.jobStatus === "pending"
+                    ? "border-amber-200 bg-amber-50 text-amber-800"
+                    : p.jobStatus === "failed"
+                      ? "border-red-200 bg-red-50 text-primary"
+                      : "border-border bg-card text-zinc-600";
+
+              return (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/30 px-3 py-2 text-xs"
                 >
-                  Analisis
-                </Button>
-              </div>
-            ))}
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-foreground">{p.name}</p>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[11px] text-muted-foreground">{p.code}</span>
+                      <span
+                        className={cn(
+                          "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                          jobStatusClass
+                        )}
+                      >
+                        {jobStatusLabel}
+                      </span>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={
+                      isProcessing ||
+                      p.jobStatus === "processing" ||
+                      !summary.isGeminiConfigured ||
+                      migrationMissing
+                    }
+                    onClick={() => void runBatchAction("single", p.id)}
+                    className="shrink-0"
+                  >
+                    Analisis
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

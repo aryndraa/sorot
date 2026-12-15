@@ -13,8 +13,18 @@ const postBodySchema = z.object({
 });
 
 export async function GET() {
-  const { adminContext } = await getAdminGateState();
+  const { adminContext, currentUser } = await getAdminGateState();
   if (!adminContext) {
+    if (!currentUser) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Sesi Anda telah berakhir atau belum login. Silakan masuk kembali sebagai Super Admin.",
+          error: { code: "UNAUTHORIZED" },
+        },
+        { status: 401 }
+      );
+    }
     return NextResponse.json(
       {
         success: false,
@@ -47,8 +57,20 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const { adminContext } = await getAdminGateState();
+  const { adminContext, currentUser } = await getAdminGateState();
   if (!adminContext) {
+    if (!currentUser) {
+      console.warn("[AI-Risk-API] Unauthenticated or expired session attempted POST");
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Sesi Anda telah berakhir atau belum login. Silakan masuk kembali sebagai Super Admin.",
+          error: { code: "UNAUTHORIZED" },
+        },
+        { status: 401 }
+      );
+    }
+    console.warn("[AI-Risk-API] Non-admin user attempted POST:", currentUser.id, currentUser.role);
     return NextResponse.json(
       {
         success: false,
@@ -85,10 +107,29 @@ export async function POST(request: Request) {
     );
   }
 
+  console.info("[AI-Risk-API] Admin triggered risk analysis:", {
+    adminId: adminContext.profile.id,
+    mode: parsedBody.mode,
+    projectId: parsedBody.projectId ?? null,
+    limit: parsedBody.limit ?? null,
+  });
+
   const batchOutcome = await processAdminProjectRiskBatch(parsedBody);
   const overview = await getAdminAiRiskOverview().catch(() => null);
 
   if (!batchOutcome.ok) {
+    const statusCode = batchOutcome.rateLimited
+      ? 429
+      : batchOutcome.errorCode === "UNAUTHORIZED"
+        ? 401
+        : batchOutcome.errorCode === "FORBIDDEN"
+          ? 403
+          : batchOutcome.errorCode === "ALREADY_PROCESSING"
+            ? 409
+            : batchOutcome.errorCode === "MIGRATION_MISSING"
+              ? 503
+              : 400;
+
     return NextResponse.json(
       {
         success: false,
@@ -96,7 +137,7 @@ export async function POST(request: Request) {
         data: overview?.data ?? null,
         error: { code: batchOutcome.errorCode ?? "AI_PROCESS_FAILED" },
       },
-      { status: batchOutcome.rateLimited ? 429 : 400 }
+      { status: statusCode }
     );
   }
 

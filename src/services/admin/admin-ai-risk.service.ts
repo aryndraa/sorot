@@ -12,6 +12,33 @@ import type {
 } from "@/types/ai.types";
 import type { Json } from "@/types/database.types";
 
+const STALE_LOCK_MS = 5 * 60_000;
+
+function isMissingAiMigrationError(
+  error: { code?: string | null; message?: string | null } | null | undefined
+): boolean {
+  if (!error) return false;
+  const code = error.code ?? "";
+  const msg = (error.message ?? "").toLowerCase();
+  return (
+    code === "42P01" ||
+    code === "42883" ||
+    code === "PGRST205" ||
+    code === "PGRST202" ||
+    msg.includes("does not exist") ||
+    msg.includes("schema cache") ||
+    msg.includes("could not find the table") ||
+    msg.includes("could not find the function")
+  );
+}
+
+function isLockFresh(lockedAt: string | null | undefined): boolean {
+  if (!lockedAt) return false;
+  const lockedMs = Date.parse(lockedAt);
+  if (!Number.isFinite(lockedMs)) return false;
+  return Date.now() - lockedMs < STALE_LOCK_MS;
+}
+
 const RISK_LEVEL_ORDER: Record<AiRiskLevel, number> = {
   critical: 0,
   high: 1,
@@ -98,9 +125,8 @@ export async function getAdminAiRiskOverview(): Promise<AdminAiRiskOverviewResul
 
   // Graceful fallback if migration 0008 has not been applied yet
   const isMissingTable =
-    analysesRes.error?.code === "42P01" ||
-    jobsRes.error?.code === "42P01" ||
-    analysesRes.error?.message?.toLowerCase().includes("does not exist");
+    isMissingAiMigrationError(analysesRes.error) ||
+    isMissingAiMigrationError(jobsRes.error);
 
   if (isMissingTable) {
     const emptyProjects = (projectsRes.data ?? []).map((p) => {
@@ -141,6 +167,14 @@ export async function getAdminAiRiskOverview(): Promise<AdminAiRiskOverviewResul
         unanalyzedProjects: emptyProjects,
       },
     };
+  }
+
+  if (analysesRes.error || jobsRes.error) {
+    console.error("[AI-Risk-Overview] Failed to query AI risk tables:", {
+      analysesError: analysesRes.error?.message ?? null,
+      jobsError: jobsRes.error?.message ?? null,
+    });
+    throw new Error("Gagal memuat data analisis risiko AI dari database.");
   }
 
   const latestAnalysisByProject = new Map<
@@ -366,6 +400,14 @@ async function analyzeSingleProjectSnapshot(
     })),
   };
 
+  console.info("[AI-Risk-Worker] Calling Gemini for project:", {
+    projectId,
+    projectCode: p.code,
+    model: GEMINI_CONFIG.models.riskAnalysis,
+    updatesCount: updatesRes.data?.length ?? 0,
+    reportsCount: reportsRes.data?.length ?? 0,
+  });
+
   const geminiRes = await generateGeminiStructuredJson({
     systemInstruction: RISK_ANALYSIS_SYSTEM_INSTRUCTION,
     userPrompt: `Analisis risiko proyek berikut dan hasilkan JSON sesuai skema:\n${JSON.stringify(compactPayload)}`,
@@ -374,6 +416,11 @@ async function analyzeSingleProjectSnapshot(
   });
 
   if (!geminiRes.ok) {
+    console.error("[AI-Risk-Worker] Gemini analysis failed:", {
+      projectId,
+      code: geminiRes.code,
+      message: geminiRes.message,
+    });
     return {
       ok: false,
       code: geminiRes.code,
@@ -381,6 +428,13 @@ async function analyzeSingleProjectSnapshot(
       retryable: geminiRes.retryable,
     };
   }
+
+  console.info("[AI-Risk-Worker] Gemini returned valid risk analysis:", {
+    projectId,
+    riskLevel: geminiRes.data.risk_level,
+    confidence: geminiRes.data.confidence_level,
+    modelUsed: geminiRes.modelUsed,
+  });
 
   // Re-check snapshot version before saving so stale analysis never overwrites newer changes
   const { data: verifyVersion } = await supabase.rpc(
@@ -407,6 +461,11 @@ async function analyzeSingleProjectSnapshot(
   });
 
   if (insertError) {
+    console.error("[AI-Risk-Worker] Failed to save analysis to DB:", {
+      projectId,
+      code: insertError.code,
+      message: insertError.message,
+    });
     return {
       ok: false,
       code: "DB_SAVE_ERROR",
@@ -414,6 +473,11 @@ async function analyzeSingleProjectSnapshot(
       retryable: true,
     };
   }
+
+  console.info("[AI-Risk-Worker] Saved analysis to project_risk_analyses:", {
+    projectId,
+    snapshotVersion: finalSnapshotVersion,
+  });
 
   return { ok: true };
 }
@@ -423,14 +487,16 @@ export async function processAdminProjectRiskBatch(params: {
   projectId?: string;
   limit?: number;
 }): Promise<ProcessRiskBatchResult> {
-  const { adminContext } = await getAdminGateState();
+  const { adminContext, currentUser } = await getAdminGateState();
   if (!adminContext) {
     return {
       ok: false,
       processedCount: 0,
       failedCount: 0,
-      errorCode: "UNAUTHORIZED",
-      message: "Hanya Super Admin aktif yang diizinkan menjalankan analisis risiko AI.",
+      errorCode: currentUser ? "FORBIDDEN" : "UNAUTHORIZED",
+      message: currentUser
+        ? "Hanya Super Admin aktif yang diizinkan menjalankan analisis risiko AI."
+        : "Sesi Anda telah berakhir atau belum login. Silakan masuk kembali sebagai Super Admin.",
     };
   }
 
@@ -454,6 +520,43 @@ export async function processAdminProjectRiskBatch(params: {
   let jobsToProcess: Array<{ id: string; project_id: string; source_data_version: string }> = [];
 
   if (params.mode === "single" && params.projectId) {
+    const { data: existingJob, error: existingJobErr } = await supabase
+      .from("project_risk_analysis_jobs")
+      .select("id, status, locked_at")
+      .eq("project_id", params.projectId)
+      .maybeSingle();
+
+    if (existingJobErr) {
+      if (isMissingAiMigrationError(existingJobErr)) {
+        return {
+          ok: false,
+          processedCount: 0,
+          failedCount: 0,
+          errorCode: "MIGRATION_MISSING",
+          message:
+            "Tabel analisis risiko AI belum tersedia di database. Terapkan migration 0008_ai_project_risk_analysis.sql terlebih dahulu.",
+        };
+      }
+      return {
+        ok: false,
+        processedCount: 0,
+        failedCount: 0,
+        errorCode: "QUEUE_ERROR",
+        message: "Gagal memeriksa status antrean proyek di database.",
+      };
+    }
+
+    if (existingJob?.status === "processing" && isLockFresh(existingJob.locked_at)) {
+      return {
+        ok: false,
+        processedCount: 0,
+        failedCount: 0,
+        errorCode: "ALREADY_PROCESSING",
+        message:
+          "Proyek ini sedang dalam proses analisis oleh permintaan lain. Harap tunggu hingga selesai.",
+      };
+    }
+
     const { data: snap } = await supabase.rpc("compute_project_ai_snapshot_version", {
       p_project_id: params.projectId,
     });
@@ -476,34 +579,98 @@ export async function processAdminProjectRiskBatch(params: {
       .single();
 
     if (upsertErr || !upsertedJob) {
+      console.error("[AI-Risk-Batch] Single upsert failed:", upsertErr?.message);
       return {
         ok: false,
         processedCount: 0,
         failedCount: 0,
-        errorCode: "QUEUE_ERROR",
-        message: "Gagal menyiapkan antrean analisis untuk proyek ini.",
+        errorCode: isMissingAiMigrationError(upsertErr) ? "MIGRATION_MISSING" : "QUEUE_ERROR",
+        message: isMissingAiMigrationError(upsertErr)
+          ? "Tabel analisis risiko AI belum tersedia di database. Terapkan migration 0008_ai_project_risk_analysis.sql terlebih dahulu."
+          : "Gagal menyiapkan antrean analisis untuk proyek ini.",
       };
     }
     jobsToProcess = [upsertedJob];
   } else if (params.mode === "initial") {
-    // Pick up to `safeLimit` unanalyzed projects in controlled batches
-    const [projectsRes, analyzedRes] = await Promise.all([
+    const [projectsRes, analyzedRes, jobsRes] = await Promise.all([
       supabase.from("projects").select("id").order("created_at", { ascending: false }),
       supabase.from("project_risk_analyses").select("project_id"),
+      supabase
+        .from("project_risk_analysis_jobs")
+        .select("id, project_id, status, locked_at"),
     ]);
 
+    if (projectsRes.error) {
+      console.error("[AI-Risk-Batch] Failed to query projects:", projectsRes.error.message);
+      return {
+        ok: false,
+        processedCount: 0,
+        failedCount: 0,
+        errorCode: "DB_QUERY_ERROR",
+        message: "Gagal memuat daftar proyek dari database.",
+      };
+    }
+
+    if (isMissingAiMigrationError(analyzedRes.error) || isMissingAiMigrationError(jobsRes.error)) {
+      console.error("[AI-Risk-Batch] Migration 0008 missing in Supabase:", {
+        analyzedErr: analyzedRes.error?.message ?? null,
+        jobsErr: jobsRes.error?.message ?? null,
+      });
+      return {
+        ok: false,
+        processedCount: 0,
+        failedCount: 0,
+        errorCode: "MIGRATION_MISSING",
+        message:
+          "Tabel analisis risiko AI belum tersedia di Supabase. Jalankan migration 0008_ai_project_risk_analysis.sql terlebih dahulu.",
+      };
+    }
+
+    if (analyzedRes.error || jobsRes.error) {
+      console.error("[AI-Risk-Batch] Failed to query AI status tables:", {
+        analyzedErr: analyzedRes.error?.message ?? null,
+        jobsErr: jobsRes.error?.message ?? null,
+      });
+      return {
+        ok: false,
+        processedCount: 0,
+        failedCount: 0,
+        errorCode: "DB_QUERY_ERROR",
+        message: "Gagal memeriksa status analisis proyek dari database.",
+      };
+    }
+
     const analyzedIds = new Set((analyzedRes.data ?? []).map((a) => a.project_id));
-    const targetIds = (projectsRes.data ?? [])
+    const activeProcessingIds = new Set(
+      (jobsRes.data ?? [])
+        .filter((j) => j.status === "processing" && isLockFresh(j.locked_at))
+        .map((j) => j.project_id)
+    );
+
+    const unanalyzedAllIds = (projectsRes.data ?? [])
       .map((p) => p.id)
-      .filter((id) => !analyzedIds.has(id))
+      .filter((id) => !analyzedIds.has(id));
+
+    const targetIds = unanalyzedAllIds
+      .filter((id) => !activeProcessingIds.has(id))
       .slice(0, safeLimit);
+
+    if (targetIds.length === 0 && unanalyzedAllIds.length > 0 && activeProcessingIds.size > 0) {
+      return {
+        ok: false,
+        processedCount: 0,
+        failedCount: 0,
+        errorCode: "ALREADY_PROCESSING",
+        message: "Proyek yang belum dianalisis saat ini sedang diproses oleh permintaan lain.",
+      };
+    }
 
     for (const pid of targetIds) {
       const { data: snap } = await supabase.rpc("compute_project_ai_snapshot_version", {
         p_project_id: pid,
       });
       const version = typeof snap === "string" && snap ? snap : "initial";
-      const { data: jobRow } = await supabase
+      const { data: jobRow, error: upsertErr } = await supabase
         .from("project_risk_analysis_jobs")
         .upsert(
           {
@@ -519,7 +686,24 @@ export async function processAdminProjectRiskBatch(params: {
         )
         .select("id, project_id, source_data_version")
         .single();
-      if (jobRow) jobsToProcess.push(jobRow);
+
+      if (upsertErr || !jobRow) {
+        console.error("[AI-Risk-Batch] Initial job upsert failed:", {
+          projectId: pid,
+          code: upsertErr?.code,
+          message: upsertErr?.message,
+        });
+        return {
+          ok: false,
+          processedCount: 0,
+          failedCount: 0,
+          errorCode: isMissingAiMigrationError(upsertErr) ? "MIGRATION_MISSING" : "QUEUE_ERROR",
+          message: isMissingAiMigrationError(upsertErr)
+            ? "Tabel antrean analisis AI belum tersedia di database."
+            : "Gagal mendaftarkan proyek ke antrean analisis di database.",
+        };
+      }
+      jobsToProcess.push(jobRow);
     }
   } else {
     const { data: claimed, error: claimError } = await supabase.rpc(
@@ -527,13 +711,15 @@ export async function processAdminProjectRiskBatch(params: {
       { p_limit: safeLimit }
     );
     if (claimError) {
+      console.error("[AI-Risk-Batch] claim_due_project_risk_jobs failed:", claimError.message);
       return {
         ok: false,
         processedCount: 0,
         failedCount: 0,
-        errorCode: "QUEUE_ERROR",
-        message:
-          "Gagal mengambil antrean analisis. Pastikan migration 0008_ai_project_risk_analysis.sql sudah diterapkan.",
+        errorCode: isMissingAiMigrationError(claimError) ? "MIGRATION_MISSING" : "QUEUE_ERROR",
+        message: isMissingAiMigrationError(claimError)
+          ? "Gagal mengambil antrean analisis. Pastikan migration 0008_ai_project_risk_analysis.sql sudah diterapkan."
+          : "Gagal mengambil antrean analisis dari database.",
       };
     }
     jobsToProcess = (claimed ?? []).map((j) => ({
@@ -542,6 +728,12 @@ export async function processAdminProjectRiskBatch(params: {
       source_data_version: j.source_data_version,
     }));
   }
+
+  console.info("[AI-Risk-Batch] Queued jobs ready:", {
+    adminId: adminContext.profile.id,
+    mode: params.mode,
+    count: jobsToProcess.length,
+  });
 
   if (jobsToProcess.length === 0) {
     return {
