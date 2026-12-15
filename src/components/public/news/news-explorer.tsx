@@ -197,20 +197,6 @@ export function NewsExplorer({
             berbagai sumber berita.
           </p>
         </div>
-
-        {/* Simulation Disclosure Notice */}
-        <div className="flex items-start gap-2.5 rounded-2xl border border-border bg-muted/60 px-4 py-3 text-xs text-muted-foreground">
-          <Info
-            className="mt-0.5 h-4 w-4 shrink-0 text-foreground"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-          <p className="leading-relaxed">
-            <span className="font-semibold text-foreground">Penanda Data Simulasi:</span> Seluruh
-            daftar berita dan ringkasan pada halaman ini merupakan data simulasi untuk pratinjau
-            antarmuka SOROT News dan bukan kutipan aktual dari kantor berita eksternal.
-          </p>
-        </div>
       </section>
 
       {/* B. Featured News (Displayed when viewing default unfiltered feed) */}
