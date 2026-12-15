@@ -22,6 +22,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AdminSelect } from "@/components/admin/admin-select";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { MarkdownArticleContent } from "@/components/shared/markdown-article-content";
@@ -425,50 +426,43 @@ export function AdminNewsEditorForm({
 
               <div>
                 <label className="mb-1 block text-xs font-bold text-foreground">Kategori</label>
-                <select
+                <AdminSelect
+                  ariaLabel="Kategori"
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as NewsCategory)}
-                  className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"
-                >
-                  {NEWS_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(v) => setCategory(v as NewsCategory)}
+                  className="w-full"
+                  options={NEWS_CATEGORIES.map((c) => ({ value: c, label: c }))}
+                />
               </div>
 
               <div>
                 <label className="mb-1 block text-xs font-bold text-foreground">Wilayah Bali</label>
-                <select
+                <AdminSelect
+                  ariaLabel="Wilayah Bali"
                   value={region}
-                  onChange={(e) => setRegion(e.target.value as NewsRegion)}
-                  className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"
-                >
-                  {NEWS_REGIONS.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(v) => setRegion(v as NewsRegion)}
+                  className="w-full"
+                  options={NEWS_REGIONS.map((r) => ({ value: r, label: r }))}
+                />
               </div>
 
               <div>
                 <label className="mb-1 block text-xs font-bold text-foreground">
                   Proyek Terkait (Opsional)
                 </label>
-                <select
+                <AdminSelect
+                  ariaLabel="Proyek Terkait"
                   value={projectId}
-                  onChange={(e) => setProjectId(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-medium text-foreground"
-                >
-                  <option value="">Tidak ditautkan ke proyek</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.code} — {p.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setProjectId}
+                  className="w-full"
+                  options={[
+                    { value: "", label: "Tidak ditautkan ke proyek" },
+                    ...projects.map((p) => ({
+                      value: p.id,
+                      label: `${p.code} — ${p.name}`,
+                    })),
+                  ]}
+                />
               </div>
 
               <div>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Ban, Building2, CheckCircle2, Loader2, UserMinus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AdminSelect } from "@/components/admin/admin-select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { UserRoleBadge } from "@/components/shared/status-badge";
 import { formatDateId } from "@/lib/helpers/format-date";
@@ -201,21 +202,19 @@ export function AdminUserDetailView({
             ) : (
               <>
                 <div>
-                  <label htmlFor="agency-select" className="block text-xs font-bold text-foreground">
+                  <label htmlFor="agency-select" className="mb-1.5 block text-xs font-bold text-foreground">
                     Instansi Terverifikasi
                   </label>
-                  <select
-                    id="agency-select"
+                  <AdminSelect
+                    ariaLabel="Instansi Terverifikasi"
                     value={selectedAgencyId}
-                    onChange={(e) => setSelectedAgencyId(e.target.value)}
-                    className="mt-1.5 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground focus:border-foreground focus:outline-none"
-                  >
-                    {verifiedAgencies.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setSelectedAgencyId}
+                    className="w-full"
+                    options={verifiedAgencies.map((a) => ({
+                      value: a.id,
+                      label: a.name,
+                    }))}
+                  />
                 </div>
 
                 <div className="flex flex-wrap gap-2">

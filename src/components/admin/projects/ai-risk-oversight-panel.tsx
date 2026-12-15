@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { AdminSelect } from "@/components/admin/admin-select";
 import { formatDateId } from "@/lib/helpers/format-date";
 import { formatCurrencyCompact } from "@/lib/helpers/format-currency";
 import { cn } from "@/lib/utils";
@@ -230,18 +231,19 @@ export function AiRiskOversightPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Filter tingkat risiko AI"
+          <AdminSelect
+            ariaLabel="Filter tingkat risiko AI"
             value={riskFilter}
-            onChange={(e) => setRiskFilter(e.target.value as "all" | AiRiskLevel)}
-            className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-          >
-            <option value="all">Semua Tingkat Risiko</option>
-            <option value="critical">Kritis</option>
-            <option value="high">Tinggi</option>
-            <option value="medium">Sedang</option>
-            <option value="low">Rendah</option>
-          </select>
+            onChange={(v) => setRiskFilter(v as "all" | AiRiskLevel)}
+            className="h-9 w-full rounded-xl text-xs sm:w-auto"
+            options={[
+              { value: "all", label: "Semua Tingkat Risiko" },
+              { value: "critical", label: "Kritis" },
+              { value: "high", label: "Tinggi" },
+              { value: "medium", label: "Sedang" },
+              { value: "low", label: "Rendah" },
+            ]}
+          />
 
           <Button
             type="button"

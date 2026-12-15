@@ -9,15 +9,15 @@ import {
   Newspaper,
   Pencil,
   Plus,
-  Search,
   Star,
   Trash2,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { AdminActionMenu } from "@/components/admin/admin-action-menu";
+import { AdminFilterBar } from "@/components/admin/admin-filter-bar";
 import { AdminPagination } from "@/components/admin/admin-pagination";
+import { AdminSelect } from "@/components/admin/admin-select";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { formatDateId } from "@/lib/helpers/format-date";
 import { notifyAdmin } from "@/lib/toast/panel-toast";
 import {
@@ -103,47 +103,34 @@ export function AdminNewsView({ news }: { news: AdminNewsItem[] }) {
       </div>
 
       {/* Unified Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3.5">
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500"
-            strokeWidth={1.75}
-          />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari judul, wilayah, penulis..."
-            className="pl-9"
-          />
-        </div>
+      <AdminFilterBar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Cari judul, wilayah, penulis..."
+      >
+        <AdminSelect
+          ariaLabel="Filter kategori berita"
+          value={categoryFilter}
+          onChange={setCategoryFilter}
+          className="h-9 w-full rounded-xl text-xs sm:w-auto sm:max-w-[200px]"
+          options={[
+            { value: "all", label: "Semua Kategori" },
+            ...NEWS_CATEGORIES.map((c) => ({ value: c, label: c })),
+          ]}
+        />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Filter kategori berita"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="h-9 rounded-full border border-border bg-background px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-          >
-            <option value="all">Semua Kategori</option>
-            {NEWS_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filter status publikasi"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as "all" | "published" | "draft")}
-            className="h-9 rounded-full border border-border bg-background px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-          >
-            <option value="all">Semua Status</option>
-            <option value="published">Terbit</option>
-            <option value="draft">Draf</option>
-          </select>
-        </div>
-      </div>
+        <AdminSelect
+          ariaLabel="Filter status publikasi"
+          value={statusFilter}
+          onChange={(v) => setStatusFilter(v as "all" | "published" | "draft")}
+          className="h-9 w-full rounded-xl text-xs sm:w-auto"
+          options={[
+            { value: "all", label: "Semua Status" },
+            { value: "published", label: "Terbit" },
+            { value: "draft", label: "Draf" },
+          ]}
+        />
+      </AdminFilterBar>
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">

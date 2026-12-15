@@ -2,10 +2,12 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, MapPin, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Loader2, MapPin, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AdminActionMenu } from "@/components/admin/admin-action-menu";
+import { AdminFilterBar } from "@/components/admin/admin-filter-bar";
 import { AdminPagination } from "@/components/admin/admin-pagination";
+import { AdminSelect } from "@/components/admin/admin-select";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { notifyAdmin } from "@/lib/toast/panel-toast";
@@ -125,33 +127,25 @@ export function AdminRegionsView({ regions }: { regions: AdminRegionItem[] }) {
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3.5">
-        <div className="relative w-full sm:w-64">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500"
-            strokeWidth={1.75}
-          />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama atau kode wilayah..."
-            className="pl-9"
-          />
-        </div>
-        <select
-          aria-label="Filter tipe wilayah"
+      <AdminFilterBar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Cari nama atau kode wilayah..."
+      >
+        <AdminSelect
+          ariaLabel="Filter tipe wilayah"
           value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-          className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-        >
-          <option value="all">Semua Tingkat</option>
-          {(Object.keys(REGION_TYPE_LABELS) as RegionType[]).map((t) => (
-            <option key={t} value={t}>
-              {REGION_TYPE_LABELS[t]}
-            </option>
-          ))}
-        </select>
-      </div>
+          onChange={setTypeFilter}
+          className="h-9 w-full rounded-xl text-xs sm:w-auto"
+          options={[
+            { value: "all", label: "Semua Tingkat" },
+            ...(Object.keys(REGION_TYPE_LABELS) as RegionType[]).map((t) => ({
+              value: t,
+              label: REGION_TYPE_LABELS[t],
+            })),
+          ]}
+        />
+      </AdminFilterBar>
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
@@ -162,14 +156,14 @@ export function AdminRegionsView({ regions }: { regions: AdminRegionItem[] }) {
         <Card className="overflow-hidden border-border bg-card">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-secondary/60 text-xs font-bold text-zinc-700">
+              <thead className="border-b border-border bg-secondary/60 text-left text-xs font-bold text-zinc-700">
                 <tr>
-                  <th className="px-4 py-3">Kode</th>
-                  <th className="px-4 py-3">Nama Wilayah</th>
-                  <th className="px-4 py-3">Tingkat</th>
-                  <th className="px-4 py-3">Induk</th>
-                  <th className="px-4 py-3">Proyek</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
+                  <th className="px-4 py-3 text-left">Kode</th>
+                  <th className="px-4 py-3 text-left">Nama Wilayah</th>
+                  <th className="px-4 py-3 text-left">Tingkat</th>
+                  <th className="px-4 py-3 text-left">Induk</th>
+                  <th className="px-4 py-3 text-left">Proyek</th>
+                  <th className="px-4 py-3 text-left">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -256,35 +250,35 @@ export function AdminRegionsView({ regions }: { regions: AdminRegionItem[] }) {
                   <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Contoh: 51.03.06" className="mt-1" />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-foreground">Tingkat Wilayah</label>
-                  <select
+                  <label className="mb-1 block text-xs font-bold text-foreground">Tingkat Wilayah</label>
+                  <AdminSelect
+                    ariaLabel="Tingkat Wilayah"
                     value={type}
-                    onChange={(e) => setType(e.target.value as RegionType)}
-                    className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground focus:border-foreground focus:outline-none"
-                  >
-                    {(Object.keys(REGION_TYPE_LABELS) as RegionType[]).map((t) => (
-                      <option key={t} value={t}>
-                        {REGION_TYPE_LABELS[t]}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => setType(v as RegionType)}
+                    className="w-full"
+                    options={(Object.keys(REGION_TYPE_LABELS) as RegionType[]).map((t) => ({
+                      value: t,
+                      label: REGION_TYPE_LABELS[t],
+                    }))}
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-foreground">Wilayah Induk (Opsional)</label>
-                  <select
+                  <label className="mb-1 block text-xs font-bold text-foreground">Wilayah Induk (Opsional)</label>
+                  <AdminSelect
+                    ariaLabel="Wilayah Induk"
                     value={parentId}
-                    onChange={(e) => setParentId(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground focus:border-foreground focus:outline-none"
-                  >
-                    <option value="">Tidak ada induk</option>
-                    {regions
-                      .filter((r) => r.id !== editing?.id)
-                      .map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.code} — {r.name}
-                        </option>
-                      ))}
-                  </select>
+                    onChange={setParentId}
+                    className="w-full"
+                    options={[
+                      { value: "", label: "Tidak ada induk" },
+                      ...regions
+                        .filter((r) => r.id !== editing?.id)
+                        .map((r) => ({
+                          value: r.id,
+                          label: `${r.code} — ${r.name}`,
+                        })),
+                    ]}
+                  />
                 </div>
                 {formError && <p className="text-xs font-medium text-primary">{formError}</p>}
               </div>

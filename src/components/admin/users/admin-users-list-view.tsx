@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Info, Search, Users } from "lucide-react";
+import { ArrowRight, Info, Users } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { AdminFilterBar } from "@/components/admin/admin-filter-bar";
 import { AdminPagination } from "@/components/admin/admin-pagination";
+import { AdminSelect } from "@/components/admin/admin-select";
 import { UserRoleBadge } from "@/components/shared/status-badge";
 import { formatDateId } from "@/lib/helpers/format-date";
 import type { AdminUserItem } from "@/services/admin/admin-users.service";
@@ -64,57 +65,47 @@ export function AdminUsersListView({
         <span>Pembuatan akun baru dilakukan melalui pendaftaran atau Supabase Dashboard.</span>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3.5">
-        <div className="relative w-full sm:w-64">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500"
-            strokeWidth={1.75}
-          />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama, email, instansi..."
-            className="pl-9"
-          />
-        </div>
-
-        <select
-          aria-label="Filter peran"
+      <AdminFilterBar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Cari nama, email, instansi..."
+      >
+        <AdminSelect
+          ariaLabel="Filter peran"
           value={roleFilter}
-          onChange={(e) => setRoleFilter(e.target.value)}
-          className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-        >
-          <option value="all">Semua Peran</option>
-          <option value="citizen">Warga</option>
-          <option value="government">Instansi</option>
-          <option value="admin">Super Admin</option>
-        </select>
+          onChange={setRoleFilter}
+          className="h-9 w-full rounded-xl text-xs sm:w-auto"
+          options={[
+            { value: "all", label: "Semua Peran" },
+            { value: "citizen", label: "Warga" },
+            { value: "government", label: "Instansi" },
+            { value: "admin", label: "Super Admin" },
+          ]}
+        />
 
-        <select
-          aria-label="Filter status akun"
+        <AdminSelect
+          ariaLabel="Filter status akun"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-        >
-          <option value="all">Semua Status</option>
-          <option value="active">Aktif</option>
-          <option value="suspended">Ditangguhkan</option>
-        </select>
+          onChange={setStatusFilter}
+          className="h-9 w-full rounded-xl text-xs sm:w-auto"
+          options={[
+            { value: "all", label: "Semua Status" },
+            { value: "active", label: "Aktif" },
+            { value: "suspended", label: "Ditangguhkan" },
+          ]}
+        />
 
-        <select
-          aria-label="Filter instansi"
+        <AdminSelect
+          ariaLabel="Filter instansi"
           value={agencyFilter}
-          onChange={(e) => setAgencyFilter(e.target.value)}
-          className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-        >
-          <option value="all">Semua Instansi</option>
-          {verifiedAgencies.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-      </div>
+          onChange={setAgencyFilter}
+          className="h-9 w-full rounded-xl text-xs sm:w-auto sm:max-w-[200px]"
+          options={[
+            { value: "all", label: "Semua Instansi" },
+            ...verifiedAgencies.map((a) => ({ value: a.id, label: a.name })),
+          ]}
+        />
+      </AdminFilterBar>
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
@@ -126,13 +117,13 @@ export function AdminUsersListView({
           <Card className="hidden overflow-hidden border-border bg-card md:block">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-secondary/60 text-xs font-bold text-zinc-700">
+                <thead className="border-b border-border bg-secondary/60 text-left text-xs font-bold text-zinc-700">
                   <tr>
-                    <th className="px-4 py-3">Pengguna</th>
-                    <th className="px-4 py-3">Peran & Instansi</th>
-                    <th className="px-4 py-3">Kontribusi</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Aksi</th>
+                    <th className="px-4 py-3 text-left">Pengguna</th>
+                    <th className="px-4 py-3 text-left">Peran & Instansi</th>
+                    <th className="px-4 py-3 text-left">Kontribusi</th>
+                    <th className="px-4 py-3 text-left">Status</th>
+                    <th className="px-4 py-3 text-left">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">

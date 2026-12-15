@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Search, ShieldAlert, Sparkles } from "lucide-react";
+import { ArrowRight, ShieldAlert, Sparkles } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { ProgressComparison } from "@/components/shared/progress-comparison";
 import { ProjectStatusBadge, RiskLevelBadge } from "@/components/shared/status-badge";
+import { AdminFilterBar } from "@/components/admin/admin-filter-bar";
+import { AdminSelect } from "@/components/admin/admin-select";
 import { AiRiskOversightPanel } from "@/components/admin/projects/ai-risk-oversight-panel";
 import { ANOMALY_LABELS } from "@/lib/constants/project-status";
 import { formatCurrencyCompact } from "@/lib/helpers/format-currency";
@@ -104,62 +105,47 @@ export function OversightView({
       ) : (
         <>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3.5">
-        <div className="relative w-full sm:w-64">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500"
-            strokeWidth={1.75}
-          />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari proyek atau dinas..."
-            className="pl-9"
-          />
-        </div>
-
-        <select
-          aria-label="Filter indikator anomali"
+      <AdminFilterBar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Cari proyek atau dinas..."
+      >
+        <AdminSelect
+          ariaLabel="Filter indikator anomali"
           value={anomalyFilter}
-          onChange={(e) => setAnomalyFilter(e.target.value as "all" | AnomalyIndicator)}
-          className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-        >
-          <option value="all">Semua Indikator Anomali</option>
-          {(Object.keys(ANOMALY_LABELS) as AnomalyIndicator[]).map((key) => (
-            <option key={key} value={key}>
-              {ANOMALY_LABELS[key]}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => setAnomalyFilter(v as "all" | AnomalyIndicator)}
+          className="h-9 w-full rounded-xl text-xs sm:w-auto sm:max-w-[210px]"
+          options={[
+            { value: "all", label: "Semua Indikator Anomali" },
+            ...(Object.keys(ANOMALY_LABELS) as AnomalyIndicator[]).map((key) => ({
+              value: key,
+              label: ANOMALY_LABELS[key],
+            })),
+          ]}
+        />
 
-        <select
-          aria-label="Filter instansi"
+        <AdminSelect
+          ariaLabel="Filter instansi"
           value={agencyFilter}
-          onChange={(e) => setAgencyFilter(e.target.value)}
-          className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-        >
-          <option value="all">Semua Instansi</option>
-          {agencies.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
+          onChange={setAgencyFilter}
+          className="h-9 w-full rounded-xl text-xs sm:w-auto sm:max-w-[200px]"
+          options={[
+            { value: "all", label: "Semua Instansi" },
+            ...agencies.map((a) => ({ value: a.id, label: a.name })),
+          ]}
+        />
 
-        <select
-          aria-label="Filter wilayah"
+        <AdminSelect
+          ariaLabel="Filter wilayah"
           value={regionFilter}
-          onChange={(e) => setRegionFilter(e.target.value)}
-          className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-        >
-          <option value="all">Semua Wilayah</option>
-          {regions.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </select>
-      </div>
+          onChange={setRegionFilter}
+          className="h-9 w-full rounded-xl text-xs sm:w-auto sm:max-w-[180px]"
+          options={[
+            { value: "all", label: "Semua Wilayah" },
+            ...regions.map((r) => ({ value: r.id, label: r.name })),
+          ]}
+        />
+      </AdminFilterBar>
 
       {anomalousProjects.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">

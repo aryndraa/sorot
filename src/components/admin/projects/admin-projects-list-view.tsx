@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ExternalLink, FolderKanban, Info, Search } from "lucide-react";
+import { ArrowRight, ExternalLink, FolderKanban, Info } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { AdminActionMenu } from "@/components/admin/admin-action-menu";
+import { AdminFilterBar } from "@/components/admin/admin-filter-bar";
 import { AdminPagination } from "@/components/admin/admin-pagination";
+import { AdminSelect } from "@/components/admin/admin-select";
 import { ProjectStatusBadge, RiskLevelBadge } from "@/components/shared/status-badge";
 import { formatCurrencyCompact, formatPercentage } from "@/lib/helpers/format-currency";
 import type { AdminProjectItem } from "@/services/admin/admin-projects.service";
@@ -71,75 +72,58 @@ export function AdminProjectsListView({
         <span>Mode pengawasan — data dikelola oleh instansi pelaksana.</span>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3.5">
-        <div className="relative w-full sm:w-64">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500"
-            strokeWidth={1.75}
-          />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari kode, nama proyek, dinas..."
-            className="pl-9"
-          />
-        </div>
-
-        <select
-          aria-label="Filter status proyek"
+      <AdminFilterBar
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Cari kode, nama proyek, dinas..."
+      >
+        <AdminSelect
+          ariaLabel="Filter status proyek"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-        >
-          <option value="all">Semua Status</option>
-          <option value="ongoing">Berjalan</option>
-          <option value="delayed">Terlambat</option>
-          <option value="completed">Selesai</option>
-          <option value="planned">Direncanakan</option>
-        </select>
+          onChange={setStatusFilter}
+          className="h-9 w-full rounded-xl text-xs sm:w-auto"
+          options={[
+            { value: "all", label: "Semua Status" },
+            { value: "ongoing", label: "Berjalan" },
+            { value: "delayed", label: "Terlambat" },
+            { value: "completed", label: "Selesai" },
+            { value: "planned", label: "Direncanakan" },
+          ]}
+        />
 
-        <select
-          aria-label="Filter instansi"
+        <AdminSelect
+          ariaLabel="Filter instansi"
           value={agencyFilter}
-          onChange={(e) => setAgencyFilter(e.target.value)}
-          className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-        >
-          <option value="all">Semua Instansi</option>
-          {agencies.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
+          onChange={setAgencyFilter}
+          className="h-9 w-full rounded-xl text-xs sm:w-auto sm:max-w-[200px]"
+          options={[
+            { value: "all", label: "Semua Instansi" },
+            ...agencies.map((a) => ({ value: a.id, label: a.name })),
+          ]}
+        />
 
-        <select
-          aria-label="Filter wilayah"
+        <AdminSelect
+          ariaLabel="Filter wilayah"
           value={regionFilter}
-          onChange={(e) => setRegionFilter(e.target.value)}
-          className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-        >
-          <option value="all">Semua Wilayah</option>
-          {regions.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </select>
+          onChange={setRegionFilter}
+          className="h-9 w-full rounded-xl text-xs sm:w-auto sm:max-w-[180px]"
+          options={[
+            { value: "all", label: "Semua Wilayah" },
+            ...regions.map((r) => ({ value: r.id, label: r.name })),
+          ]}
+        />
 
-        <select
-          aria-label="Filter kategori"
+        <AdminSelect
+          ariaLabel="Filter kategori"
           value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-          className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-        >
-          <option value="all">Semua Kategori</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </div>
+          onChange={setCategoryFilter}
+          className="h-9 w-full rounded-xl text-xs sm:w-auto sm:max-w-[180px]"
+          options={[
+            { value: "all", label: "Semua Kategori" },
+            ...categories.map((c) => ({ value: c.id, label: c.name })),
+          ]}
+        />
+      </AdminFilterBar>
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
@@ -154,13 +138,13 @@ export function AdminProjectsListView({
           <Card className="hidden overflow-hidden border-border bg-card md:block">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-secondary/60 text-xs font-bold text-zinc-700">
+                <thead className="border-b border-border bg-secondary/60 text-left text-xs font-bold text-zinc-700">
                   <tr>
-                    <th className="px-4 py-3">Proyek</th>
-                    <th className="px-4 py-3">Instansi & Wilayah</th>
-                    <th className="px-4 py-3">Pagu & Progres</th>
-                    <th className="px-4 py-3">Status & Risiko</th>
-                    <th className="px-4 py-3 text-right">Aksi</th>
+                    <th className="px-4 py-3 text-left">Proyek</th>
+                    <th className="px-4 py-3 text-left">Instansi & Wilayah</th>
+                    <th className="px-4 py-3 text-left">Pagu & Progres</th>
+                    <th className="px-4 py-3 text-left">Status & Risiko</th>
+                    <th className="px-4 py-3 text-left">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { AdminPagination } from "@/components/admin/admin-pagination";
+import { AdminSelect } from "@/components/admin/admin-select";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -166,12 +167,13 @@ export function ReportsModerationView({
           </button>
         </div>
 
-        <div className="relative w-full sm:w-72">
+        <div className="relative min-w-0 flex-1 lg:ml-auto lg:max-w-xs">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500"
+            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500"
             strokeWidth={1.75}
           />
           <Input
+            type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={
@@ -179,7 +181,7 @@ export function ReportsModerationView({
                 ? "Cari judul laporan, proyek, pelapor..."
                 : "Cari isi masukan, proyek, warga..."
             }
-            className="pl-9"
+            className="h-9 rounded-xl border-input bg-background pl-9 text-xs font-medium focus-visible:ring-1 focus-visible:ring-ring/40 focus-visible:ring-offset-0"
           />
         </div>
       </div>
@@ -187,46 +189,49 @@ export function ReportsModerationView({
       {activeTab === "reports" ? (
         <div className="space-y-4">
           {/* Filters */}
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Filter status moderasi"
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3">
+            <AdminSelect
+              ariaLabel="Filter status moderasi"
               value={moderationFilter}
-              onChange={(e) => setModerationFilter(e.target.value)}
-              className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-            >
-              <option value="all">Semua Moderasi</option>
-              <option value="pending">Menunggu Moderasi</option>
-              <option value="approved">Disetujui</option>
-              <option value="flagged">Ditandai</option>
-              <option value="hidden">Disembunyikan</option>
-            </select>
+              onChange={setModerationFilter}
+              className="h-9 w-full rounded-xl text-xs sm:w-auto"
+              options={[
+                { value: "all", label: "Semua Moderasi" },
+                { value: "pending", label: "Menunggu Moderasi" },
+                { value: "approved", label: "Disetujui" },
+                { value: "flagged", label: "Ditandai" },
+                { value: "hidden", label: "Disembunyikan" },
+              ]}
+            />
 
-            <select
-              aria-label="Filter status penanganan"
+            <AdminSelect
+              ariaLabel="Filter status penanganan"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-            >
-              <option value="all">Semua Status Instansi</option>
-              <option value="received">Diterima</option>
-              <option value="verified">Diverifikasi</option>
-              <option value="in_progress">Ditindaklanjuti</option>
-              <option value="resolved">Selesai</option>
-              <option value="rejected">Ditolak</option>
-            </select>
+              onChange={setStatusFilter}
+              className="h-9 w-full rounded-xl text-xs sm:w-auto"
+              options={[
+                { value: "all", label: "Semua Status Instansi" },
+                { value: "received", label: "Diterima" },
+                { value: "verified", label: "Diverifikasi" },
+                { value: "in_progress", label: "Ditindaklanjuti" },
+                { value: "resolved", label: "Selesai" },
+                { value: "rejected", label: "Ditolak" },
+              ]}
+            />
 
-            <select
-              aria-label="Filter prioritas"
+            <AdminSelect
+              ariaLabel="Filter prioritas"
               value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
-              className="h-9 rounded-full border border-border bg-card px-3.5 text-xs font-medium text-foreground focus:border-foreground focus:outline-none"
-            >
-              <option value="all">Semua Prioritas</option>
-              <option value="critical">Kritis</option>
-              <option value="high">Tinggi</option>
-              <option value="medium">Sedang</option>
-              <option value="low">Rendah</option>
-            </select>
+              onChange={setPriorityFilter}
+              className="h-9 w-full rounded-xl text-xs sm:w-auto"
+              options={[
+                { value: "all", label: "Semua Prioritas" },
+                { value: "critical", label: "Kritis" },
+                { value: "high", label: "Tinggi" },
+                { value: "medium", label: "Sedang" },
+                { value: "low", label: "Rendah" },
+              ]}
+            />
           </div>
 
           {filteredReports.length === 0 ? (
@@ -242,14 +247,14 @@ export function ReportsModerationView({
               <Card className="hidden overflow-hidden border-border bg-card md:block">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-border bg-secondary/60 text-xs font-bold text-zinc-700">
+                    <thead className="border-b border-border bg-secondary/60 text-left text-xs font-bold text-zinc-700">
                       <tr>
-                        <th className="px-4 py-3">Laporan & Proyek</th>
-                        <th className="px-4 py-3">Pelapor</th>
-                        <th className="px-4 py-3">Prioritas</th>
-                        <th className="px-4 py-3">Moderasi Admin</th>
-                        <th className="px-4 py-3">Status Instansi</th>
-                        <th className="px-4 py-3 text-right">Aksi</th>
+                        <th className="px-4 py-3 text-left">Laporan & Proyek</th>
+                        <th className="px-4 py-3 text-left">Pelapor</th>
+                        <th className="px-4 py-3 text-left">Prioritas</th>
+                        <th className="px-4 py-3 text-left">Moderasi Admin</th>
+                        <th className="px-4 py-3 text-left">Status Instansi</th>
+                        <th className="px-4 py-3 text-left">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">

@@ -150,7 +150,7 @@ export function AgenciesListView({
       </div>
 
       {/* Unified Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3.5">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 lg:flex-row lg:items-center">
         <div className="flex flex-wrap items-center gap-1.5">
           {MONITORING_TABS.map((tab) => {
             const active = statusFilter === tab.value;
@@ -160,7 +160,7 @@ export function AgenciesListView({
                 type="button"
                 onClick={() => setStatusFilter(tab.value)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors duration-150",
+                  "inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors duration-150",
                   active
                     ? "border-foreground bg-foreground text-background"
                     : "border-border bg-background text-zinc-700 hover:bg-secondary"
@@ -173,16 +173,17 @@ export function AgenciesListView({
           })}
         </div>
 
-        <div className="relative w-full sm:w-72">
+        <div className="relative min-w-0 flex-1 lg:ml-auto lg:max-w-xs">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500"
+            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500"
             strokeWidth={1.75}
           />
           <Input
+            type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama dinas, email, pejabat..."
-            className="pl-9"
+            className="h-9 rounded-xl border-input bg-background pl-9 text-xs font-medium focus-visible:ring-1 focus-visible:ring-ring/40 focus-visible:ring-offset-0"
           />
         </div>
       </div>
@@ -200,14 +201,14 @@ export function AgenciesListView({
           <Card className="hidden overflow-hidden border-border bg-card md:block">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-secondary/60 text-xs font-bold text-zinc-700">
+                <thead className="border-b border-border bg-secondary/60 text-left text-xs font-bold text-zinc-700">
                   <tr>
-                    <th className="px-5 py-3.5">Instansi & Wilayah</th>
-                    <th className="px-5 py-3.5">Proyek & Risiko</th>
-                    <th className="px-5 py-3.5">Pagu & Serapan</th>
-                    <th className="px-5 py-3.5">Laporan</th>
-                    <th className="px-5 py-3.5">Status</th>
-                    <th className="px-5 py-3.5 text-right">Aksi</th>
+                    <th className="px-5 py-3.5 text-left">Instansi & Wilayah</th>
+                    <th className="px-5 py-3.5 text-left">Proyek & Risiko</th>
+                    <th className="px-5 py-3.5 text-left">Pagu & Serapan</th>
+                    <th className="px-5 py-3.5 text-left">Laporan</th>
+                    <th className="px-5 py-3.5 text-left">Status</th>
+                    <th className="px-5 py-3.5 text-left">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
