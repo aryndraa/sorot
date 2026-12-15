@@ -78,7 +78,17 @@ export function GovernmentSelect({
       setIsOpen(false);
     };
 
-    const handleScrollOrResize = () => setIsOpen(false);
+    const handleScrollOrResize = (event: Event) => {
+      if (
+        event.type === "scroll" &&
+        menuRef.current &&
+        event.target instanceof Node &&
+        menuRef.current.contains(event.target)
+      ) {
+        return;
+      }
+      setIsOpen(false);
+    };
 
     window.addEventListener("keydown", handleKeyDown);
     document.addEventListener("mousedown", handleOutside);
@@ -102,7 +112,10 @@ export function GovernmentSelect({
         aria-haspopup="listbox"
         onClick={() => setIsOpen((prev) => !prev)}
         className={cn(
-          "inline-flex h-10 items-center justify-between gap-2 rounded-xl border border-input bg-background px-3.5 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+          "inline-flex h-10 items-center justify-between gap-2 rounded-xl border bg-background px-3.5 text-sm font-medium whitespace-nowrap text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20",
+          isOpen
+            ? "border-foreground/40 bg-background"
+            : "border-input hover:border-foreground/30 hover:bg-secondary/40",
           className
         )}
       >
@@ -132,7 +145,7 @@ export function GovernmentSelect({
               minWidth: coords.width,
               transform: coords.openUpward ? "translateY(-100%)" : undefined,
             }}
-            className="z-50 max-h-64 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-lg"
+            className="z-50 max-h-64 overflow-y-auto rounded-2xl border border-border bg-card p-1.5 shadow-xl"
           >
             <div className="flex flex-col gap-0.5">
               {options.map((opt) => {
@@ -149,14 +162,16 @@ export function GovernmentSelect({
                       triggerRef.current?.focus();
                     }}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isSelected
-                        ? "bg-foreground text-background"
-                        : "text-foreground hover:bg-secondary"
+                        ? "bg-secondary font-semibold text-foreground"
+                        : "font-medium text-zinc-700 hover:bg-muted hover:text-foreground"
                     )}
                   >
                     <span className="truncate">{opt.label}</span>
-                    {isSelected && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />}
+                    {isSelected && (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={2} />
+                    )}
                   </button>
                 );
               })}
