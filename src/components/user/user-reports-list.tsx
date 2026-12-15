@@ -8,8 +8,6 @@ import {
   ArrowUpRight,
   Calendar,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   FilePlus2,
   FileText,
   FolderSearch,
@@ -21,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SharedPagination } from "@/components/shared/pagination";
 import {
   REPORT_STATUS_LABELS,
   type ReportPriority,
@@ -139,8 +138,6 @@ export function UserReportsList({
   );
 
   const hasActiveFilters = query.trim() !== "" || status !== "all" || period !== "all";
-  const startItem = result.totalItems === 0 ? 0 : (result.currentPage - 1) * result.pageSize + 1;
-  const endItem = Math.min(result.currentPage * result.pageSize, result.totalItems);
 
   return (
     <div className="space-y-6">
@@ -394,65 +391,14 @@ export function UserReportsList({
       )}
 
       {/* 4. Pagination */}
-      {result.totalItems > 0 && (
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-border pt-4 sm:flex-row">
-          <p className="text-xs text-muted-foreground tabular-nums">
-            Menampilkan <span className="font-semibold text-foreground">{startItem}</span>–
-            <span className="font-semibold text-foreground">{endItem}</span> dari{" "}
-            <span className="font-semibold text-foreground">{result.totalItems}</span> laporan
-          </p>
-
-          {result.totalPages > 1 && (
-            <nav aria-label="Navigasi halaman laporan saya" className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={result.currentPage <= 1}
-                onClick={() => updateFilter({ page: result.currentPage - 1 }, false)}
-                aria-label="Halaman sebelumnya"
-              >
-                <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Sebelumnya</span>
-              </Button>
-
-              {Array.from({ length: result.totalPages }, (_, index) => index + 1).map(
-                (pageNumber) => {
-                  const isCurrent = pageNumber === result.currentPage;
-                  return (
-                    <button
-                      key={pageNumber}
-                      type="button"
-                      onClick={() => updateFilter({ page: pageNumber }, false)}
-                      aria-current={isCurrent ? "page" : undefined}
-                      className={cn(
-                        "flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        isCurrent
-                          ? "bg-foreground text-background"
-                          : "border border-border bg-card text-foreground hover:bg-muted"
-                      )}
-                    >
-                      {pageNumber}
-                    </button>
-                  );
-                }
-              )}
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={result.currentPage >= result.totalPages}
-                onClick={() => updateFilter({ page: result.currentPage + 1 }, false)}
-                aria-label="Halaman berikutnya"
-              >
-                <span>Berikutnya</span>
-                <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </Button>
-            </nav>
-          )}
-        </div>
-      )}
+      <SharedPagination
+        currentPage={result.currentPage}
+        totalPages={result.totalPages}
+        totalItems={result.totalItems}
+        pageSize={result.pageSize}
+        itemLabel="laporan"
+        onPageChange={(nextPage) => updateFilter({ page: nextPage }, false)}
+      />
     </div>
   );
 }

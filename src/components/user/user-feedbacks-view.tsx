@@ -8,8 +8,6 @@ import {
   Building2,
   Calendar,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   FolderSearch,
   MapPin,
@@ -19,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SharedPagination } from "@/components/shared/pagination";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { formatDateId } from "@/lib/helpers/format-date";
 import {
@@ -165,10 +164,6 @@ export function UserFeedbacksView({
     const start = (currentPage - 1) * FEEDBACKS_PAGE_SIZE;
     return filteredFeedbacks.slice(start, start + FEEDBACKS_PAGE_SIZE);
   }, [currentPage, filteredFeedbacks]);
-
-  const startItem =
-    filteredFeedbacks.length === 0 ? 0 : (currentPage - 1) * FEEDBACKS_PAGE_SIZE + 1;
-  const endItem = Math.min(currentPage * FEEDBACKS_PAGE_SIZE, filteredFeedbacks.length);
 
   const handleStatusFilterChange = (nextFilter: UserFeedbackFilter) => {
     setStatusFilter(nextFilter);
@@ -471,67 +466,14 @@ export function UserFeedbacksView({
             })}
 
             {/* Pagination Footer (5 items per page) */}
-            <div className="flex flex-col items-center justify-between gap-3 pt-2 sm:flex-row">
-              <p className="text-xs text-muted-foreground tabular-nums">
-                Menampilkan <span className="font-semibold text-foreground">{startItem}</span>–
-                <span className="font-semibold text-foreground">{endItem}</span> dari{" "}
-                <span className="font-semibold text-foreground">{filteredFeedbacks.length}</span>{" "}
-                masukan
-              </p>
-
-              {totalPages > 1 && (
-                <nav
-                  aria-label="Navigasi halaman masukan saya"
-                  className="flex items-center gap-1.5"
-                >
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={currentPage <= 1}
-                    onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-                    aria-label="Halaman masukan sebelumnya"
-                  >
-                    <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Sebelumnya</span>
-                  </Button>
-
-                  {Array.from({ length: totalPages }, (_, index) => index + 1).map(
-                    (pageNumber) => {
-                      const isCurrent = pageNumber === currentPage;
-                      return (
-                        <button
-                          key={pageNumber}
-                          type="button"
-                          onClick={() => setPage(pageNumber)}
-                          aria-current={isCurrent ? "page" : undefined}
-                          className={cn(
-                            "flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            isCurrent
-                              ? "bg-foreground text-background"
-                              : "border border-border bg-card text-foreground hover:bg-muted"
-                          )}
-                        >
-                          {pageNumber}
-                        </button>
-                      );
-                    }
-                  )}
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={currentPage >= totalPages}
-                    onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
-                    aria-label="Halaman masukan berikutnya"
-                  >
-                    <span>Berikutnya</span>
-                    <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  </Button>
-                </nav>
-              )}
-            </div>
+            <SharedPagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredFeedbacks.length}
+              pageSize={FEEDBACKS_PAGE_SIZE}
+              itemLabel="masukan"
+              onPageChange={setPage}
+            />
           </div>
         )}
       </section>

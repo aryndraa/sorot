@@ -8,8 +8,6 @@ import {
   ArrowUpRight,
   BadgeCheck,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   FilePlus2,
   FileText,
   FolderSearch,
@@ -24,6 +22,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FilterDropdown } from "@/components/shared/filter-dropdown";
+import { SharedPagination } from "@/components/shared/pagination";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import type {
@@ -138,10 +137,6 @@ export function UserDashboardView({
     const start = (currentPage - 1) * ACTIVITIES_PAGE_SIZE;
     return filteredActivities.slice(start, start + ACTIVITIES_PAGE_SIZE);
   }, [currentPage, filteredActivities]);
-
-  const startItem =
-    filteredActivities.length === 0 ? 0 : (currentPage - 1) * ACTIVITIES_PAGE_SIZE + 1;
-  const endItem = Math.min(currentPage * ACTIVITIES_PAGE_SIZE, filteredActivities.length);
 
   const hasActiveFilters =
     query.trim() !== "" || entityFilter !== "all" || actionFilter !== "all";
@@ -467,67 +462,14 @@ export function UserDashboardView({
             </ol>
 
             {/* Pagination Footer */}
-            <div className="flex flex-col items-center justify-between gap-3 pt-1 sm:flex-row">
-              <p className="text-xs text-muted-foreground tabular-nums">
-                Menampilkan <span className="font-semibold text-foreground">{startItem}</span>–
-                <span className="font-semibold text-foreground">{endItem}</span> dari{" "}
-                <span className="font-semibold text-foreground">{filteredActivities.length}</span>{" "}
-                aktivitas
-              </p>
-
-              {totalPages > 1 && (
-                <nav
-                  aria-label="Navigasi halaman aktivitas terbaru"
-                  className="flex items-center gap-1.5"
-                >
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={currentPage <= 1}
-                    onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-                    aria-label="Halaman aktivitas sebelumnya"
-                  >
-                    <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Sebelumnya</span>
-                  </Button>
-
-                  {Array.from({ length: totalPages }, (_, index) => index + 1).map(
-                    (pageNumber) => {
-                      const isCurrent = pageNumber === currentPage;
-                      return (
-                        <button
-                          key={pageNumber}
-                          type="button"
-                          onClick={() => setPage(pageNumber)}
-                          aria-current={isCurrent ? "page" : undefined}
-                          className={cn(
-                            "flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            isCurrent
-                              ? "bg-foreground text-background"
-                              : "border border-border bg-card text-foreground hover:bg-muted"
-                          )}
-                        >
-                          {pageNumber}
-                        </button>
-                      );
-                    }
-                  )}
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={currentPage >= totalPages}
-                    onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
-                    aria-label="Halaman aktivitas berikutnya"
-                  >
-                    <span>Berikutnya</span>
-                    <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  </Button>
-                </nav>
-              )}
-            </div>
+            <SharedPagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredActivities.length}
+              pageSize={ACTIVITIES_PAGE_SIZE}
+              itemLabel="aktivitas"
+              onPageChange={setPage}
+            />
           </div>
         )}
       </section>
