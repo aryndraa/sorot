@@ -32,6 +32,7 @@ import type { LiveProjectDetailData } from "@/services/public/project-detail-sup
 import { ProjectBudgetSection } from "@/components/public/projects/budget/project-budget-section";
 import { ProjectOverviewSection } from "@/components/public/projects/overview/project-overview-section";
 import { PublicProjectCard } from "@/components/public/projects/public-project-card";
+import { ProjectChatbot } from "@/components/public/projects/project-chatbot";
 import { ProjectTimeline } from "@/components/public/projects/timeline/project-timeline";
 import {
   GiveFeedbackBottomSheet,
@@ -686,6 +687,9 @@ export function ProjectDetailView({
         onClose={() => setIsFeedbackSheetOpen(false)}
         onSubmitFeedback={handleSubmitPublicFeedback}
       />
+
+      {/* Project-Scoped AI Chatbot (Local Session State Only) */}
+      <ProjectChatbot projectCode={project.code} projectName={project.name} />
     </div>
   );
 }

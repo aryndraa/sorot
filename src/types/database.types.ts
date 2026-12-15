@@ -733,6 +733,118 @@ export type Database = {
           },
         ];
       };
+      project_risk_analyses: {
+        Row: {
+          analyzed_at: string;
+          confidence_level: "low" | "medium" | "high";
+          created_at: string;
+          data_limitations: string;
+          id: string;
+          model_used: string;
+          project_id: string;
+          prompt_version: string;
+          recommendations: Json;
+          risk_indicators: Json;
+          risk_level: "low" | "medium" | "high" | "critical";
+          risk_reason: string;
+          source_data_version: string;
+          summary: string;
+        };
+        Insert: {
+          analyzed_at?: string;
+          confidence_level: "low" | "medium" | "high";
+          created_at?: string;
+          data_limitations: string;
+          id?: string;
+          model_used: string;
+          project_id: string;
+          prompt_version: string;
+          recommendations?: Json;
+          risk_indicators?: Json;
+          risk_level: "low" | "medium" | "high" | "critical";
+          risk_reason: string;
+          source_data_version: string;
+          summary: string;
+        };
+        Update: {
+          analyzed_at?: string;
+          confidence_level?: "low" | "medium" | "high";
+          created_at?: string;
+          data_limitations?: string;
+          id?: string;
+          model_used?: string;
+          project_id?: string;
+          prompt_version?: string;
+          recommendations?: Json;
+          risk_indicators?: Json;
+          risk_level?: "low" | "medium" | "high" | "critical";
+          risk_reason?: string;
+          source_data_version?: string;
+          summary?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "project_risk_analyses_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      project_risk_analysis_jobs: {
+        Row: {
+          attempts: number;
+          completed_at: string | null;
+          created_at: string;
+          id: string;
+          last_error: string | null;
+          locked_at: string | null;
+          max_attempts: number;
+          project_id: string;
+          scheduled_for: string;
+          source_data_version: string;
+          status: "pending" | "processing" | "completed" | "failed";
+          updated_at: string;
+        };
+        Insert: {
+          attempts?: number;
+          completed_at?: string | null;
+          created_at?: string;
+          id?: string;
+          last_error?: string | null;
+          locked_at?: string | null;
+          max_attempts?: number;
+          project_id: string;
+          scheduled_for?: string;
+          source_data_version: string;
+          status?: "pending" | "processing" | "completed" | "failed";
+          updated_at?: string;
+        };
+        Update: {
+          attempts?: number;
+          completed_at?: string | null;
+          created_at?: string;
+          id?: string;
+          last_error?: string | null;
+          locked_at?: string | null;
+          max_attempts?: number;
+          project_id?: string;
+          scheduled_for?: string;
+          source_data_version?: string;
+          status?: "pending" | "processing" | "completed" | "failed";
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "project_risk_analysis_jobs_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: true;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       system_settings: {
         Row: {
           created_at: string;
@@ -762,6 +874,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      claim_due_project_risk_jobs: {
+        Args: { p_limit?: number };
+        Returns: Database["public"]["Tables"]["project_risk_analysis_jobs"]["Row"][];
+      };
+      compute_project_ai_snapshot_version: {
+        Args: { p_project_id: string };
+        Returns: string;
+      };
       get_my_agency_id: {
         Args: Record<PropertyKey, never>;
         Returns: string | null;
