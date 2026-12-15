@@ -54,8 +54,12 @@ export default async function CreateUserReportPage({
     );
   }
 
+  const reportableProjects = outcome.projects.filter(
+    (item) => !item.isPlanned && item.status !== "planned"
+  );
+
   const normalizedParam = projectParam.toLowerCase();
-  const lockedProject = normalizedParam
+  const matchedProject = normalizedParam
     ? (outcome.projects.find(
         (item) =>
           item.code.toLowerCase() === normalizedParam ||
@@ -63,10 +67,20 @@ export default async function CreateUserReportPage({
       ) ?? null)
     : null;
 
+  const isMatchedPlanned = Boolean(
+    matchedProject && (matchedProject.isPlanned || matchedProject.status === "planned")
+  );
+  const lockedProject = isMatchedPlanned ? null : matchedProject;
+  const blockedPlannedProject =
+    isMatchedPlanned && matchedProject
+      ? { code: matchedProject.code, name: matchedProject.name }
+      : null;
+
   return (
     <CreateReportForm
-      projects={outcome.projects}
+      projects={reportableProjects}
       lockedProject={lockedProject}
+      blockedPlannedProject={blockedPlannedProject}
     />
   );
 }

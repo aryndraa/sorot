@@ -14,9 +14,9 @@ import {
   Loader2,
   LogOut,
   Mail,
-  MapPin,
   Pencil,
   RotateCcw,
+  ShieldCheck,
   User as UserIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -32,6 +32,7 @@ import {
   signOutUser,
   translateAuthError,
   updatePassword,
+  type UserRole,
 } from "@/services/auth/auth.service";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,13 +45,28 @@ function computeInitials(name: string): string {
   return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
 }
 
+function formatRoleLabel(role: UserRole | null): string {
+  switch (role) {
+    case "citizen":
+      return "Warga";
+    case "government":
+      return "Bukan Warga (Petugas Instansi)";
+    case "admin":
+      return "Bukan Warga (Super Admin)";
+    default:
+      return "Belum tersedia";
+  }
+}
+
 interface UserProfileViewProps {
   initialProfile: UserProfileSummary;
+  role?: UserRole | null;
   loadError?: string | null;
 }
 
 export function UserProfileView({
   initialProfile,
+  role = null,
   loadError = null,
 }: UserProfileViewProps) {
   const router = useRouter();
@@ -291,20 +307,11 @@ export function UserProfileView({
           aria-label="Informasi pribadi"
           className="flex h-full flex-col space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-6 lg:col-span-6"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-border pb-3.5">
-            <div className="flex items-center gap-2">
-              <UserIcon className="h-4 w-4 text-foreground" strokeWidth={1.75} aria-hidden="true" />
-              <h2 className="font-heading text-base font-bold text-foreground">
-                Informasi Pribadi
-              </h2>
-            </div>
-
-            {!isEditingProfile && (
-              <Button type="button" variant="outline" size="sm" onClick={handleStartEdit}>
-                <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>Edit Profil</span>
-              </Button>
-            )}
+          <div className="flex items-center gap-2 border-b border-border pb-3.5">
+            <UserIcon className="h-4 w-4 text-foreground" strokeWidth={1.75} aria-hidden="true" />
+            <h2 className="font-heading text-base font-bold text-foreground">
+              Informasi Pribadi
+            </h2>
           </div>
 
           {profileFeedback && (
@@ -348,11 +355,11 @@ export function UserProfileView({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="rounded-xl bg-muted/50 px-3.5 py-2.5">
                     <dt className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                      <MapPin className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Wilayah</span>
+                      <ShieldCheck className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Peran</span>
                     </dt>
                     <dd className="mt-0.5 text-xs font-semibold text-foreground">
-                      {profile.region}
+                      {formatRoleLabel(role)}
                     </dd>
                   </div>
 
@@ -367,10 +374,12 @@ export function UserProfileView({
                 </div>
               </dl>
 
-              <p className="rounded-xl border border-dashed border-border bg-muted/25 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                Informasi profil digunakan sebagai identitas akun warga saat menyampaikan laporan
-                dan menerima tanggapan instansi.
-              </p>
+              <div className="flex justify-end pt-1">
+                <Button type="button" variant="dark" size="sm" onClick={handleStartEdit}>
+                  <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Edit Profil</span>
+                </Button>
+              </div>
             </div>
           ) : (
             <form
@@ -610,7 +619,7 @@ export function UserProfileView({
               </div>
             </div>
 
-            <div className="pt-1">
+            <div className="flex justify-end pt-1">
               <Button type="submit" variant="dark" size="sm" disabled={isChangingPassword}>
                 {isChangingPassword ? (
                   <>

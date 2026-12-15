@@ -408,28 +408,36 @@ export async function getCurrentCitizenProfile(): Promise<CitizenProfile | null>
       return null;
     }
 
-    const { data: profileRow } = await supabase
+    const { data: profileRow, error: profileError } = await supabase
       .from("profiles")
       .select("id, full_name, email, role, status, agency_id")
       .eq("id", user.id)
       .maybeSingle();
 
-    if (profileRow?.status === "suspended") {
+    if (profileError || !profileRow) {
+      return null;
+    }
+
+    if (profileRow.status === "suspended") {
       await supabase.auth.signOut();
       return null;
     }
 
+    const resolvedFullName =
+      profileRow.full_name?.trim() ||
+      (typeof user.user_metadata?.full_name === "string"
+        ? user.user_metadata.full_name.trim()
+        : "") ||
+      user.email?.split("@")[0] ||
+      "Pengguna";
+
     return {
-      id: profileRow?.id ?? user.id,
-      fullName:
-        profileRow?.full_name ??
-        (typeof user.user_metadata?.full_name === "string"
-          ? user.user_metadata.full_name
-          : user.email?.split("@")[0] ?? "Warga Bali"),
-      email: profileRow?.email ?? user.email ?? "",
-      role: profileRow?.role ?? "citizen",
-      status: profileRow?.status ?? "active",
-      agencyId: profileRow?.agency_id ?? null,
+      id: profileRow.id,
+      fullName: resolvedFullName,
+      email: profileRow.email?.trim() || user.email || "",
+      role: profileRow.role,
+      status: profileRow.status,
+      agencyId: profileRow.agency_id ?? null,
     };
   } catch {
     return null;

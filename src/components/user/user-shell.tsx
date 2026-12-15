@@ -17,14 +17,13 @@ import { cn } from "@/lib/utils";
 import {
   getCurrentCitizenProfile,
   subscribeToAuthChanges,
+  type CitizenProfile,
 } from "@/services/auth/auth.service";
-import { MOCK_USER_PROFILE } from "@/lib/constants/mock-user-dashboard";
 
 const USER_NAV_ITEMS = [
   { label: "Dashboard", href: "/user/dashboard", icon: LayoutDashboard },
   { label: "Laporan Saya", href: "/user/reports", icon: FileText },
-  { label: "Buat Laporan", href: "/user/reports/create", icon: FilePlus2 },
-  { label: "Masukan Warga", href: "/user/feedbacks", icon: MessageSquare },
+  { label: "Masukan Saya", href: "/user/feedbacks", icon: MessageSquare },
   { label: "Profil & Pengaturan", href: "/user/profile", icon: User },
 ] as const;
 
@@ -76,7 +75,7 @@ function SidebarNavContent({
             const isActive =
               item.href === "/user/reports"
                 ? pathname === "/user/reports" ||
-                  (pathname.startsWith("/user/reports/") && pathname !== "/user/reports/create")
+                (pathname.startsWith("/user/reports/") && pathname !== "/user/reports/create")
                 : pathname === item.href;
 
             return (
@@ -114,23 +113,47 @@ function SidebarNavContent({
   );
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "W";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
+}
+
 export function UserShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [isMobileOpen, setIsMobileOpen] = React.useState(false);
+  const [profile, setProfile] = React.useState<CitizenProfile | null>(null);
+  const [isLoadingProfile, setIsLoadingProfile] = React.useState(true);
 
   React.useEffect(() => {
     let isMounted = true;
-    const checkSession = async () => {
-      const profile = await getCurrentCitizenProfile();
+    const syncSession = async () => {
+      const current = await getCurrentCitizenProfile();
       if (!isMounted) return;
-      if (!profile) {
+      if (!current) {
+        setProfile(null);
+        setIsLoadingProfile(false);
         router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+        return;
       }
+      if (current.role !== "citizen") {
+        setProfile(null);
+        setIsLoadingProfile(false);
+        router.replace(
+          current.role === "government" ? "/government/dashboard" : "/"
+        );
+        return;
+      }
+      setProfile(current);
+      setIsLoadingProfile(false);
     };
 
+    void syncSession();
+
     const unsubscribe = subscribeToAuthChanges(() => {
-      void checkSession();
+      void syncSession();
     });
     return () => {
       isMounted = false;
@@ -148,6 +171,19 @@ export function UserShell({ children }: { children: React.ReactNode }) {
   }, [isMobileOpen]);
 
   const currentPageLabel = getBreadcrumbLabel(pathname);
+
+  if (isLoadingProfile || !profile || profile.role !== "citizen") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4 text-foreground">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-card px-6 py-5 text-center shadow-xs">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-foreground" />
+          <p className="text-xs font-medium text-muted-foreground">
+            Memverifikasi akses Panel Warga...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-muted/40 text-foreground">
@@ -217,9 +253,11 @@ export function UserShell({ children }: { children: React.ReactNode }) {
               className="flex items-center gap-2 rounded-full border border-border bg-background py-1 pr-3 pl-1 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-foreground font-mono text-[10px] font-bold text-background">
-                {MOCK_USER_PROFILE.initials}
+                {getInitials(profile.fullName)}
               </span>
-              <span className="hidden sm:inline">{MOCK_USER_PROFILE.name}</span>
+              <span className="hidden max-w-[140px] truncate sm:inline">
+                {profile.fullName}
+              </span>
             </Link>
           </div>
         </header>

@@ -31,7 +31,7 @@ export default async function UserProfilePage() {
 
   const { data: profileRow, error: profileError } = await supabase
     .from("profiles")
-    .select("id, full_name, email, created_at")
+    .select("id, full_name, email, role, created_at")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -58,6 +58,7 @@ export default async function UserProfilePage() {
   return (
     <UserProfileView
       initialProfile={initialProfile}
+      role={profileRow?.role ?? null}
       loadError={profileError ? "Gagal memuat data profil Anda dari database." : null}
     />
   );

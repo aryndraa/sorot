@@ -54,7 +54,6 @@ function getUserMenuItems(role: UserRole): UserMenuItem[] {
   if (role === "admin") {
     return [
       { label: "Dashboard Super Admin", href: "/admin/dashboard", icon: ShieldCheck },
-      { label: "Dashboard Warga", href: "/user/dashboard", icon: LayoutDashboard },
     ];
   }
 
@@ -86,6 +85,7 @@ export function Navbar() {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = React.useState(false);
   const [isMobileProfileOpen, setIsMobileProfileOpen] = React.useState(false);
   const [profile, setProfile] = React.useState<CitizenProfile | null>(null);
+  const [isLoadingProfile, setIsLoadingProfile] = React.useState(true);
   const [isSigningOut, setIsSigningOut] = React.useState(false);
 
   const profileMenuRef = React.useRef<HTMLDivElement | null>(null);
@@ -97,6 +97,7 @@ export function Navbar() {
       const current = await getCurrentCitizenProfile();
       if (isActive) {
         setProfile(current);
+        setIsLoadingProfile(false);
       }
     };
 
@@ -110,7 +111,7 @@ export function Navbar() {
       isActive = false;
       unsubscribe();
     };
-  }, []);
+  }, [pathname]);
 
   React.useEffect(() => {
     if (!isProfileMenuOpen) return;
@@ -218,7 +219,12 @@ export function Navbar() {
 
         {/* Right actions: Profile Dropdown / Masuk + Signal Red Pill CTA */}
         <div className="hidden items-center gap-2 md:flex">
-          {profile ? (
+          {isLoadingProfile ? (
+            <div
+              aria-label="Memuat status akun"
+              className="h-9 w-28 animate-pulse rounded-full border border-border bg-muted"
+            />
+          ) : profile ? (
             <div ref={profileMenuRef} className="relative">
               <button
                 type="button"

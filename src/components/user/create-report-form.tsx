@@ -65,6 +65,7 @@ const ReportProjectLocationMap = dynamic(
 interface CreateReportFormProps {
   projects: PublicProjectSummary[];
   lockedProject?: PublicProjectSummary | null;
+  blockedPlannedProject?: { code: string; name: string } | null;
 }
 
 interface PhotoAttachment {
@@ -93,6 +94,7 @@ function hasValidProjectCoordinates(project: PublicProjectSummary | null): boole
 export function CreateReportForm({
   projects,
   lockedProject = null,
+  blockedPlannedProject = null,
 }: CreateReportFormProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -110,6 +112,17 @@ export function CreateReportForm({
         }
       : null
   );
+  const [latInput, setLatInput] = React.useState(() =>
+    lockedProject && hasValidProjectCoordinates(lockedProject)
+      ? lockedProject.latitude.toFixed(5)
+      : ""
+  );
+  const [lngInput, setLngInput] = React.useState(() =>
+    lockedProject && hasValidProjectCoordinates(lockedProject)
+      ? lockedProject.longitude.toFixed(5)
+      : ""
+  );
+  const [coordError, setCoordError] = React.useState<string | null>(null);
 
   const [photo, setPhoto] = React.useState<PhotoAttachment | null>(null);
   const [photoError, setPhotoError] = React.useState<string | null>(null);
@@ -213,6 +226,58 @@ export function CreateReportForm({
     };
   }, [photo]);
 
+  const syncPinAndInputs = (nextPin: ReportProblemCoordinates | null) => {
+    setProblemPin(nextPin);
+    setCoordError(null);
+    if (nextPin) {
+      setLatInput(nextPin.latitude.toFixed(5));
+      setLngInput(nextPin.longitude.toFixed(5));
+    } else {
+      setLatInput("");
+      setLngInput("");
+    }
+  };
+
+  const handleManualCoordChange = (field: "lat" | "lng", rawValue: string) => {
+    const nextLatStr = field === "lat" ? rawValue : latInput;
+    const nextLngStr = field === "lng" ? rawValue : lngInput;
+    if (field === "lat") setLatInput(rawValue);
+    else setLngInput(rawValue);
+
+    const trimmedLat = nextLatStr.trim();
+    const trimmedLng = nextLngStr.trim();
+    if (!trimmedLat && !trimmedLng) {
+      setCoordError(null);
+      return;
+    }
+
+    if (!trimmedLat || !trimmedLng) {
+      setCoordError(null);
+      return;
+    }
+
+    const parsedLat = Number(trimmedLat);
+    const parsedLng = Number(trimmedLng);
+    if (
+      !Number.isFinite(parsedLat) ||
+      !Number.isFinite(parsedLng) ||
+      parsedLat < -90 ||
+      parsedLat > 90 ||
+      parsedLng < -180 ||
+      parsedLng > 180
+    ) {
+      setCoordError("Koordinat tidak valid. Latitude harus -90 s.d. 90 dan Longitude -180 s.d. 180.");
+      return;
+    }
+
+    setCoordError(null);
+    setProblemPin({
+      latitude: parsedLat,
+      longitude: parsedLng,
+      isCustomPin: true,
+    });
+  };
+
   const handleSelectProject = (project: PublicProjectSummary) => {
     if (lockedProject) return;
     setValue("projectId", project.id, { shouldValidate: true });
@@ -221,13 +286,13 @@ export function CreateReportForm({
     setHighlightedIndex(0);
 
     if (hasValidProjectCoordinates(project)) {
-      setProblemPin({
+      syncPinAndInputs({
         latitude: project.latitude,
         longitude: project.longitude,
         isCustomPin: false,
       });
     } else {
-      setProblemPin(null);
+      syncPinAndInputs(null);
     }
   };
 
@@ -235,14 +300,14 @@ export function CreateReportForm({
     if (lockedProject) return;
     setValue("projectId", "", { shouldValidate: true });
     setProjectSearch("");
-    setProblemPin(null);
+    syncPinAndInputs(null);
     setHighlightedIndex(0);
     setIsProjectDropdownOpen(true);
   };
 
   const handleResetPinToProject = () => {
     if (!selectedProject || !hasValidProjectCoordinates(selectedProject)) return;
-    setProblemPin({
+    syncPinAndInputs({
       latitude: selectedProject.latitude,
       longitude: selectedProject.longitude,
       isCustomPin: false,
@@ -317,14 +382,42 @@ export function CreateReportForm({
 
   const onSubmit = async (values: CreateReportInput) => {
     if (isSubmitting) return;
+    if (coordError) {
+      setSubmitError(coordError);
+      return;
+    }
     setSubmitError(null);
 
     const effectiveProjectId = lockedProject ? lockedProject.id : values.projectId;
+    const trimmedLocation = values.location.trim();
+    const hasEmbeddedCoords = /(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/.test(trimmedLocation);
+    const parsedLat = Number(latInput.trim());
+    const parsedLng = Number(lngInput.trim());
+    const hasManualCoords =
+      latInput.trim().length > 0 &&
+      lngInput.trim().length > 0 &&
+      Number.isFinite(parsedLat) &&
+      Number.isFinite(parsedLng) &&
+      parsedLat >= -90 &&
+      parsedLat <= 90 &&
+      parsedLng >= -180 &&
+      parsedLng <= 180;
+    const activeCoords = hasManualCoords
+      ? { latitude: parsedLat, longitude: parsedLng }
+      : problemPin
+        ? { latitude: problemPin.latitude, longitude: problemPin.longitude }
+        : null;
+
+    const formattedLocation =
+      activeCoords && !hasEmbeddedCoords
+        ? `${trimmedLocation} (${activeCoords.latitude.toFixed(5)}, ${activeCoords.longitude.toFixed(5)})`
+        : trimmedLocation;
+
     const result = await submitUserReportToSupabase({
       projectId: effectiveProjectId,
       title: values.title,
       category: values.category,
-      location: values.location,
+      location: formattedLocation,
       description: values.description,
       photoFile: photo?.file ?? null,
     });
@@ -358,7 +451,7 @@ export function CreateReportForm({
     });
     setProjectSearch(lockedProject?.name ?? "");
     setIsProjectDropdownOpen(false);
-    setProblemPin(
+    syncPinAndInputs(
       lockedProject && hasValidProjectCoordinates(lockedProject)
         ? {
             latitude: lockedProject.latitude,
@@ -436,11 +529,34 @@ export function CreateReportForm({
             Buat Laporan
           </h1>
           <p className="text-sm text-muted-foreground">
-            Sampaikan kendala pelaksanaan atau kondisi lapangan proyek pembangunan publik di Bali
+            Sampaikan kendala pelaksanaan atau kondisi lapangan proyek pembangunan aktif di Bali
             kepada instansi terkait.
           </p>
         </div>
       </header>
+
+      {blockedPlannedProject && (
+        <div
+          role="alert"
+          className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3.5 text-xs text-amber-950 sm:flex-row sm:items-center"
+        >
+          <div className="space-y-0.5">
+            <p className="font-bold">
+              Proyek &ldquo;{blockedPlannedProject.name}&rdquo; masih dalam tahap perencanaan
+            </p>
+            <p className="text-amber-900/90">
+              Proyek perencanaan belum dapat dilaporkan kendala konstruksinya, tetapi Anda dapat
+              menyampaikan masukan atau memilih proyek aktif lain di bawah ini.
+            </p>
+          </div>
+          <Link
+            href={`/projects/${encodeURIComponent(blockedPlannedProject.code)}?feedback=open`}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0 bg-card")}
+          >
+            Berikan Masukan
+          </Link>
+        </div>
+      )}
 
       {/* 2. Short Reporting Guidelines */}
       <section
@@ -672,7 +788,7 @@ export function CreateReportForm({
                     : null
                 }
                 pinPosition={problemPin}
-                onPinPositionChange={setProblemPin}
+                onPinPositionChange={syncPinAndInputs}
               />
 
               {!selectedProject && (
@@ -683,6 +799,54 @@ export function CreateReportForm({
                 </div>
               )}
             </div>
+
+            {/* Coordinate Inputs (auto-filled on map click & editable manually) */}
+            <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label htmlFor="report-latitude" className="block text-xs font-bold text-foreground">
+                  Latitude (Lintang)
+                </label>
+                <Input
+                  id="report-latitude"
+                  type="text"
+                  inputMode="decimal"
+                  value={latInput}
+                  onChange={(e) => handleManualCoordChange("lat", e.target.value)}
+                  placeholder="Contoh: -8.67046"
+                  aria-invalid={Boolean(coordError)}
+                  className={cn(
+                    "font-mono text-xs tabular-nums",
+                    coordError && "border-destructive focus-visible:ring-destructive"
+                  )}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="report-longitude" className="block text-xs font-bold text-foreground">
+                  Longitude (Bujur)
+                </label>
+                <Input
+                  id="report-longitude"
+                  type="text"
+                  inputMode="decimal"
+                  value={lngInput}
+                  onChange={(e) => handleManualCoordChange("lng", e.target.value)}
+                  placeholder="Contoh: 115.21263"
+                  aria-invalid={Boolean(coordError)}
+                  className={cn(
+                    "font-mono text-xs tabular-nums",
+                    coordError && "border-destructive focus-visible:ring-destructive"
+                  )}
+                />
+              </div>
+            </div>
+            {coordError ? (
+              <p className="text-xs font-medium text-destructive">{coordError}</p>
+            ) : (
+              <p className="text-[11px] text-muted-foreground">
+                Klik langsung pada peta untuk mengisi koordinat titik masalah secara otomatis, atau ketik manual.
+              </p>
+            )}
 
             {/* Required Text Location Input (matches public.reports.location) */}
             <div className="space-y-1.5 pt-1">
