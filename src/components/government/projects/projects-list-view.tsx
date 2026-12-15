@@ -1,10 +1,8 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  ChevronDown,
-  ChevronUp,
   Eye,
   FolderKanban,
   Pencil,
@@ -23,10 +21,8 @@ import {
 import { calculateProjectRisk } from "@/lib/helpers/project-risk";
 import {
   formatCurrencyCompact,
-  formatCurrencyFull,
   formatPercentage,
 } from "@/lib/helpers/format-currency";
-import { formatDateId } from "@/lib/helpers/format-date";
 import { PROJECT_STATUS_LABELS } from "@/lib/constants/project-status";
 import { GovernmentActionMenu } from "@/components/government/government-action-menu";
 import { GovernmentPagination } from "@/components/government/government-pagination";
@@ -58,7 +54,6 @@ export function ProjectsListView() {
   const [statusFilter, setStatusFilter] = useState<"all" | ProjectStatus>("all");
   const [yearFilter, setYearFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
-  const [expandedProjectId, setExpandedProjectId] = useState<string | null>(null);
 
   const availableYears = useMemo(() => {
     if (!store) return [];
@@ -265,11 +260,12 @@ export function ProjectsListView() {
                   });
 
                   const isOverrun = project.realization > project.budgetCeiling;
-                  const isExpanded = expandedProjectId === project.id;
 
                   return (
-                    <Fragment key={project.id}>
-                      <tr className="transition-colors duration-150 hover:bg-secondary/35">
+                      <tr
+                        key={project.id}
+                        className="transition-colors duration-150 hover:bg-secondary/35"
+                      >
                         <td className="max-w-[300px] px-4 py-4 align-top">
                           <Link
                             href={`/government/projects/${project.id}`}
@@ -338,24 +334,6 @@ export function ProjectsListView() {
 
                       <td className="px-4 py-4 align-top">
                         <div className="flex items-center gap-2">
-                          <Button
-                            type="button"
-                            variant={isExpanded ? "dark" : "outline"}
-                            size="sm"
-                            aria-expanded={isExpanded}
-                            onClick={() =>
-                              setExpandedProjectId((prev) =>
-                                prev === project.id ? null : project.id
-                              )
-                            }
-                          >
-                            {isExpanded ? (
-                              <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} />
-                            ) : (
-                              <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} />
-                            )}
-                            <span>Ringkas</span>
-                          </Button>
                           <GovernmentActionMenu
                             triggerLabel={`Aksi lainnya untuk ${project.name}`}
                             items={[
@@ -388,70 +366,6 @@ export function ProjectsListView() {
                         </div>
                       </td>
                     </tr>
-
-                    {isExpanded && (
-                      <tr className="bg-surface-dark text-white">
-                        <td colSpan={6} className="px-5 py-5">
-                          <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
-                            <div className="space-y-1.5 md:col-span-5">
-                              <p className="text-[11px] font-semibold text-zinc-400">
-                                Ringkasan Proyek
-                              </p>
-                              <p className="text-xs leading-relaxed text-zinc-100">
-                                {project.description || "Deskripsi proyek belum tersedia."}
-                              </p>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-4 text-xs md:col-span-5">
-                              <div>
-                                <p className="text-[11px] font-semibold text-zinc-400">
-                                  Pelaksana Kontrak
-                                </p>
-                                <p className="mt-0.5 font-semibold text-white">
-                                  {project.contractor || "Belum tersedia"}
-                                </p>
-                              </div>
-                              <div>
-                                <p className="text-[11px] font-semibold text-zinc-400">
-                                  Sumber Dana
-                                </p>
-                                <p className="mt-0.5 font-semibold text-white">
-                                  {project.fundingSource || "Belum tersedia"}
-                                </p>
-                              </div>
-                              <div>
-                                <p className="text-[11px] font-semibold text-zinc-400">
-                                  Jadwal Pelaksanaan
-                                </p>
-                                <p className="mt-0.5 font-mono font-semibold text-zinc-100 tabular-nums">
-                                  {formatDateId(project.startDate)} — {formatDateId(project.endDate)}
-                                </p>
-                              </div>
-                              <div>
-                                <p className="text-[11px] font-semibold text-zinc-400">
-                                  Pagu &amp; Realisasi
-                                </p>
-                                <p className="mt-0.5 font-semibold text-white tabular-nums">
-                                  {formatCurrencyFull(project.realization)} /{" "}
-                                  {formatCurrencyFull(project.budgetCeiling)}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center justify-start md:col-span-2 md:justify-end">
-                              <Link
-                                href={`/government/projects/${project.id}`}
-                                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-xs font-bold whitespace-nowrap text-surface-dark transition-opacity hover:opacity-90"
-                              >
-                                <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                <span>Detail Lengkap</span>
-                              </Link>
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                    </Fragment>
                   );
                 })}
               </tbody>
