@@ -1,16 +1,43 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, Plus } from "lucide-react";
+import { CalendarClock, Eye, Pencil, Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { GovernmentActionMenu } from "@/components/government/government-action-menu";
+import { GovernmentPagination } from "@/components/government/government-pagination";
 import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { formatCurrencyFull } from "@/lib/helpers/format-currency";
 import { formatDateId } from "@/lib/helpers/format-date";
 import { useGovernmentDemoStore } from "@/services/government/use-government-demo";
 
+const PLANNED_PAGE_SIZE = 6;
+
 export function PlannedProjectsView() {
   const store = useGovernmentDemoStore();
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const plannedProjects = useMemo(
+    () =>
+      store
+        ? store.projects.filter(
+            (project) => project.isPlanned || project.status === "planned"
+          )
+        : [],
+    [store]
+  );
+
+  const totalPages = Math.max(1, Math.ceil(plannedProjects.length / PLANNED_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedPlanned = useMemo(
+    () =>
+      plannedProjects.slice(
+        (safePage - 1) * PLANNED_PAGE_SIZE,
+        safePage * PLANNED_PAGE_SIZE
+      ),
+    [plannedProjects, safePage]
+  );
 
   if (!store) {
     return (
@@ -20,10 +47,6 @@ export function PlannedProjectsView() {
       </div>
     );
   }
-
-  const plannedProjects = store.projects.filter(
-    (project) => project.isPlanned || project.status === "planned"
-  );
 
   return (
     <div className="space-y-6">
@@ -38,9 +61,9 @@ export function PlannedProjectsView() {
           </p>
         </div>
 
-        <Link href="/government/projects/create" className={buttonVariants()}>
+        <Link href="/government/projects/create" className={buttonVariants({ variant: "dark" })}>
           <Plus className="h-4 w-4" strokeWidth={1.75} />
-          Tambah Rencana Proyek
+          <span>Tambah Rencana Proyek</span>
         </Link>
       </div>
 
@@ -55,8 +78,9 @@ export function PlannedProjectsView() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {plannedProjects.map((project) => (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {paginatedPlanned.map((project) => (
             <article
               key={project.id}
               className="flex flex-col justify-between rounded-2xl border border-border bg-card p-5"
@@ -94,23 +118,38 @@ export function PlannedProjectsView() {
                     {formatDateId(project.startDate)} — {formatDateId(project.endDate)}
                   </span>
                 </div>
-                <div className="flex justify-end gap-2 pt-2">
-                  <Link
-                    href={`/government/projects/${project.id}/edit`}
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
-                  >
-                    Edit Rencana
-                  </Link>
+                <div className="flex items-center justify-end gap-2 pt-2">
                   <Link
                     href={`/government/projects/${project.id}`}
                     className={buttonVariants({ variant: "dark", size: "sm" })}
                   >
-                    Lihat Detail
+                    <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>Lihat Detail</span>
                   </Link>
+                  <GovernmentActionMenu
+                    triggerLabel={`Aksi lainnya untuk ${project.name}`}
+                    items={[
+                      {
+                        id: "edit-plan",
+                        label: "Edit Rencana",
+                        icon: Pencil,
+                        href: `/government/projects/${project.id}/edit`,
+                      },
+                    ]}
+                  />
                 </div>
               </div>
             </article>
           ))}
+          </div>
+          <GovernmentPagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            totalItems={plannedProjects.length}
+            pageSize={PLANNED_PAGE_SIZE}
+            itemLabel="rencana proyek"
+            onPageChange={setCurrentPage}
+          />
         </div>
       )}
     </div>

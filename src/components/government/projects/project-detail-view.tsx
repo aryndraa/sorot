@@ -16,6 +16,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { GovernmentActionMenu } from "@/components/government/government-action-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   ProjectStatusBadge,
@@ -108,28 +109,31 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={`/government/projects/${project.id}/edit`}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Edit Proyek &amp; Dokumen
-          </Link>
-          <Link
-            href={`/government/projects/${project.id}/budget`}
-            className={buttonVariants({ variant: "dark", size: "sm" })}
-          >
-            <Wallet className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Kelola Anggaran
-          </Link>
+        <div className="flex items-center gap-2">
           <Link
             href={`/government/projects/${project.id}/progress`}
-            className={buttonVariants({ size: "sm" })}
+            className={buttonVariants({ variant: "dark", size: "sm" })}
           >
             <TrendingUp className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Perbarui Progres &amp; Foto
+            <span>Perbarui Progres &amp; Foto</span>
           </Link>
+          <GovernmentActionMenu
+            triggerLabel="Aksi pengelolaan proyek lainnya"
+            items={[
+              {
+                id: "edit",
+                label: "Edit Proyek & Dokumen",
+                icon: Pencil,
+                href: `/government/projects/${project.id}/edit`,
+              },
+              {
+                id: "budget",
+                label: "Kelola Anggaran",
+                icon: Wallet,
+                href: `/government/projects/${project.id}/budget`,
+              },
+            ]}
+          />
         </div>
       </div>
 
@@ -488,7 +492,7 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
         </div>
 
         {/* Right column: Photo, Contract Metadata & Linked Reports */}
-        <div className="space-y-6">
+        <div className="space-y-6 lg:sticky lg:top-20 lg:self-start">
           <div className="overflow-hidden rounded-2xl border border-border bg-card">
             <div className="aspect-[16/10] w-full bg-secondary">
               {/* eslint-disable-next-line @next/next/no-img-element */}

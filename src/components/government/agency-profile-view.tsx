@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { GovernmentActionMenu } from "@/components/government/government-action-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AgencyStatusBadge } from "@/components/shared/status-badge";
@@ -168,28 +169,27 @@ export function AgencyProfileView() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {agency.verificationDocument && isLiveSupabase && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isOpeningSk}
-              onClick={() => void handleOpenSk()}
-            >
-              {isOpeningSk ? (
-                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-              ) : (
-                <FileText className="h-4 w-4" strokeWidth={1.75} />
-              )}
-              Lihat Dokumen SK Terverifikasi
+        <div className="flex items-center gap-2">
+          {isLiveSupabase && !isEditing && agency.status === "verified" && (
+            <Button type="button" variant="dark" size="sm" onClick={handleStartEdit}>
+              <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>Ubah Profil Instansi</span>
             </Button>
           )}
 
-          {isLiveSupabase && !isEditing && agency.status === "verified" && (
-            <Button type="button" variant="outline" onClick={handleStartEdit}>
-              <Pencil className="h-4 w-4" strokeWidth={1.75} />
-              Ubah Profil Instansi
-            </Button>
+          {agency.verificationDocument && isLiveSupabase && (
+            <GovernmentActionMenu
+              triggerLabel="Aksi dokumen instansi"
+              items={[
+                {
+                  id: "open-sk",
+                  label: isOpeningSk ? "Membuka SK..." : "Lihat Dokumen SK",
+                  icon: FileText,
+                  disabled: isOpeningSk,
+                  onSelect: () => void handleOpenSk(),
+                },
+              ]}
+            />
           )}
         </div>
       </div>
@@ -450,21 +450,19 @@ export function AgencyProfileView() {
         )}
       </section>
 
-      <section className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-secondary/45 p-5 sm:flex-row sm:items-center">
-        <div className="flex items-start gap-3">
-          <Database className="mt-0.5 h-4 w-4 shrink-0 text-zinc-600" strokeWidth={1.75} />
-          <div>
-            <h2 className="text-sm font-bold text-foreground">
-              {isLiveSupabase ? "Status Penyimpanan Database" : "Pengaturan Mode Cadangan Lokal"}
-            </h2>
-            <p className="mt-0.5 text-xs font-medium text-zinc-600">
-              {isLiveSupabase
-                ? "Akun instansi terhubung langsung ke Supabase PostgreSQL dengan isolasi Row Level Security (RLS)."
-                : "Kembalikan seluruh proyek, riwayat progres, anggaran, dan laporan cadangan lokal ke data awal Provinsi Bali."}
-            </p>
+      {!isLiveSupabase && (
+        <section className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-secondary/45 p-5 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3">
+            <Database className="mt-0.5 h-4 w-4 shrink-0 text-zinc-600" strokeWidth={1.75} />
+            <div>
+              <h2 className="text-sm font-bold text-foreground">
+                Pengaturan Mode Cadangan Lokal
+              </h2>
+              <p className="mt-0.5 text-xs font-medium text-zinc-600">
+                Kembalikan seluruh proyek, riwayat progres, anggaran, dan laporan cadangan lokal ke data awal Provinsi Bali.
+              </p>
+            </div>
           </div>
-        </div>
-        {!isLiveSupabase && (
           <Button
             type="button"
             variant="outline"
@@ -480,8 +478,8 @@ export function AgencyProfileView() {
             <RotateCcw className="h-4 w-4" strokeWidth={1.75} />
             Reset Data Lokal
           </Button>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }

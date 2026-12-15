@@ -195,13 +195,13 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
         )}
       </div>
 
-      <Button type="submit" disabled={isSubmitting} className="w-full">
+      <Button type="submit" variant="dark" disabled={isSubmitting} className="w-full">
         {isSubmitting ? (
           <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
         ) : (
           <Send className="h-4 w-4" strokeWidth={1.75} />
         )}
-        {isSubmitting ? "Menyimpan..." : "Simpan Tindak Lanjut"}
+        <span>{isSubmitting ? "Menyimpan..." : "Simpan Tindak Lanjut"}</span>
       </Button>
     </form>
   );
@@ -291,8 +291,8 @@ export function ReportDetailView({ reportId }: { reportId: string }) {
                   isCurrent
                     ? "border-foreground bg-foreground text-background"
                     : isCompleted
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                      : "border-border bg-secondary/40 text-zinc-600"
+                      ? "border-border bg-secondary text-foreground"
+                      : "border-border bg-card text-zinc-500"
                 )}
               >
                 <span className="font-bold tabular-nums">{index + 1}. </span>
@@ -421,7 +421,7 @@ export function ReportDetailView({ reportId }: { reportId: string }) {
         </div>
 
         {/* Right Column: Follow-up Form */}
-        <div>
+        <div className="lg:sticky lg:top-20 lg:self-start">
           <ReportFollowUpForm key={report.id} report={report} />
         </div>
       </div>

@@ -12,7 +12,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ReportStatusBadge } from "@/components/shared/status-badge";
@@ -26,7 +26,10 @@ import {
   PRIORITY_LABELS,
   PRIORITY_ORDER,
 } from "@/services/government/government-demo.service";
+import { GovernmentPagination } from "@/components/government/government-pagination";
 import { useGovernmentDemoStore } from "@/services/government/use-government-demo";
+
+const REPORTS_PAGE_SIZE = 8;
 
 const PRIORITY_STYLES: Record<ReportPriority, string> = {
   critical: "border-red-200 bg-red-50 text-red-700",
@@ -59,6 +62,7 @@ export function ReportsQueueView() {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | ReportStatus>("all");
   const [sortBy, setSortBy] = useState<"priority" | "newest">("priority");
+  const [currentPage, setCurrentPage] = useState(1);
 
   const categories = useMemo(() => {
     if (!store) return [];
@@ -96,6 +100,17 @@ export function ReportsQueueView() {
       });
   }, [store, searchQuery, categoryFilter, statusFilter, sortBy]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredReports.length / REPORTS_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedReports = useMemo(
+    () =>
+      filteredReports.slice(
+        (safePage - 1) * REPORTS_PAGE_SIZE,
+        safePage * REPORTS_PAGE_SIZE
+      ),
+    [filteredReports, safePage]
+  );
+
   if (!store) {
     return <ReportsQueueSkeleton />;
   }
@@ -113,8 +128,8 @@ export function ReportsQueueView() {
   const stats = [
     { label: "Total Laporan", value: totalCount, icon: Inbox, tone: "text-foreground" },
     { label: "Perlu Ditinjau", value: reviewCount, icon: Clock, tone: "text-primary" },
-    { label: "Ditindaklanjuti", value: inProgressCount, icon: Wrench, tone: "text-amber-700" },
-    { label: "Selesai", value: resolvedCount, icon: CheckCircle2, tone: "text-emerald-700" },
+    { label: "Ditindaklanjuti", value: inProgressCount, icon: Wrench, tone: "text-foreground" },
+    { label: "Selesai", value: resolvedCount, icon: CheckCircle2, tone: "text-foreground" },
   ];
 
   return (
@@ -161,7 +176,10 @@ export function ReportsQueueView() {
           <Input
             type="search"
             value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
+            onChange={(event) => {
+              setSearchQuery(event.target.value);
+              setCurrentPage(1);
+            }}
             placeholder="Cari judul laporan, proyek terkait, lokasi, atau pelapor..."
             className="pl-10"
             aria-label="Cari laporan masyarakat"
@@ -171,7 +189,10 @@ export function ReportsQueueView() {
         <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={categoryFilter}
-            onChange={(event) => setCategoryFilter(event.target.value)}
+            onChange={(event) => {
+              setCategoryFilter(event.target.value);
+              setCurrentPage(1);
+            }}
             aria-label="Filter kategori laporan"
             className="h-10 rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           >
@@ -185,9 +206,10 @@ export function ReportsQueueView() {
 
           <select
             value={statusFilter}
-            onChange={(event) =>
-              setStatusFilter(event.target.value as "all" | ReportStatus)
-            }
+            onChange={(event) => {
+              setStatusFilter(event.target.value as "all" | ReportStatus);
+              setCurrentPage(1);
+            }}
             aria-label="Filter status laporan"
             className="h-10 rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           >
@@ -201,7 +223,10 @@ export function ReportsQueueView() {
 
           <select
             value={sortBy}
-            onChange={(event) => setSortBy(event.target.value as "priority" | "newest")}
+            onChange={(event) => {
+              setSortBy(event.target.value as "priority" | "newest");
+              setCurrentPage(1);
+            }}
             aria-label="Urutkan laporan"
             className="h-10 rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           >
@@ -218,6 +243,7 @@ export function ReportsQueueView() {
                 setSearchQuery("");
                 setCategoryFilter("all");
                 setStatusFilter("all");
+                setCurrentPage(1);
               }}
             >
               Reset Filter
@@ -247,6 +273,7 @@ export function ReportsQueueView() {
                 setSearchQuery("");
                 setCategoryFilter("all");
                 setStatusFilter("all");
+                setCurrentPage(1);
               }}
             >
               Reset Filter
@@ -268,7 +295,7 @@ export function ReportsQueueView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border text-sm">
-                {filteredReports.map((report) => (
+                {paginatedReports.map((report) => (
                   <tr
                     key={report.id}
                     className="transition-colors duration-150 hover:bg-secondary/35"
@@ -322,7 +349,7 @@ export function ReportsQueueView() {
                     <td className="px-4 py-4 align-top text-right">
                       <Link
                         href={`/government/reports/${report.id}`}
-                        className="inline-flex h-8 items-center gap-1 rounded-full bg-foreground px-3 text-xs font-medium text-background transition-colors duration-150 hover:bg-zinc-800"
+                        className={buttonVariants({ variant: "dark", size: "sm" })}
                       >
                         <span>Tindak Lanjut</span>
                         <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -332,6 +359,16 @@ export function ReportsQueueView() {
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="px-4 pb-4">
+            <GovernmentPagination
+              currentPage={safePage}
+              totalPages={totalPages}
+              totalItems={filteredReports.length}
+              pageSize={REPORTS_PAGE_SIZE}
+              itemLabel="laporan"
+              onPageChange={setCurrentPage}
+            />
           </div>
         </div>
       )}

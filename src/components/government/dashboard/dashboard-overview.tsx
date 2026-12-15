@@ -6,13 +6,9 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  ClipboardCheck,
-  Clock,
   FolderKanban,
-  Inbox,
   Plus,
   ShieldAlert,
-  Wrench,
 } from "lucide-react";
 import {
   Bar,
@@ -153,41 +149,17 @@ export function DashboardOverview() {
       value: completedProjects,
       helper: "Telah serah terima lapangan",
       icon: CheckCircle2,
-      accent: "text-emerald-700 bg-emerald-50",
+      accent: "text-foreground bg-secondary",
     },
     {
       label: "Terlambat / Berisiko",
       value: riskyProjects.length,
       helper: "Perlu evaluasi jadwal atau anggaran",
       icon: AlertTriangle,
-      accent: "text-primary bg-red-50",
-    },
-  ];
-
-  const reportKpis = [
-    {
-      label: "Laporan Masuk",
-      value: receivedReports,
-      icon: Inbox,
-      tone: "text-foreground",
-    },
-    {
-      label: "Perlu Ditinjau",
-      value: reviewQueueReports,
-      icon: Clock,
-      tone: "text-primary",
-    },
-    {
-      label: "Ditindaklanjuti",
-      value: inProgressReports,
-      icon: Wrench,
-      tone: "text-amber-700",
-    },
-    {
-      label: "Selesai",
-      value: resolvedReports,
-      icon: ClipboardCheck,
-      tone: "text-emerald-700",
+      accent:
+        riskyProjects.length > 0
+          ? "text-primary bg-red-50"
+          : "text-foreground bg-secondary",
     },
   ];
 
@@ -210,11 +182,11 @@ export function DashboardOverview() {
             href="/government/reports"
             className={buttonVariants({ variant: "outline" })}
           >
-            Lihat Antrean Laporan
+            <span>Lihat Antrean Laporan</span>
           </Link>
-          <Link href="/government/projects/create" className={buttonVariants()}>
+          <Link href="/government/projects/create" className={buttonVariants({ variant: "dark" })}>
             <Plus className="h-4 w-4" strokeWidth={1.75} />
-            Tambah Proyek
+            <span>Tambah Proyek</span>
           </Link>
         </div>
       </div>
@@ -246,39 +218,6 @@ export function DashboardOverview() {
                 <p className="mt-1.5 text-xs font-medium text-zinc-600 tabular-nums">
                   {item.helper}
                 </p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 4 Report Summary Cards */}
-      <section aria-label="Ringkasan Laporan Masyarakat">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-bold text-foreground">Status Laporan Masyarakat</h2>
-          <Link
-            href="/government/reports"
-            className="inline-flex items-center gap-1 text-xs font-medium text-zinc-700 transition-colors duration-150 hover:text-foreground"
-          >
-            Kelola semua laporan
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-          </Link>
-        </div>
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          {reportKpis.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.label}
-                className="flex items-center justify-between rounded-2xl border border-border bg-secondary/45 px-4 py-4"
-              >
-                <div>
-                  <p className="text-xs font-medium text-zinc-600">{item.label}</p>
-                  <p className={cn("mt-1 text-2xl font-bold tabular-nums", item.tone)}>
-                    {item.value}
-                  </p>
-                </div>
-                <Icon className={cn("h-5 w-5", item.tone)} strokeWidth={1.75} aria-hidden="true" />
               </div>
             );
           })}
@@ -413,7 +352,7 @@ export function DashboardOverview() {
             </div>
           ) : (
             <div className="space-y-3">
-              {riskyProjects.map(({ project, risk }) => (
+              {riskyProjects.slice(0, 4).map(({ project, risk }) => (
                 <div
                   key={project.id}
                   className="rounded-xl border border-border bg-background p-4 transition-colors duration-150 hover:border-zinc-300"
@@ -479,8 +418,9 @@ export function DashboardOverview() {
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-bold text-foreground">Antrean Laporan Prioritas</h2>
-              <p className="mt-0.5 text-xs font-medium text-zinc-600">
-                Laporan warga aktif yang menunggu verifikasi atau penyelesaian lapangan.
+              <p className="mt-0.5 text-xs font-medium text-zinc-600 tabular-nums">
+                Masuk {receivedReports} · Ditinjau {reviewQueueReports} · Diproses{" "}
+                {inProgressReports} · Selesai {resolvedReports}
               </p>
             </div>
             <Link

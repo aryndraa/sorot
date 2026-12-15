@@ -24,8 +24,12 @@ import {
   formatPercentage,
 } from "@/lib/helpers/format-currency";
 import { PROJECT_STATUS_LABELS } from "@/lib/constants/project-status";
+import { GovernmentActionMenu } from "@/components/government/government-action-menu";
+import { GovernmentPagination } from "@/components/government/government-pagination";
 import { useGovernmentDemoStore } from "@/services/government/use-government-demo";
 import type { ProjectStatus } from "@/types/project.types";
+
+const PROJECTS_PAGE_SIZE = 8;
 
 function ProjectsListSkeleton() {
   return (
@@ -48,6 +52,7 @@ export function ProjectsListView() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | ProjectStatus>("all");
   const [yearFilter, setYearFilter] = useState<string>("all");
+  const [currentPage, setCurrentPage] = useState(1);
 
   const availableYears = useMemo(() => {
     if (!store) return [];
@@ -79,6 +84,17 @@ export function ProjectsListView() {
     });
   }, [store, searchQuery, statusFilter, yearFilter]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredProjects.length / PROJECTS_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedProjects = useMemo(
+    () =>
+      filteredProjects.slice(
+        (safePage - 1) * PROJECTS_PAGE_SIZE,
+        safePage * PROJECTS_PAGE_SIZE
+      ),
+    [filteredProjects, safePage]
+  );
+
   if (!store) {
     return <ProjectsListSkeleton />;
   }
@@ -100,9 +116,9 @@ export function ProjectsListView() {
           </p>
         </div>
 
-        <Link href="/government/projects/create" className={buttonVariants()}>
+        <Link href="/government/projects/create" className={buttonVariants({ variant: "dark" })}>
           <Plus className="h-4 w-4" strokeWidth={1.75} />
-          Tambah Proyek
+          <span>Tambah Proyek</span>
         </Link>
       </div>
 
@@ -117,7 +133,10 @@ export function ProjectsListView() {
           <Input
             type="search"
             value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
+            onChange={(event) => {
+              setSearchQuery(event.target.value);
+              setCurrentPage(1);
+            }}
             placeholder="Cari nama proyek, kode, wilayah Bali, atau kontraktor..."
             className="pl-10"
             aria-label="Cari proyek instansi"
@@ -127,9 +146,10 @@ export function ProjectsListView() {
         <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={statusFilter}
-            onChange={(event) =>
-              setStatusFilter(event.target.value as "all" | ProjectStatus)
-            }
+            onChange={(event) => {
+              setStatusFilter(event.target.value as "all" | ProjectStatus);
+              setCurrentPage(1);
+            }}
             aria-label="Filter status proyek"
             className="h-10 rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           >
@@ -143,7 +163,10 @@ export function ProjectsListView() {
 
           <select
             value={yearFilter}
-            onChange={(event) => setYearFilter(event.target.value)}
+            onChange={(event) => {
+              setYearFilter(event.target.value);
+              setCurrentPage(1);
+            }}
             aria-label="Filter tahun proyek"
             className="h-10 rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           >
@@ -164,6 +187,7 @@ export function ProjectsListView() {
                 setSearchQuery("");
                 setStatusFilter("all");
                 setYearFilter("all");
+                setCurrentPage(1);
               }}
             >
               Reset Filter
@@ -227,7 +251,7 @@ export function ProjectsListView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border text-sm">
-                {filteredProjects.map((project) => {
+                {paginatedProjects.map((project) => {
                   const risk = calculateProjectRisk({
                     startDate: project.startDate,
                     endDate: project.endDate,
@@ -310,39 +334,37 @@ export function ProjectsListView() {
                       </td>
 
                       <td className="px-4 py-4 align-top">
-                        <div className="flex flex-wrap justify-end gap-1.5">
+                        <div className="flex items-center justify-end gap-2">
                           <Link
                             href={`/government/projects/${project.id}`}
-                            className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary"
-                            title="Detail Proyek"
+                            className={buttonVariants({ variant: "outline", size: "sm" })}
                           >
                             <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
                             <span>Detail</span>
                           </Link>
-                          <Link
-                            href={`/government/projects/${project.id}/edit`}
-                            className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary"
-                            title="Edit Proyek"
-                          >
-                            <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
-                            <span>Edit</span>
-                          </Link>
-                          <Link
-                            href={`/government/projects/${project.id}/progress`}
-                            className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary"
-                            title="Perbarui Progres"
-                          >
-                            <TrendingUp className="h-3.5 w-3.5" strokeWidth={1.75} />
-                            <span>Progres</span>
-                          </Link>
-                          <Link
-                            href={`/government/projects/${project.id}/budget`}
-                            className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary"
-                            title="Perbarui Anggaran"
-                          >
-                            <Wallet className="h-3.5 w-3.5" strokeWidth={1.75} />
-                            <span>Anggaran</span>
-                          </Link>
+                          <GovernmentActionMenu
+                            triggerLabel={`Aksi lainnya untuk ${project.name}`}
+                            items={[
+                              {
+                                id: "edit",
+                                label: "Edit Proyek",
+                                icon: Pencil,
+                                href: `/government/projects/${project.id}/edit`,
+                              },
+                              {
+                                id: "progress",
+                                label: "Perbarui Progres",
+                                icon: TrendingUp,
+                                href: `/government/projects/${project.id}/progress`,
+                              },
+                              {
+                                id: "budget",
+                                label: "Perbarui Anggaran",
+                                icon: Wallet,
+                                href: `/government/projects/${project.id}/budget`,
+                              },
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -350,6 +372,16 @@ export function ProjectsListView() {
                 })}
               </tbody>
             </table>
+          </div>
+          <div className="px-4 pb-4">
+            <GovernmentPagination
+              currentPage={safePage}
+              totalPages={totalPages}
+              totalItems={filteredProjects.length}
+              pageSize={PROJECTS_PAGE_SIZE}
+              itemLabel="proyek"
+              onPageChange={setCurrentPage}
+            />
           </div>
         </div>
       )}

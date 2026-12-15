@@ -188,12 +188,6 @@ export function GovernmentSidebar({
               status={store?.agency.status ?? "verified"}
               className="text-[11px]"
             />
-            {isLiveSupabase && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-zinc-700">
-                <Database className="h-3 w-3 text-emerald-600" strokeWidth={1.75} aria-hidden="true" />
-                <span>Database</span>
-              </span>
-            )}
           </div>
         </div>
       </div>

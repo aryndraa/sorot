@@ -167,20 +167,20 @@ export function GovernmentShell({ children }: { children: React.ReactNode }) {
             <span className="hidden items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-zinc-700 sm:inline-flex">
               <span
                 className={cn(
-                  "h-2 w-2 rounded-full",
+                  "h-1.5 w-1.5 rounded-full",
                   isLoading
                     ? "bg-zinc-400"
                     : isLiveSupabase
-                      ? "bg-emerald-600"
+                      ? "bg-foreground"
                       : "bg-primary"
                 )}
                 aria-hidden="true"
               />
               {isLoading
-                ? "Menghubungkan..."
+                ? "Memuat..."
                 : isLiveSupabase
-                  ? "Petugas Instansi · Supabase Live"
-                  : "Petugas Instansi · Mode Lokal"}
+                  ? "Petugas Instansi"
+                  : "Mode Lokal"}
             </span>
 
             <Link
