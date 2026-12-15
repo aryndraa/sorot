@@ -1,16 +1,14 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Activity,
+  ArrowUpRight,
   Building2,
   FileCheck2,
   FolderKanban,
   LayoutDashboard,
-  Loader2,
-  LogOut,
   MapPin,
   Newspaper,
   Settings,
@@ -22,8 +20,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/shared/brand-logo";
-import { Button } from "@/components/ui/button";
-import { signOutUser } from "@/services/auth/auth.service";
 import type { AdminProfile, AdminSidebarCounts } from "@/services/admin/admin-session.service";
 
 interface NavItem {
@@ -52,8 +48,6 @@ export function AdminSidebar({
   onCloseMobile,
 }: AdminSidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const [isSigningOut, setIsSigningOut] = useState(false);
 
   const navGroups: NavGroup[] = [
     {
@@ -120,18 +114,6 @@ export function AdminSidebar({
       ],
     },
   ];
-
-  const handleSignOut = async () => {
-    setIsSigningOut(true);
-    try {
-      await signOutUser();
-      onCloseMobile();
-      router.push("/login");
-      router.refresh();
-    } finally {
-      setIsSigningOut(false);
-    }
-  };
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-card">
@@ -226,20 +208,14 @@ export function AdminSidebar({
 
       {/* Footer Actions */}
       <div className="border-t border-border p-3.5">
-        <Button
-          type="button"
-          size="sm"
-          disabled={isSigningOut}
-          onClick={() => void handleSignOut()}
-          className="h-8 w-full justify-center rounded-full px-3 text-xs font-semibold"
+        <Link
+          href="/"
+          onClick={onCloseMobile}
+          className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium text-zinc-700 transition-colors duration-150 hover:bg-secondary hover:text-foreground"
         >
-          {isSigningOut ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
-          ) : (
-            <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
-          )}
-          <span>{isSigningOut ? "Keluar..." : "Keluar Akun"}</span>
-        </Button>
+          <span>Kembali ke Website Publik</span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-zinc-500" strokeWidth={1.75} aria-hidden="true" />
+        </Link>
       </div>
     </div>
   );

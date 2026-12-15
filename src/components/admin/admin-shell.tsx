@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, ChevronRight, Menu } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { ChevronRight, Menu } from "lucide-react";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { PanelToaster } from "@/components/shared/panel-toaster";
 import type { AdminProfile, AdminSidebarCounts } from "@/services/admin/admin-session.service";
@@ -180,16 +179,6 @@ export function AdminShell({
               <span className="h-1.5 w-1.5 rounded-full bg-foreground" aria-hidden="true" />
               Super Admin
             </span>
-
-            <Link
-              href="/"
-              className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium whitespace-nowrap text-foreground transition-colors duration-150 hover:bg-secondary"
-              )}
-            >
-              <span>Website Publik</span>
-              <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            </Link>
           </div>
         </header>
 
