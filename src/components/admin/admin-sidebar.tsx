@@ -13,7 +13,6 @@ import {
   LogOut,
   MapPin,
   Newspaper,
-  RefreshCw,
   Settings,
   ShieldAlert,
   ShieldCheck,
@@ -24,7 +23,6 @@ import {
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { Button } from "@/components/ui/button";
-import { notifyAdmin } from "@/lib/toast/panel-toast";
 import { signOutUser } from "@/services/auth/auth.service";
 import type { AdminProfile, AdminSidebarCounts } from "@/services/admin/admin-session.service";
 
@@ -55,7 +53,6 @@ export function AdminSidebar({
 }: AdminSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   const navGroups: NavGroup[] = [
@@ -123,17 +120,6 @@ export function AdminSidebar({
       ],
     },
   ];
-
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    router.refresh();
-    notifyAdmin({
-      type: "info",
-      title: "Data admin diperbarui",
-      description: "Data terbaru berhasil disinkronkan dari database.",
-    });
-    setTimeout(() => setIsRefreshing(false), 500);
-  };
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
@@ -239,38 +225,21 @@ export function AdminSidebar({
       </nav>
 
       {/* Footer Actions */}
-      <div className="border-t border-border p-4">
-        <div className="flex flex-col gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isRefreshing}
-            onClick={handleRefresh}
-            className="w-full justify-center text-xs"
-          >
-            <RefreshCw
-              className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
-              strokeWidth={1.75}
-            />
-            <span>{isRefreshing ? "Menyegarkan..." : "Segarkan Data"}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={isSigningOut}
-            onClick={() => void handleSignOut()}
-            className="w-full justify-center text-xs text-zinc-700 hover:bg-red-50 hover:text-primary"
-          >
-            {isSigningOut ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
-            ) : (
-              <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
-            )}
-            <span>{isSigningOut ? "Keluar..." : "Keluar Akun"}</span>
-          </Button>
-        </div>
+      <div className="border-t border-border p-3.5">
+        <Button
+          type="button"
+          size="sm"
+          disabled={isSigningOut}
+          onClick={() => void handleSignOut()}
+          className="h-8 w-full justify-center rounded-full px-3 text-xs font-semibold"
+        >
+          {isSigningOut ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+          ) : (
+            <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
+          )}
+          <span>{isSigningOut ? "Keluar..." : "Keluar Akun"}</span>
+        </Button>
       </div>
     </div>
   );

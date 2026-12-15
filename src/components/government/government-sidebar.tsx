@@ -12,7 +12,6 @@ import {
   Loader2,
   LogOut,
   MessageSquareText,
-  RefreshCw,
   RotateCcw,
   ShieldAlert,
   X,
@@ -20,6 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AgencyStatusBadge } from "@/components/shared/status-badge";
 import { resetGovernmentDemoData } from "@/services/government/government-demo.service";
 import { signOutGovernmentSession } from "@/services/government/government.service";
@@ -46,9 +46,9 @@ export function GovernmentSidebar({
   const router = useRouter();
   const {
     store,
+    isLoading,
     isLiveSupabase,
     isRefreshing,
-    refresh,
     activateDemoSession,
   } = useGovernmentData();
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -108,15 +108,6 @@ export function GovernmentSidebar({
       description: "Seluruh proyek, progres, dan laporan cadangan lokal dikembalikan ke kondisi awal.",
     });
     onCloseMobile();
-  };
-
-  const handleRefresh = async () => {
-    await refresh();
-    notifyGovernment({
-      type: "info",
-      title: "Data instansi diperbarui",
-      description: "Data terbaru berhasil disinkronkan dari database.",
-    });
   };
 
   const handleActivateDemo = async () => {
@@ -241,74 +232,57 @@ export function GovernmentSidebar({
       </nav>
 
       {/* Footer Actions */}
-      <div className="border-t border-border p-4">
-        <div className="rounded-2xl border border-border bg-secondary/50 p-3">
-          {isLiveSupabase ? (
-            <div className="flex flex-col gap-2">
+      <div className="border-t border-border p-3.5">
+        {isLoading ? (
+          <Skeleton className="h-8 w-full rounded-full" />
+        ) : isLiveSupabase ? (
+          <Button
+            type="button"
+            size="sm"
+            disabled={isSigningOut}
+            onClick={() => void handleSignOut()}
+            className="h-8 w-full justify-center rounded-full px-3 text-xs font-semibold"
+          >
+            {isSigningOut ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+            ) : (
+              <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
+            )}
+            <span>{isSigningOut ? "Keluar..." : "Keluar Akun"}</span>
+          </Button>
+        ) : (
+          <div className="rounded-2xl border border-border bg-secondary/50 p-3">
+            <p className="text-xs font-medium leading-relaxed text-zinc-700">
+              Sedang menggunakan cadangan data lokal. Aktifkan sesi instansi untuk menyimpan ke database.
+            </p>
+            <div className="mt-2.5 flex flex-col gap-2">
+              <Button
+                type="button"
+                size="sm"
+                disabled={isRefreshing}
+                onClick={() => void handleActivateDemo()}
+                className="w-full justify-center text-xs"
+              >
+                {isRefreshing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                ) : (
+                  <Database className="h-3.5 w-3.5" strokeWidth={1.75} />
+                )}
+                Aktifkan Sesi Demo
+              </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={isRefreshing}
-                onClick={() => void handleRefresh()}
+                onClick={handleResetDemo}
                 className="w-full justify-center text-xs"
               >
-                <RefreshCw
-                  className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
-                  strokeWidth={1.75}
-                />
-                <span>{isRefreshing ? "Menyegarkan..." : "Segarkan Data"}</span>
-              </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={isSigningOut}
-                  onClick={() => void handleSignOut()}
-                  className="w-full justify-center text-xs text-zinc-700 hover:bg-red-50 hover:text-primary"
-                >
-                  {isSigningOut ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
-                  ) : (
-                    <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  )}
-                  {isSigningOut ? "Keluar..." : "Keluar Akun"}
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Reset Data Lokal
               </Button>
             </div>
-          ) : (
-            <>
-              <p className="text-xs font-medium leading-relaxed text-zinc-700">
-                Sedang menggunakan cadangan data lokal. Aktifkan sesi instansi untuk menyimpan ke database.
-              </p>
-              <div className="mt-2.5 flex flex-col gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={isRefreshing}
-                  onClick={() => void handleActivateDemo()}
-                  className="w-full justify-center text-xs"
-                >
-                  {isRefreshing ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
-                  ) : (
-                    <Database className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  )}
-                  Aktifkan Sesi Demo
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleResetDemo}
-                  className="w-full justify-center text-xs"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Reset Data Lokal
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
