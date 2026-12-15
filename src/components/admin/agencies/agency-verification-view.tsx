@@ -162,6 +162,7 @@ export function AgencyVerificationView({
                     </Button>
                     <Button
                       type="button"
+                      variant="dark"
                       size="sm"
                       onClick={() => openModal(agency, "verified")}
                       className="h-8 px-3 text-xs"
@@ -228,7 +229,7 @@ export function AgencyVerificationView({
                   type="button"
                   size="sm"
                   disabled={isPending}
-                  variant={modal.action === "verified" ? "default" : "destructive"}
+                  variant={modal.action === "verified" ? "dark" : "destructive"}
                   onClick={handleConfirm}
                 >
                   {isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />}

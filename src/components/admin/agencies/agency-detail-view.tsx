@@ -119,7 +119,7 @@ export function AgencyDetailView({ agency }: { agency: AdminAgencyDetail }) {
         <div className="flex flex-wrap items-center gap-2">
           {agency.status === "pending" && (
             <>
-              <Button type="button" size="sm" onClick={() => openDialog("verified")}>
+              <Button type="button" variant="dark" size="sm" onClick={() => openDialog("verified")}>
                 <BadgeCheck className="h-4 w-4" strokeWidth={1.75} />
                 Verifikasi Instansi
               </Button>
