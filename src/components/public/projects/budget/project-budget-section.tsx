@@ -54,17 +54,80 @@ export function ProjectBudgetSection({
     project.budgetCeiling > 0 ? (project.realization / project.budgetCeiling) * 100 : null;
   const barWidth = utilizationRate !== null ? Math.min(100, Math.max(0, utilizationRate)) : 0;
 
-  const rabDoc = media.find(
+  const budgetDocs = budgetData?.documents ?? [];
+  const budgetRabDoc = budgetDocs.find((d) => /^rab$/i.test(d.docType.trim()));
+  const mediaRabDoc = media.find(
     (item) => !item.isImage && /rab/i.test(`${item.caption ?? ""} ${item.filePath}`.toLowerCase())
   );
-  const otherFinancialDocs = media.filter(
-    (item) =>
-      !item.isImage &&
-      item.id !== rabDoc?.id &&
-      /(kontrak|anggaran|keuangan|realisasi|pagu|apbd|apbn)/i.test(
+
+  const resolvedRabDoc = budgetRabDoc
+    ? {
+        id: budgetRabDoc.id,
+        title: budgetRabDoc.title,
+        meta: `${budgetRabDoc.format} · ${budgetRabDoc.sizeLabel} · ${formatDateId(budgetRabDoc.publishedAt)}`,
+        url: budgetRabDoc.fileUrl || mediaRabDoc?.url || null,
+      }
+    : mediaRabDoc
+      ? {
+          id: mediaRabDoc.id,
+          title: mediaRabDoc.caption || mediaRabDoc.filePath,
+          meta: `${mediaRabDoc.fileType} · Diunggah ${formatDateId(mediaRabDoc.createdAt)}`,
+          url: mediaRabDoc.url,
+        }
+      : null;
+
+  const seenUrls = new Set<string>(resolvedRabDoc?.url ? [resolvedRabDoc.url] : []);
+  const seenTitles = new Set<string>(
+    resolvedRabDoc ? [resolvedRabDoc.title.trim().toLowerCase()] : []
+  );
+
+  const mergedOtherDocs: Array<{
+    id: string;
+    docType: string;
+    title: string;
+    meta: string;
+    summary?: string;
+    url: string | null;
+  }> = [];
+
+  for (const d of budgetDocs) {
+    if (d.id === budgetRabDoc?.id) continue;
+    const keyTitle = d.title.trim().toLowerCase();
+    if (seenTitles.has(keyTitle) || (d.fileUrl && seenUrls.has(d.fileUrl))) continue;
+    seenTitles.add(keyTitle);
+    if (d.fileUrl) seenUrls.add(d.fileUrl);
+    mergedOtherDocs.push({
+      id: d.id,
+      docType: d.docType,
+      title: d.title,
+      meta: `${d.format} · ${d.sizeLabel} · ${formatDateId(d.publishedAt)}`,
+      summary: d.summary,
+      url: d.fileUrl ?? null,
+    });
+  }
+
+  for (const item of media) {
+    if (
+      item.isImage ||
+      item.id === mediaRabDoc?.id ||
+      !/(kontrak|anggaran|keuangan|realisasi|pagu|apbd|apbn|dpa|sp2d|bapp|adendum)/i.test(
         `${item.caption ?? ""} ${item.filePath}`.toLowerCase()
       )
-  );
+    ) {
+      continue;
+    }
+    const label = item.caption || item.filePath;
+    if (seenUrls.has(item.url) || seenTitles.has(label.trim().toLowerCase())) continue;
+    seenUrls.add(item.url);
+    seenTitles.add(label.trim().toLowerCase());
+    mergedOtherDocs.push({
+      id: item.id,
+      docType: "Dokumen Keuangan",
+      title: label,
+      meta: `${item.fileType} · Diunggah ${formatDateId(item.createdAt)}`,
+      url: item.url,
+    });
+  }
 
   return (
     <div className="space-y-8">
@@ -270,7 +333,7 @@ export function ProjectBudgetSection({
         ) : (
           <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
             {/* Dedicated RAB slot (always displayed) */}
-            {rabDoc ? (
+            {resolvedRabDoc ? (
               <div className="flex flex-col justify-between gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2 text-[11px]">
@@ -278,7 +341,7 @@ export function ProjectBudgetSection({
                       Dokumen RAB
                     </span>
                     <span className="font-mono text-muted-foreground tabular-nums">
-                      {rabDoc.fileType} · Diunggah {formatDateId(rabDoc.createdAt)}
+                      {resolvedRabDoc.meta}
                     </span>
                   </div>
                   <p className="flex items-center gap-2 text-sm font-bold text-foreground">
@@ -287,23 +350,29 @@ export function ProjectBudgetSection({
                       strokeWidth={1.75}
                       aria-hidden="true"
                     />
-                    <span className="truncate">{rabDoc.caption || rabDoc.filePath}</span>
+                    <span className="truncate">{resolvedRabDoc.title}</span>
                   </p>
                 </div>
 
-                <a
-                  href={rabDoc.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={buttonVariants({
-                    variant: "outline",
-                    size: "sm",
-                    className: "shrink-0",
-                  })}
-                >
-                  <span>Buka Dokumen</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                </a>
+                {resolvedRabDoc.url ? (
+                  <a
+                    href={resolvedRabDoc.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonVariants({
+                      variant: "outline",
+                      size: "sm",
+                      className: "shrink-0",
+                    })}
+                  >
+                    <span>Buka Dokumen</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  </a>
+                ) : (
+                  <span className="w-fit rounded-full border border-border bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    Tercatat di DPA/RAB
+                  </span>
+                )}
               </div>
             ) : (
               <div className="flex flex-col justify-between gap-2 bg-muted/25 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
@@ -326,9 +395,9 @@ export function ProjectBudgetSection({
               </div>
             )}
 
-            {/* Additional Financial Documents from project_media if present */}
-            {otherFinancialDocs.length > 0 ? (
-              otherFinancialDocs.map((doc) => (
+            {/* Additional Financial Documents from budgetData & project_media */}
+            {mergedOtherDocs.length > 0 ? (
+              mergedOtherDocs.map((doc) => (
                 <div
                   key={doc.id}
                   className="flex flex-col justify-between gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5"
@@ -336,10 +405,10 @@ export function ProjectBudgetSection({
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
                       <span className="rounded-full bg-muted px-2 py-0.5 font-semibold text-foreground">
-                        Dokumen Keuangan
+                        {doc.docType}
                       </span>
                       <span className="font-mono text-muted-foreground tabular-nums">
-                        {doc.fileType} · Diunggah {formatDateId(doc.createdAt)}
+                        {doc.meta}
                       </span>
                     </div>
                     <p className="flex items-center gap-2 text-sm font-bold text-foreground">
@@ -348,27 +417,36 @@ export function ProjectBudgetSection({
                         strokeWidth={1.75}
                         aria-hidden="true"
                       />
-                      <span className="truncate">{doc.caption || doc.filePath}</span>
+                      <span className="truncate">{doc.title}</span>
                     </p>
+                    {doc.summary && (
+                      <p className="text-xs text-muted-foreground">{doc.summary}</p>
+                    )}
                   </div>
 
-                  <a
-                    href={doc.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={buttonVariants({
-                      variant: "outline",
-                      size: "sm",
-                      className: "shrink-0",
-                    })}
-                  >
-                    <span>Buka Dokumen</span>
-                    <ArrowUpRight
-                      className="h-3.5 w-3.5"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </a>
+                  {doc.url ? (
+                    <a
+                      href={doc.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "sm",
+                        className: "shrink-0",
+                      })}
+                    >
+                      <span>Buka Dokumen</span>
+                      <ArrowUpRight
+                        className="h-3.5 w-3.5"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    </a>
+                  ) : (
+                    <span className="w-fit rounded-full border border-border bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                      Ringkasan Tercatat
+                    </span>
+                  )}
                 </div>
               ))
             ) : (
@@ -394,20 +472,42 @@ export function ProjectBudgetSection({
           </p>
         </div>
 
-        <div className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border bg-muted/40 px-5 py-7 text-center">
-          <History
-            className="h-5 w-5 text-muted-foreground"
-            strokeWidth={1.6}
-            aria-hidden="true"
-          />
-          <p className="text-xs font-semibold text-foreground">
-            Belum ada catatan revisi pagu anggaran
-          </p>
-          <p className="max-w-md text-xs text-muted-foreground">
-            Database saat ini belum memiliki catatan penyesuaian atau adendum pagu untuk proyek
-            ini.
-          </p>
-        </div>
+        {budgetData && budgetData.revisions.length > 0 ? (
+          <div className="space-y-2.5">
+            {budgetData.revisions.map((rev) => (
+              <div
+                key={rev.id}
+                className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-amber-950">{rev.documentTitle}</span>
+                  <span className="font-mono text-[11px] text-amber-800 tabular-nums">
+                    {formatDateId(rev.revisionDate)}
+                  </span>
+                </div>
+                <p className="mt-1 text-amber-900">{rev.reason}</p>
+                <p className="mt-1.5 font-mono text-[11px] font-semibold text-amber-950 tabular-nums">
+                  {formatCurrencyFull(rev.previousCeiling)} → {formatCurrencyFull(rev.revisedCeiling)}
+                </p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border bg-muted/40 px-5 py-7 text-center">
+            <History
+              className="h-5 w-5 text-muted-foreground"
+              strokeWidth={1.6}
+              aria-hidden="true"
+            />
+            <p className="text-xs font-semibold text-foreground">
+              Belum ada catatan revisi pagu anggaran
+            </p>
+            <p className="max-w-md text-xs text-muted-foreground">
+              Database saat ini belum memiliki catatan penyesuaian atau adendum pagu untuk proyek
+              ini.
+            </p>
+          </div>
+        )}
       </section>
 
       {/* 4. Budget Allocation Breakdown (Preserved slot with empty state) */}
@@ -505,30 +605,6 @@ export function ProjectBudgetSection({
           </div>
         )}
 
-        {budgetData && budgetData.revisions.length > 0 && (
-          <div className="mt-4 space-y-2.5">
-            <h3 className="font-heading text-sm font-bold text-foreground">
-              Riwayat Revisi / Adendum Pagu
-            </h3>
-            {budgetData.revisions.map((rev) => (
-              <div
-                key={rev.id}
-                className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-xs"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-amber-950">{rev.documentTitle}</span>
-                  <span className="font-mono text-[11px] text-amber-800 tabular-nums">
-                    {formatDateId(rev.revisionDate)}
-                  </span>
-                </div>
-                <p className="mt-1 text-amber-900">{rev.reason}</p>
-                <p className="mt-1.5 font-mono text-[11px] font-semibold text-amber-950 tabular-nums">
-                  {formatCurrencyFull(rev.previousCeiling)} → {formatCurrencyFull(rev.revisedCeiling)}
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
       </section>
     </div>
   );

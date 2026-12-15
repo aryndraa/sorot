@@ -28,6 +28,7 @@ import {
   type ProjectProgressValues,
 } from "@/lib/validations/project.schema";
 import { updateGovernmentProjectProgressAsync } from "@/services/government/government.service";
+import { uploadGovernmentProjectFile } from "@/services/government/government-storage.service";
 import { notifyGovernment } from "@/services/government/government-toast";
 import {
   refreshGovernmentStore,
@@ -39,13 +40,6 @@ import type { TimelineDocument, TimelinePhoto } from "@/types/project.types";
 type ProgressFormInput = z.input<typeof projectProgressSchema>;
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
-
-function formatFileSize(bytes: number): string {
-  if (bytes >= 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
-  }
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
 
 function ProgressFormInner({ project }: { project: GovernmentProject }) {
   const [serverError, setServerError] = useState<string | null>(null);
@@ -83,7 +77,7 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
     realization: project.realization,
   });
 
-  const handlePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     setUploadError(null);
     const files = Array.from(event.target.files ?? []);
     if (files.length === 0) return;
@@ -98,20 +92,20 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
         continue;
       }
 
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") {
-          const nextPhoto: TimelinePhoto = {
-            id: `ph-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            url: reader.result,
-            caption: file.name.replace(/\.[^.]+$/, ""),
-            date: formatDateId(new Date()),
-            phaseLabel: `Progres ${Number.isNaN(watchedProgress) ? project.progress : watchedProgress}%`,
-          };
-          setUploadedPhotos((prev) => [...prev, nextPhoto]);
-        }
+      const uploaded = await uploadGovernmentProjectFile(file, "progress");
+      if (uploaded.error || !uploaded.data) {
+        setUploadError(uploaded.error ?? `Gagal mengunggah foto "${file.name}".`);
+        continue;
+      }
+
+      const nextPhoto: TimelinePhoto = {
+        id: `ph-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        url: uploaded.data.publicUrl,
+        caption: file.name.replace(/\.[^.]+$/, ""),
+        date: formatDateId(new Date()),
+        phaseLabel: `Progres ${Number.isNaN(watchedProgress) ? project.progress : watchedProgress}%`,
       };
-      reader.readAsDataURL(file);
+      setUploadedPhotos((prev) => [...prev, nextPhoto]);
     }
 
     event.target.value = "";
@@ -127,7 +121,7 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
     setUploadedPhotos((prev) => prev.filter((photo) => photo.id !== photoId));
   };
 
-  const handleDocumentUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleDocumentUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     setUploadError(null);
     const files = Array.from(event.target.files ?? []);
     if (files.length === 0) return;
@@ -138,12 +132,19 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
         setUploadError(`Dokumen "${file.name}" melebihi batas 5 MB.`);
         continue;
       }
+      const uploaded = await uploadGovernmentProjectFile(file, "progress");
+      if (uploaded.error || !uploaded.data) {
+        setUploadError(uploaded.error ?? `Gagal mengunggah dokumen "${file.name}".`);
+        continue;
+      }
       const ext = file.name.split(".").pop()?.toUpperCase() || "PDF";
       added.push({
         id: `tdoc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title: file.name.replace(/\.[^.]+$/, ""),
         fileType: ext,
-        sizeLabel: formatFileSize(file.size),
+        sizeLabel: uploaded.data.fileSizeLabel,
+        fileUrl: uploaded.data.publicUrl,
+        storagePath: uploaded.data.storagePath,
       });
     }
 

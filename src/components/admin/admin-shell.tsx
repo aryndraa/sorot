@@ -22,12 +22,16 @@ function buildAdminBreadcrumbs(pathname: string): BreadcrumbSegment[] {
     segments.push({ label: "Dashboard" });
     return segments;
   }
-  if (pathname === "/admin/agencies") {
+  if (pathname === "/admin/agencies/verification") {
     segments.push({ label: "Verifikasi Instansi" });
     return segments;
   }
+  if (pathname === "/admin/agencies") {
+    segments.push({ label: "Pemantauan Instansi" });
+    return segments;
+  }
   if (pathname.startsWith("/admin/agencies/")) {
-    segments.push({ label: "Verifikasi Instansi", href: "/admin/agencies" });
+    segments.push({ label: "Pemantauan Instansi", href: "/admin/agencies" });
     segments.push({ label: "Detail Instansi" });
     return segments;
   }
@@ -50,6 +54,16 @@ function buildAdminBreadcrumbs(pathname: string): BreadcrumbSegment[] {
   }
   if (pathname === "/admin/news") {
     segments.push({ label: "Kelola Berita" });
+    return segments;
+  }
+  if (pathname === "/admin/news/create") {
+    segments.push({ label: "Kelola Berita", href: "/admin/news" });
+    segments.push({ label: "Tulis Berita Baru" });
+    return segments;
+  }
+  if (pathname.startsWith("/admin/news/")) {
+    segments.push({ label: "Kelola Berita", href: "/admin/news" });
+    segments.push({ label: "Edit Berita" });
     return segments;
   }
   if (pathname.startsWith("/admin/reports/")) {
@@ -176,7 +190,7 @@ export function AdminShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 lg:py-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
           {children}
         </main>
       </div>

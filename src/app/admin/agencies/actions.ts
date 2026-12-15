@@ -42,6 +42,7 @@ export async function updateAgencyStatusAction(input: {
     revalidatePath("/government");
     revalidatePath("/admin/dashboard");
     revalidatePath("/admin/agencies");
+    revalidatePath("/admin/agencies/verification");
     revalidatePath(`/admin/agencies/${parsed.data.agencyId}`);
 
     const actionText =

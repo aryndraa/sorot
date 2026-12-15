@@ -86,7 +86,23 @@ export function ProjectOverviewSection({
     project.startDate,
   ]);
 
-  const coverImage = media.find((item) => item.isImage && !failedMediaIds[item.id]);
+  const rawCoverUrl = project.imageUrl?.trim() ?? "";
+  const hasProjectCoverUrl =
+    Boolean(rawCoverUrl) &&
+    !failedMediaIds["project-cover"] &&
+    (rawCoverUrl.startsWith("http://") ||
+      rawCoverUrl.startsWith("https://") ||
+      rawCoverUrl.startsWith("/") ||
+      rawCoverUrl.startsWith("data:"));
+
+  const firstMediaImage = media.find((item) => item.isImage && !failedMediaIds[item.id]);
+  const coverImage = hasProjectCoverUrl
+    ? {
+        id: "project-cover",
+        url: rawCoverUrl,
+        caption: project.name,
+      }
+    : firstMediaImage;
   const proposalDoc = media.find(
     (item) =>
       !item.isImage && /proposal/i.test(`${item.caption ?? ""} ${item.filePath}`.toLowerCase())

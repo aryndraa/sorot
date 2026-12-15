@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   Calculator,
   CheckCircle2,
+  ExternalLink,
   FileText,
   History,
   Loader2,
@@ -40,6 +41,7 @@ import {
   removeGovernmentBudgetExpenditureAsync,
   updateGovernmentProjectBudgetAsync,
 } from "@/services/government/government.service";
+import { uploadGovernmentProjectFile } from "@/services/government/government-storage.service";
 import { notifyGovernment } from "@/services/government/government-toast";
 import {
   refreshGovernmentStore,
@@ -52,14 +54,7 @@ type BudgetFormInput = z.input<typeof projectBudgetSchema>;
 type ExpenditureFormInput = z.input<typeof budgetExpenditureSchema>;
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
-const BUDGET_DOC_TYPES = ["DPA", "Laporan Realisasi", "Adendum Anggaran", "SP2D / BAPP"];
-
-function formatFileSize(bytes: number): string {
-  if (bytes >= 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
-  }
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
+const BUDGET_DOC_TYPES = ["RAB", "DPA", "Laporan Realisasi", "Adendum Anggaran", "SP2D / BAPP"];
 
 function BudgetFormInner({ project }: { project: GovernmentProject }) {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -72,11 +67,14 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
 
   // Budget document local form state
   const [bDocTitle, setBDocTitle] = useState("");
-  const [bDocType, setBDocType] = useState("Laporan Realisasi");
+  const [bDocType, setBDocType] = useState("RAB");
   const [bDocSummary, setBDocSummary] = useState("");
+  const [isUploadingBDoc, setIsUploadingBDoc] = useState(false);
   const [bDocFileMeta, setBDocFileMeta] = useState<{
     format: string;
     sizeLabel: string;
+    fileUrl: string;
+    storagePath: string;
   } | null>(null);
   const [bDocError, setBDocError] = useState<string | null>(null);
 
@@ -94,6 +92,11 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
       notes: "",
     },
   });
+
+  // Sinkronkan realisasi otomatis dari perubahan pencairan termin di database
+  useEffect(() => {
+    setValue("realization", project.realization, { shouldValidate: true });
+  }, [project.realization, setValue]);
 
   const {
     register: registerExp,
@@ -298,24 +301,47 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
     }
   };
 
-  const handleBudgetDocFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleBudgetDocFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     setBDocError(null);
     const file = event.target.files?.[0];
     if (!file) return;
+
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setBDocError("Dokumen anggaran (RAB/DPA/SP2D) wajib berformat PDF.");
+      return;
+    }
 
     if (file.size > MAX_UPLOAD_BYTES) {
       setBDocError("Ukuran dokumen anggaran maksimal 5 MB.");
       return;
     }
 
-    const ext = file.name.split(".").pop()?.toUpperCase() || "PDF";
-    setBDocFileMeta({
-      format: ext,
-      sizeLabel: formatFileSize(file.size),
-    });
+    setIsUploadingBDoc(true);
+    try {
+      const uploaded = await uploadGovernmentProjectFile(file, "budget");
+      if (uploaded.error || !uploaded.data) {
+        setBDocError(uploaded.error ?? "Gagal mengunggah dokumen PDF.");
+        return;
+      }
 
-    if (!bDocTitle.trim()) {
-      setBDocTitle(file.name.replace(/\.[^.]+$/, ""));
+      setBDocFileMeta({
+        format: "PDF",
+        sizeLabel: uploaded.data.fileSizeLabel,
+        fileUrl: uploaded.data.publicUrl,
+        storagePath: uploaded.data.storagePath,
+      });
+
+      if (!bDocTitle.trim()) {
+        setBDocTitle(file.name.replace(/\.[^.]+$/, ""));
+      }
+      notifyGovernment({
+        type: "success",
+        title: "File PDF diunggah",
+        description: `${uploaded.data.fileName} berhasil disimpan di Storage.`,
+      });
+    } finally {
+      setIsUploadingBDoc(false);
+      event.target.value = "";
     }
   };
 
@@ -326,14 +352,20 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
       setBDocError("Judul dokumen anggaran minimal 4 karakter.");
       return;
     }
+    if (!bDocFileMeta?.fileUrl) {
+      setBDocError("Pilih dan unggah berkas PDF terlebih dahulu sebelum menyimpan.");
+      return;
+    }
 
     setIsMutatingExtra(true);
     try {
       const result = await addGovernmentBudgetDocumentAsync(project.id, {
         title: bDocTitle.trim(),
         docType: bDocType,
-        format: bDocFileMeta?.format ?? "PDF",
-        sizeLabel: bDocFileMeta?.sizeLabel ?? "1,1 MB",
+        format: bDocFileMeta.format,
+        sizeLabel: bDocFileMeta.sizeLabel,
+        fileUrl: bDocFileMeta.fileUrl,
+        storagePath: bDocFileMeta.storagePath,
         summary:
           bDocSummary.trim() ||
           `Dokumen ${bDocType} resmi yang diterbitkan untuk transparansi anggaran proyek.`,
@@ -489,10 +521,13 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
               <Input
                 id="realization"
                 type="number"
-                step={1000000}
-                className="font-bold tabular-nums"
+                readOnly
+                className="bg-secondary/60 font-bold tabular-nums"
                 {...register("realization")}
               />
+              <p className="mt-1 text-[11px] font-medium text-zinc-500">
+                Realisasi dihitung otomatis dari riwayat pencairan termin di bawah.
+              </p>
               {errors.realization && (
                 <p className="mt-1 text-xs font-medium text-primary">
                   {errors.realization.message}
@@ -882,7 +917,7 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
                 type="button"
                 variant="dark"
                 size="sm"
-                disabled={isMutatingExtra}
+                disabled={isMutatingExtra || isUploadingBDoc}
                 onClick={() => void handleAddBudgetDoc()}
               >
                 {isMutatingExtra ? (
@@ -919,17 +954,30 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
                       </p>
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={isMutatingExtra}
-                    onClick={() => void handleRemoveBudgetDoc(doc.id)}
-                    className="self-end text-primary hover:bg-red-50 hover:text-primary sm:self-center"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    Hapus
-                  </Button>
+                  <div className="flex items-center gap-2 self-end sm:self-center">
+                    {doc.fileUrl && (
+                      <a
+                        href={doc.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-card px-3 text-xs font-bold text-foreground hover:bg-secondary"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        Lihat Dokumen
+                      </a>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isMutatingExtra}
+                      onClick={() => void handleRemoveBudgetDoc(doc.id)}
+                      className="text-primary hover:bg-red-50 hover:text-primary"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      Hapus
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>

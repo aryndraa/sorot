@@ -262,15 +262,17 @@ function parseBudgetData(
   }
 
   const obj = raw as Record<string, Json | undefined>;
+  const hasExplicitCategories = Array.isArray(obj.categories);
+  const hasExplicitDocuments = Array.isArray(obj.documents);
   const categories = safeArray<BudgetAllocationCategory>(obj.categories);
   const expenditures = safeArray<BudgetExpenditureRecord>(obj.expenditures);
   const documents = safeArray<BudgetDocumentItem>(obj.documents);
   const revisions = safeArray<BudgetRevisionRecord>(obj.revisions);
 
   return {
-    categories: categories.length > 0 ? categories : fallback.categories,
+    categories: hasExplicitCategories ? categories : fallback.categories,
     expenditures,
-    documents: documents.length > 0 ? documents : fallback.documents,
+    documents: hasExplicitDocuments ? documents : fallback.documents,
     revisions,
   };
 }
@@ -566,11 +568,24 @@ export async function fetchGovernmentStoreData(): Promise<GovernmentFetchResult>
       shortName: agencyRow.short_name || agencyRow.name,
       email: agencyRow.email,
       status: agencyRow.status,
+      agencyLevel:
+        agencyRow.agency_level === "kabupaten" || agencyRow.agency_level === "kota"
+          ? agencyRow.agency_level
+          : "provinsi",
+      regionId: agencyRow.region_id ?? null,
+      regionName: agencyRow.region_id
+        ? (lookups.regionsById.get(agencyRow.region_id) ?? null)
+        : null,
       officerName: agencyRow.officer_name || ctx.officerName,
+      officerNip: agencyRow.officer_nip || "",
       officerTitle:
         agencyRow.officer_title || "Pejabat Pembuat Komitmen (PPK) Infrastruktur",
       address: agencyRow.address || "Provinsi Bali",
       phone: agencyRow.phone || "-",
+      website: agencyRow.website || "",
+      serviceHours: agencyRow.service_hours || "Senin – Jumat, 08.00 – 16.00 WITA",
+      description: agencyRow.description || "",
+      verificationDocument: agencyRow.verification_document ?? null,
       verifiedAt: (agencyRow.verified_at || agencyRow.created_at).slice(0, 10),
     };
 
@@ -853,7 +868,6 @@ export async function createGovernmentProjectAsync(
       "Pendidikan & Kesehatan": "/assets/images/project-facility-bali.jpg",
     };
 
-    const todayIso = new Date().toISOString().slice(0, 10);
     const code = values.code.toUpperCase();
     const imageUrl =
       extras?.imageUrl ||
@@ -888,17 +902,15 @@ export async function createGovernmentProjectAsync(
       corridorOrSegment: values.corridorOrSegment?.trim() || undefined,
     };
 
-    const budgetData = buildDefaultBudgetData(
-      code,
-      values.name,
-      values.contractor,
-      values.budgetCeiling,
-      0,
-      values.startDate,
-      todayIso
-    );
+    const budgetData: GovernmentProjectBudgetData = {
+      categories: [],
+      expenditures: [],
+      documents: [],
+      revisions: [],
+    };
 
     const supportingDocuments = extras?.supportingDocuments ?? [];
+    const isPlanned = values.status === "planned";
 
     const { data: inserted, error } = await ctx.supabase
       .from("projects")
@@ -911,7 +923,7 @@ export async function createGovernmentProjectAsync(
         budget_ceiling: values.budgetCeiling,
         realization: 0,
         progress: values.status === "completed" ? 100 : 0,
-        status: values.isPlanned ? "planned" : values.status,
+        status: values.status,
         contractor: values.contractor,
         start_date: values.startDate,
         end_date: values.endDate,
@@ -919,7 +931,7 @@ export async function createGovernmentProjectAsync(
         longitude: values.longitude,
         funding_source: values.fundingSource,
         description: values.description,
-        is_planned: values.isPlanned,
+        is_planned: isPlanned,
         image_url: imageUrl,
         scope_of_work: parseScopeLines(values.scopeOfWorkText) as unknown as Json,
         stakeholders: stakeholders as unknown as Json,
@@ -1476,20 +1488,26 @@ export async function addGovernmentBudgetExpenditureAsync(
     documentType: values.documentType?.trim() || "Bukti Pencairan",
   };
 
-  const nextCategories = currentBudget.categories.map((cat) =>
-    cat.id === values.categoryId
-      ? { ...cat, realized: cat.realized + values.amount }
-      : cat
-  );
+  const nextExpenditures = [nextExpenditure, ...currentBudget.expenditures];
+  const nextCategories = currentBudget.categories.map((cat) => {
+    const sumForCat = nextExpenditures
+      .filter((item) => item.categoryId === cat.id)
+      .reduce((acc, item) => acc + item.amount, 0);
+    return { ...cat, realized: sumForCat };
+  });
 
+  const totalFromExpenditures = nextExpenditures.reduce(
+    (acc, item) => acc + item.amount,
+    0
+  );
   const nextRealization = syncTotalRealization
-    ? Number(existing.realization) + values.amount
+    ? totalFromExpenditures
     : Number(existing.realization);
 
   const nextBudgetData: GovernmentProjectBudgetData = {
     ...currentBudget,
     categories: nextCategories,
-    expenditures: [nextExpenditure, ...currentBudget.expenditures],
+    expenditures: nextExpenditures,
   };
 
   const { error: updateErr } = await ctx.supabase
@@ -1562,24 +1580,27 @@ export async function removeGovernmentBudgetExpenditureAsync(
     return { data: true, isLiveSupabase: true };
   }
 
-  const nextCategories = currentBudget.categories.map((cat) =>
-    cat.id === target.categoryId
-      ? { ...cat, realized: Math.max(0, cat.realized - target.amount) }
-      : cat
+  const nextExpenditures = currentBudget.expenditures.filter(
+    (item) => item.id !== expenditureId
   );
+  const nextCategories = currentBudget.categories.map((cat) => {
+    const sumForCat = nextExpenditures
+      .filter((item) => item.categoryId === cat.id)
+      .reduce((acc, item) => acc + item.amount, 0);
+    return { ...cat, realized: sumForCat };
+  });
+  const nextRealization = nextExpenditures.reduce((acc, item) => acc + item.amount, 0);
 
   const nextBudgetData: GovernmentProjectBudgetData = {
     ...currentBudget,
     categories: nextCategories,
-    expenditures: currentBudget.expenditures.filter(
-      (item) => item.id !== expenditureId
-    ),
+    expenditures: nextExpenditures,
   };
 
   const { error: updateErr } = await ctx.supabase
     .from("projects")
     .update({
-      realization: Math.max(0, Number(existing.realization) - target.amount),
+      realization: nextRealization,
       budget_data: nextBudgetData as unknown as Json,
     })
     .eq("id", projectId)
@@ -1661,6 +1682,15 @@ export async function addGovernmentBudgetDocumentAsync(
 
   if (updateErr) {
     return { data: null, error: updateErr.message, isLiveSupabase: true };
+  }
+
+  if (nextDoc.storagePath || nextDoc.fileUrl) {
+    await ctx.supabase.from("project_media").insert({
+      project_id: projectId,
+      file_path: nextDoc.storagePath || nextDoc.fileUrl || "",
+      file_type: "application/pdf",
+      caption: `[${nextDoc.docType}] ${nextDoc.title}`,
+    });
   }
 
   await logGovernmentActivity(ctx, "add_budget_document", "project", projectId, {
@@ -1835,6 +1865,38 @@ export async function replyToGovernmentFeedbackAsync(
   return { data: { id }, isLiveSupabase: true };
 }
 
+export interface AgencyProfileUpdateValues {
+  shortName?: string;
+  agencyLevel?: "provinsi" | "kabupaten" | "kota";
+  description?: string;
+  officerName: string;
+  officerNip?: string;
+  officerTitle: string;
+  phone: string;
+  website?: string;
+  serviceHours?: string;
+  address: string;
+}
+
+export async function getGovernmentAgencySkSignedUrl(
+  rawPath: string | null | undefined
+): Promise<string | null> {
+  if (!rawPath) return null;
+  const cleanPath = rawPath.trim().replace(/^agency-docs\//i, "").replace(/^\/+/, "");
+  if (!cleanPath) return null;
+  try {
+    const ctx = await ensureGovernmentSession(false);
+    if (!ctx) return null;
+    const { data, error } = await ctx.supabase.storage
+      .from("agency-docs")
+      .createSignedUrl(cleanPath, 60);
+    if (error || !data?.signedUrl) return null;
+    return data.signedUrl;
+  } catch {
+    return null;
+  }
+}
+
 export async function updateGovernmentAgencyProfileAsync(
   values: AgencyProfileUpdateValues
 ): Promise<GovernmentMutationResult<AgencyProfileUpdateValues>> {
@@ -1850,9 +1912,15 @@ export async function updateGovernmentAgencyProfileAsync(
   const { error } = await ctx.supabase
     .from("agencies")
     .update({
+      short_name: values.shortName?.trim() || undefined,
+      agency_level: values.agencyLevel || undefined,
+      description: values.description?.trim() ?? "",
       officer_name: values.officerName.trim(),
+      officer_nip: values.officerNip?.trim() ?? "",
       officer_title: values.officerTitle.trim(),
       phone: values.phone.trim(),
+      website: values.website?.trim() ?? "",
+      service_hours: values.serviceHours?.trim() || "Senin – Jumat, 08.00 – 16.00 WITA",
       address: values.address.trim(),
     })
     .eq("id", ctx.agencyId);

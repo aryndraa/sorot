@@ -58,6 +58,9 @@ export interface TimelineDocument {
   title: string;
   fileType: string;
   sizeLabel: string;
+  fileUrl?: string;
+  storagePath?: string;
+  url?: string;
 }
 
 export interface ProjectTimelineMilestone {
@@ -117,6 +120,8 @@ export interface BudgetDocumentItem {
   sizeLabel: string;
   publishedAt: string;
   summary: string;
+  fileUrl?: string;
+  storagePath?: string;
 }
 
 export interface BudgetRevisionRecord {

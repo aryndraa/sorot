@@ -280,18 +280,12 @@ export async function fetchUserReportDetailFromSupabase(
       Number.isFinite(projectRel.latitude) &&
       Number.isFinite(projectRel.longitude);
     const parsedProblemCoords = extractCoordinatesFromLocation(row.location);
-
-    const resolvedCoords = hasReportCoords
+    const resolvedProblemCoords = hasReportCoords
       ? {
           latitude: row.latitude as number,
           longitude: row.longitude as number,
         }
-      : hasProjectCoords
-        ? {
-            latitude: projectRel!.latitude as number,
-            longitude: projectRel!.longitude as number,
-          }
-        : undefined;
+      : parsedProblemCoords;
 
     const detail: UserReportDetail = {
       id: row.id,
@@ -309,17 +303,13 @@ export async function fetchUserReportDetailFromSupabase(
       description: row.description,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
-<<<<<<< HEAD
-      projectCoordinates: resolvedCoords,
-=======
       projectCoordinates: hasProjectCoords
         ? {
             latitude: projectRel!.latitude as number,
             longitude: projectRel!.longitude as number,
           }
-        : undefined,
-      problemCoordinates: parsedProblemCoords,
->>>>>>> user
+        : resolvedProblemCoords,
+      problemCoordinates: resolvedProblemCoords,
       stageDates,
       timeline,
       agencyResponse,

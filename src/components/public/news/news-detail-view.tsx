@@ -12,6 +12,7 @@ import { formatDateId } from "@/lib/helpers/format-date";
 import { hasValidExternalSourceUrl } from "@/services/public/news.service";
 import type { PublicNewsArticle } from "@/services/public/news.types";
 import { NewsCard } from "@/components/public/news/news-card";
+import { MarkdownArticleContent } from "@/components/shared/markdown-article-content";
 import { Button, buttonVariants } from "@/components/ui/button";
 
 interface NewsDetailViewProps {
@@ -136,10 +137,10 @@ export function NewsDetailView({ article, relatedArticles }: NewsDetailViewProps
             {article.summary}
           </p>
 
-          <div className="space-y-4 border-t border-border/70 pt-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
-            {article.bodyParagraphs.map((paragraph, index) => (
-              <p key={index}>{paragraph}</p>
-            ))}
+          <div className="border-t border-border/70 pt-5">
+            <MarkdownArticleContent
+              content={article.markdownContent ?? article.bodyParagraphs.join("\n\n")}
+            />
           </div>
 
           {/* Original Source Action Box */}

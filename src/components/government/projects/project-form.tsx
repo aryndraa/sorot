@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
@@ -10,11 +11,14 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  ExternalLink,
   FileText,
   ImagePlus,
   Loader2,
+  MapPin,
   Plus,
   Save,
+  Search,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -35,6 +39,7 @@ import {
   createGovernmentProjectAsync,
   updateGovernmentProjectAsync,
 } from "@/services/government/government.service";
+import { uploadGovernmentProjectFile } from "@/services/government/government-storage.service";
 import { notifyGovernment } from "@/services/government/government-toast";
 import {
   refreshGovernmentStore,
@@ -45,6 +50,35 @@ import type {
   GovernmentProjectDocument,
 } from "@/services/government/government-demo.types";
 import type { ProjectStatus } from "@/types/project.types";
+
+const ProjectLocationMapPicker = dynamic(
+  () =>
+    import("@/components/government/projects/project-location-map-picker").then(
+      (mod) => mod.ProjectLocationMapPicker
+    ),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-64 w-full rounded-2xl" />,
+  }
+);
+
+const REGION_CODE_MAP: Record<string, { abbr: string; lat: number; lng: number }> = {
+  "Kota Denpasar": { abbr: "DPS", lat: -8.65, lng: 115.2167 },
+  "Kabupaten Badung": { abbr: "BDG", lat: -8.5819, lng: 115.1771 },
+  "Kabupaten Gianyar": { abbr: "GYR", lat: -8.5449, lng: 115.3255 },
+  "Kabupaten Tabanan": { abbr: "TAB", lat: -8.5413, lng: 115.1252 },
+  "Kabupaten Buleleng": { abbr: "BLL", lat: -8.112, lng: 115.0882 },
+  "Kabupaten Jembrana": { abbr: "JMB", lat: -8.3563, lng: 114.6226 },
+  "Kabupaten Bangli": { abbr: "BGL", lat: -8.4543, lng: 115.3549 },
+  "Kabupaten Klungkung": { abbr: "KLK", lat: -8.5364, lng: 115.4029 },
+  "Kabupaten Karangasem": { abbr: "KRA", lat: -8.4465, lng: 115.6128 },
+};
+
+function generateAutoProjectCode(region: string, suffix: string): string {
+  const abbr = REGION_CODE_MAP[region]?.abbr ?? "BLI";
+  const year = new Date().getFullYear();
+  return `BLI-${abbr}-${year}-${suffix}`;
+}
 
 type ProjectFormInput = z.input<typeof projectFormSchema>;
 
@@ -86,6 +120,13 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
     initialProject?.imageUrl ?? "/assets/images/hero-bali-infra.jpg"
   );
   const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+  const [isGeocoding, setIsGeocoding] = useState(false);
+  const [geoNotice, setGeoNotice] = useState<string | null>(null);
+  const [codeSuffix] = useState<string>(() =>
+    String(Math.floor(1000 + Math.random() * 9000))
+  );
 
   const [supportingDocs, setSupportingDocs] = useState<GovernmentProjectDocument[]>(
     initialProject?.supportingDocuments ?? []
@@ -97,6 +138,8 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
   const [docFileMeta, setDocFileMeta] = useState<{
     name: string;
     sizeLabel: string;
+    fileUrl?: string;
+    storagePath?: string;
   } | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
 
@@ -109,6 +152,7 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
     register,
     handleSubmit,
     control,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ProjectFormInput, unknown, ProjectFormValues>({
     resolver: zodResolver(projectFormSchema),
@@ -133,10 +177,10 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
           latitude: initialProject.latitude,
           longitude: initialProject.longitude,
           status: initialProject.status,
-          isPlanned: initialProject.isPlanned,
+          isPlanned: initialProject.status === "planned",
         }
       : {
-          code: "BLI-DPS-2026-030",
+          code: generateAutoProjectCode(BALI_REGIONS[0], codeSuffix),
           name: "",
           category: PROJECT_CATEGORIES[0],
           region: BALI_REGIONS[0],
@@ -159,9 +203,61 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
         },
   });
 
-  const isPlannedChecked = Boolean(useWatch({ control, name: "isPlanned" }));
+  const watchedRegion = useWatch({ control, name: "region" }) ?? BALI_REGIONS[0];
+  const watchedAddress = useWatch({ control, name: "addressOrArea" }) ?? "";
+  const watchedLat = Number(useWatch({ control, name: "latitude" }) ?? -8.65);
+  const watchedLng = Number(useWatch({ control, name: "longitude" }) ?? 115.2167);
 
-  const handleCoverFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    if (mode !== "create") return;
+    setValue("code", generateAutoProjectCode(watchedRegion, codeSuffix), {
+      shouldValidate: true,
+    });
+    const center = REGION_CODE_MAP[watchedRegion];
+    if (center) {
+      setValue("latitude", center.lat);
+      setValue("longitude", center.lng);
+    }
+  }, [codeSuffix, mode, setValue, watchedRegion]);
+
+  const handleGeocodeAddress = async () => {
+    const query = [watchedAddress.trim(), watchedRegion, "Bali, Indonesia"]
+      .filter(Boolean)
+      .join(", ");
+    setIsGeocoding(true);
+    setGeoNotice(null);
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&viewbox=114.4,-8.0,115.8,-8.9&bounded=1&q=${encodeURIComponent(query)}`;
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (res.ok) {
+        const items = (await res.json()) as Array<{ lat?: string; lon?: string }>;
+        const first = items[0];
+        if (first?.lat && first?.lon) {
+          setValue("latitude", Number(Number(first.lat).toFixed(6)), { shouldValidate: true });
+          setValue("longitude", Number(Number(first.lon).toFixed(6)), { shouldValidate: true });
+          setGeoNotice("Titik koordinat berhasil ditemukan di peta.");
+          return;
+        }
+      }
+      const fallback = REGION_CODE_MAP[watchedRegion];
+      if (fallback) {
+        setValue("latitude", fallback.lat, { shouldValidate: true });
+        setValue("longitude", fallback.lng, { shouldValidate: true });
+        setGeoNotice(`Alamat spesifik tidak ditemukan; diarahkan ke pusat ${watchedRegion}.`);
+      }
+    } catch {
+      const fallback = REGION_CODE_MAP[watchedRegion];
+      if (fallback) {
+        setValue("latitude", fallback.lat, { shouldValidate: true });
+        setValue("longitude", fallback.lng, { shouldValidate: true });
+        setGeoNotice(`Gagal menghubungi layanan peta; diarahkan ke pusat ${watchedRegion}.`);
+      }
+    } finally {
+      setIsGeocoding(false);
+    }
+  };
+
+  const handleCoverFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     setCoverUploadError(null);
     const file = event.target.files?.[0];
     if (!file) return;
@@ -175,16 +271,26 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setCoverImageUrl(reader.result);
+    setIsUploadingCover(true);
+    try {
+      const uploaded = await uploadGovernmentProjectFile(file, "covers");
+      if (uploaded.error || !uploaded.data) {
+        setCoverUploadError(uploaded.error ?? "Gagal mengunggah foto sampul.");
+        return;
       }
-    };
-    reader.readAsDataURL(file);
+      setCoverImageUrl(uploaded.data.publicUrl);
+      notifyGovernment({
+        type: "success",
+        title: "Foto sampul diunggah",
+        description: "Foto tersimpan di penyimpanan proyek dan siap digunakan.",
+      });
+    } finally {
+      setIsUploadingCover(false);
+      event.target.value = "";
+    }
   };
 
-  const handleDocFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleDocFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     setDocError(null);
     const file = event.target.files?.[0];
     if (!file) return;
@@ -194,13 +300,32 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
       return;
     }
 
-    setDocFileMeta({
-      name: file.name,
-      sizeLabel: formatFileSize(file.size),
-    });
+    setIsUploadingDoc(true);
+    try {
+      const uploaded = await uploadGovernmentProjectFile(file, "documents");
+      if (uploaded.error || !uploaded.data) {
+        setDocError(uploaded.error ?? "Gagal mengunggah berkas dokumen.");
+        return;
+      }
 
-    if (!docTitle.trim()) {
-      setDocTitle(file.name.replace(/\.[^.]+$/, ""));
+      setDocFileMeta({
+        name: uploaded.data.fileName,
+        sizeLabel: uploaded.data.fileSizeLabel,
+        fileUrl: uploaded.data.publicUrl,
+        storagePath: uploaded.data.storagePath,
+      });
+
+      if (!docTitle.trim()) {
+        setDocTitle(file.name.replace(/\.[^.]+$/, ""));
+      }
+      notifyGovernment({
+        type: "success",
+        title: "Berkas dokumen diunggah",
+        description: `${uploaded.data.fileName} berhasil diunggah ke Storage.`,
+      });
+    } finally {
+      setIsUploadingDoc(false);
+      event.target.value = "";
     }
   };
 
@@ -218,7 +343,9 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
       fileName:
         docFileMeta?.name ??
         `${docTitle.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pdf`,
-      fileSizeLabel: docFileMeta?.sizeLabel ?? "1,2 MB",
+      fileSizeLabel: docFileMeta?.sizeLabel ?? formatFileSize(1_200_000),
+      fileUrl: docFileMeta?.fileUrl,
+      storagePath: docFileMeta?.storagePath,
       publishedAt: new Date().toISOString().slice(0, 10),
       summary:
         docSummary.trim() ||
@@ -248,9 +375,14 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
     }
   };
 
-  const onSubmit = async (values: ProjectFormValues) => {
+  const onSubmit = async (rawValues: ProjectFormValues) => {
     setSubmitError(null);
     setSubmitMessage(null);
+
+    const values: ProjectFormValues = {
+      ...rawValues,
+      isPlanned: rawValues.status === "planned",
+    };
 
     const extras = {
       imageUrl: coverImageUrl,
@@ -374,10 +506,13 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
             </label>
             <Input
               id="code"
-              placeholder="Contoh: BLI-DPS-2026-030"
-              className="font-mono"
+              readOnly
+              className="bg-secondary/60 font-mono tabular-nums"
               {...register("code")}
             />
+            <p className="mt-1 text-[11px] font-medium text-zinc-500">
+              Kode proyek dibuat otomatis mengikuti wilayah & tahun anggaran.
+            </p>
             {errors.code && (
               <p className="mt-1 text-xs font-medium text-primary">{errors.code.message}</p>
             )}
@@ -625,47 +760,85 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
             )}
           </div>
 
-          <div>
-            <label htmlFor="latitude" className="mb-1.5 block text-xs font-bold text-foreground">
-              Koordinat Lintang (Bali: -9.0 s.d. -7.9)
-            </label>
-            <Input
-              id="latitude"
-              type="number"
-              step="0.0001"
-              className="tabular-nums"
-              {...register("latitude")}
-            />
-            {errors.latitude && (
-              <p className="mt-1 text-xs font-medium text-primary">{errors.latitude.message}</p>
+          <div className="sm:col-span-2 space-y-3 rounded-2xl border border-border bg-secondary/30 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                <MapPin className="h-4 w-4 text-primary" strokeWidth={1.75} />
+                <span>Peta Lokasi Proyek (Klik atau geser pin merah)</span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isGeocoding}
+                onClick={() => void handleGeocodeAddress()}
+                className="h-8 text-xs"
+              >
+                {isGeocoding ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                ) : (
+                  <Search className="h-3.5 w-3.5" strokeWidth={1.75} />
+                )}
+                Cari Alamat di Peta
+              </Button>
+            </div>
+
+            {geoNotice && (
+              <p className="text-xs font-medium text-zinc-700">{geoNotice}</p>
             )}
+
+            <ProjectLocationMapPicker
+              latitude={watchedLat}
+              longitude={watchedLng}
+              onChangeCoordinates={(lat, lng) => {
+                setValue("latitude", lat, { shouldValidate: true });
+                setValue("longitude", lng, { shouldValidate: true });
+              }}
+            />
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="latitude" className="mb-1.5 block text-xs font-bold text-foreground">
+                  Koordinat Lintang (Bali: -9.0 s.d. -7.9)
+                </label>
+                <Input
+                  id="latitude"
+                  type="number"
+                  step="0.000001"
+                  className="tabular-nums"
+                  {...register("latitude")}
+                />
+                {errors.latitude && (
+                  <p className="mt-1 text-xs font-medium text-primary">{errors.latitude.message}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="longitude" className="mb-1.5 block text-xs font-bold text-foreground">
+                  Koordinat Bujur (Bali: 114.3 s.d. 115.8)
+                </label>
+                <Input
+                  id="longitude"
+                  type="number"
+                  step="0.000001"
+                  className="tabular-nums"
+                  {...register("longitude")}
+                />
+                {errors.longitude && (
+                  <p className="mt-1 text-xs font-medium text-primary">{errors.longitude.message}</p>
+                )}
+              </div>
+            </div>
           </div>
 
-          <div>
-            <label htmlFor="longitude" className="mb-1.5 block text-xs font-bold text-foreground">
-              Koordinat Bujur (Bali: 114.3 s.d. 115.8)
-            </label>
-            <Input
-              id="longitude"
-              type="number"
-              step="0.0001"
-              className="tabular-nums"
-              {...register("longitude")}
-            />
-            {errors.longitude && (
-              <p className="mt-1 text-xs font-medium text-primary">{errors.longitude.message}</p>
-            )}
-          </div>
-
-          <div>
+          <div className="sm:col-span-2">
             <label htmlFor="status" className="mb-1.5 block text-xs font-bold text-foreground">
               Status Pelaksanaan
             </label>
             <select
               id="status"
-              disabled={isPlannedChecked}
               {...register("status")}
-              className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             >
               {(Object.keys(PROJECT_STATUS_LABELS) as ProjectStatus[]).map((statusKey) => (
                 <option key={statusKey} value={statusKey}>
@@ -673,17 +846,9 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
                 </option>
               ))}
             </select>
-          </div>
-
-          <div className="flex items-end pb-2">
-            <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
-              <input
-                type="checkbox"
-                {...register("isPlanned")}
-                className="h-4 w-4 rounded border-zinc-300 accent-foreground"
-              />
-              <span>Tandai sebagai Rencana Proyek (Pra-Konstruksi)</span>
-            </label>
+            <p className="mt-1 text-[11px] font-medium text-zinc-500">
+              Memilih status &quot;Direncanakan&quot; otomatis menandai proyek sebagai Rencana Proyek (Pra-Konstruksi).
+            </p>
           </div>
         </div>
       </section>
@@ -801,16 +966,29 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
                   </div>
                 </div>
 
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleRemoveDocument(doc.id)}
-                  className="self-end text-primary hover:bg-red-50 hover:text-primary sm:self-center"
-                >
-                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Hapus
-                </Button>
+                <div className="flex items-center gap-2 self-end sm:self-center">
+                  {doc.fileUrl && (
+                    <a
+                      href={doc.fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-card px-3 text-xs font-bold text-foreground hover:bg-secondary"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      Lihat Dokumen
+                    </a>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleRemoveDocument(doc.id)}
+                    className="text-primary hover:bg-red-50 hover:text-primary"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    Hapus
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
@@ -829,7 +1007,7 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
         >
           Batal
         </Link>
-        <Button type="submit" disabled={isSubmitting}>
+        <Button type="submit" disabled={isSubmitting || isUploadingCover || isUploadingDoc}>
           {isSubmitting ? (
             <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
           ) : (

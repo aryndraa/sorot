@@ -45,6 +45,7 @@ function mapNewsRow(row: {
     title: row.title,
     summary: row.excerpt,
     bodyParagraphs: paragraphs.length > 0 ? paragraphs : [row.excerpt],
+    markdownContent: row.content,
     category: toValidCategory(row.category),
     region: toValidRegion(row.region),
     sourceName: row.author_name || "Redaksi SOROT Bali",

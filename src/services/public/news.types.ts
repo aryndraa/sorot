@@ -27,6 +27,7 @@ export interface PublicNewsArticle {
   title: string;
   summary: string;
   bodyParagraphs: string[];
+  markdownContent?: string;
   category: NewsCategory;
   region: NewsRegion;
   sourceName: string;

@@ -11,10 +11,14 @@ export async function saveNewsAction(input: {
   title: string;
   slug: string;
   category: string;
+  region: string;
   excerpt: string;
   content: string;
   imageUrl: string;
+  imageCaption?: string;
   authorName: string;
+  isFeatured?: boolean;
+  projectId?: string | null;
   isPublished: boolean;
 }): Promise<ApiResponse<{ id: string }>> {
   const admin = await getAdminContext();
@@ -26,7 +30,10 @@ export async function saveNewsAction(input: {
     };
   }
 
-  const parsed = newsFormSchema.safeParse(input);
+  const parsed = newsFormSchema.safeParse({
+    ...input,
+    projectId: input.projectId || null,
+  });
   if (!parsed.success) {
     return {
       success: false,
@@ -36,7 +43,10 @@ export async function saveNewsAction(input: {
   }
 
   try {
-    const res = await saveNews(parsed.data);
+    const res = await saveNews({
+      ...parsed.data,
+      projectId: parsed.data.projectId ?? null,
+    });
     revalidatePath("/admin/news");
     revalidatePath("/news");
     revalidatePath("/");

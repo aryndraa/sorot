@@ -168,16 +168,42 @@ export function AgencyDetailView({ agency }: { agency: AdminAgencyDetail }) {
           </CardHeader>
           <CardContent className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
             <div>
-              <p className="text-xs font-medium text-zinc-500">Pejabat Penanggung Jawab</p>
-              <p className="mt-1 font-bold text-foreground">{agency.officerName || "—"}</p>
-              <p className="text-xs font-medium text-zinc-600">{agency.officerTitle || "—"}</p>
+              <p className="text-xs font-medium text-zinc-500">Tingkat & Wilayah Kerja</p>
+              <p className="mt-1 font-bold capitalize text-foreground">
+                {agency.agencyLevel} {agency.regionName ? `· ${agency.regionName}` : ""}
+              </p>
             </div>
             <div>
-              <p className="text-xs font-medium text-zinc-500">Email Resmi</p>
+              <p className="text-xs font-medium text-zinc-500">Jam Layanan</p>
+              <p className="mt-1 font-medium text-foreground">{agency.serviceHours || "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-zinc-500">Pejabat Penanggung Jawab (PPK)</p>
+              <p className="mt-1 font-bold text-foreground">{agency.officerName || "—"}</p>
+              <p className="text-xs font-medium text-zinc-600">{agency.officerTitle || "—"}</p>
+              {agency.officerNip && (
+                <p className="mt-0.5 font-mono text-[11px] tabular-nums text-zinc-500">
+                  NIP: {agency.officerNip}
+                </p>
+              )}
+            </div>
+            <div>
+              <p className="text-xs font-medium text-zinc-500">Email Resmi & Website</p>
               <p className="mt-1 flex items-center gap-1.5 font-medium text-foreground">
                 <Mail className="h-3.5 w-3.5 text-zinc-500" strokeWidth={1.75} />
                 {agency.email}
               </p>
+              {agency.website && (
+                <a
+                  href={agency.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                >
+                  {agency.website}
+                  <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                </a>
+              )}
             </div>
             <div>
               <p className="text-xs font-medium text-zinc-500">Telepon</p>
@@ -199,6 +225,20 @@ export function AgencyDetailView({ agency }: { agency: AdminAgencyDetail }) {
                 <span>{agency.address || "—"}</span>
               </p>
             </div>
+            {agency.description && (
+              <div className="sm:col-span-2">
+                <p className="text-xs font-medium text-zinc-500">Deskripsi Tugas Pokok</p>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-zinc-700">
+                  {agency.description}
+                </p>
+              </div>
+            )}
+            {agency.status === "rejected" && agency.rejectionReason && (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800 sm:col-span-2">
+                <p className="font-bold">Alasan Penolakan:</p>
+                <p className="mt-0.5">{agency.rejectionReason}</p>
+              </div>
+            )}
           </CardContent>
         </Card>
 

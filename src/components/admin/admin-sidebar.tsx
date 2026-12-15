@@ -8,6 +8,7 @@ import {
   BadgeCheck,
   Building2,
   Database,
+  FileCheck2,
   FolderKanban,
   LayoutDashboard,
   Loader2,
@@ -43,6 +44,11 @@ interface AdminSidebarProps {
   onCloseMobile: () => void;
 }
 
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
 export function AdminSidebar({
   profile,
   counts,
@@ -54,64 +60,69 @@ export function AdminSidebar({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
-  const navItems: NavItem[] = [
+  const navGroups: NavGroup[] = [
     {
-      label: "Dashboard",
-      href: "/admin/dashboard",
-      icon: LayoutDashboard,
+      label: "Ikhtisar",
+      items: [
+        { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
+      ],
     },
     {
-      label: "Verifikasi Instansi",
-      href: "/admin/agencies",
-      icon: Building2,
-      badgeCount: counts.pendingAgencies,
+      label: "Instansi & Proyek",
+      items: [
+        {
+          label: "Verifikasi Instansi",
+          href: "/admin/agencies/verification",
+          icon: FileCheck2,
+          badgeCount: counts.pendingAgencies,
+        },
+        {
+          label: "Pemantauan Instansi",
+          href: "/admin/agencies",
+          icon: Building2,
+        },
+        {
+          label: "Pengawasan Proyek",
+          href: "/admin/oversight",
+          icon: ShieldAlert,
+          badgeCount: counts.highRiskProjects,
+        },
+        {
+          label: "Semua Proyek",
+          href: "/admin/projects",
+          icon: FolderKanban,
+        },
+      ],
     },
     {
-      label: "Pengawasan Proyek",
-      href: "/admin/oversight",
-      icon: ShieldAlert,
-      badgeCount: counts.highRiskProjects,
+      label: "Partisipasi & Publikasi",
+      items: [
+        {
+          label: "Moderasi Laporan",
+          href: "/admin/reports",
+          icon: ShieldCheck,
+          badgeCount: counts.pendingModerationReports,
+        },
+        {
+          label: "Kelola Berita",
+          href: "/admin/news",
+          icon: Newspaper,
+        },
+        {
+          label: "Pengguna",
+          href: "/admin/users",
+          icon: Users,
+        },
+      ],
     },
     {
-      label: "Semua Proyek",
-      href: "/admin/projects",
-      icon: FolderKanban,
-    },
-    {
-      label: "Moderasi Laporan",
-      href: "/admin/reports",
-      icon: ShieldCheck,
-      badgeCount: counts.pendingModerationReports,
-    },
-    {
-      label: "Kelola Berita",
-      href: "/admin/news",
-      icon: Newspaper,
-    },
-    {
-      label: "Pengguna",
-      href: "/admin/users",
-      icon: Users,
-    },
-    {
-      label: "Wilayah",
-      href: "/admin/regions",
-      icon: MapPin,
-    },
-    {
-      label: "Kategori Proyek",
-      href: "/admin/categories",
-      icon: Tags,
-    },
-    {
-      label: "Log Aktivitas",
-      href: "/admin/activity-logs",
-      icon: Activity,
-    },
-    {
-      label: "Pengaturan Sistem",
-      href: "/admin/settings",
-      icon: Settings,
+      label: "Data Master & Sistem",
+      items: [
+        { label: "Wilayah", href: "/admin/regions", icon: MapPin },
+        { label: "Kategori Proyek", href: "/admin/categories", icon: Tags },
+        { label: "Log Aktivitas", href: "/admin/activity-logs", icon: Activity },
+        { label: "Pengaturan Sistem", href: "/admin/settings", icon: Settings },
+      ],
     },
   ];
 
@@ -186,52 +197,63 @@ export function AdminSidebar({
         </div>
       </div>
 
-      {/* Navigation Links */}
-      <nav aria-label="Menu Panel Admin" className="flex-1 space-y-1 overflow-y-auto p-3">
-        {navItems.map((item) => {
-          const isActive =
-            pathname === item.href ||
-            (item.href !== "/admin/dashboard" && pathname.startsWith(`${item.href}/`));
-          const Icon = item.icon;
+      {/* Navigation Links (4 Grouped Sections) */}
+      <nav aria-label="Menu Panel Admin" className="flex-1 space-y-4 overflow-y-auto p-3">
+        {navGroups.map((group) => (
+          <div key={group.label} className="space-y-1">
+            <p className="px-3.5 pb-0.5 text-[11px] font-semibold text-zinc-400">
+              {group.label}
+            </p>
+            {group.items.map((item) => {
+              const isActive =
+                item.href === "/admin/agencies"
+                  ? pathname === "/admin/agencies" ||
+                    (pathname.startsWith("/admin/agencies/") &&
+                      !pathname.startsWith("/admin/agencies/verification"))
+                  : pathname === item.href ||
+                    (item.href !== "/admin/dashboard" && pathname.startsWith(`${item.href}/`));
+              const Icon = item.icon;
 
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onCloseMobile}
-              className={cn(
-                "flex items-center justify-between gap-2.5 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors duration-150",
-                isActive
-                  ? "bg-foreground text-background"
-                  : "text-zinc-700 hover:bg-secondary hover:text-foreground"
-              )}
-            >
-              <span className="flex items-center gap-2.5 truncate">
-                <Icon
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onCloseMobile}
                   className={cn(
-                    "h-4 w-4 shrink-0",
-                    isActive ? "text-background" : "text-zinc-600"
-                  )}
-                  strokeWidth={1.75}
-                />
-                <span className="truncate">{item.label}</span>
-              </span>
-
-              {typeof item.badgeCount === "number" && item.badgeCount > 0 && (
-                <span
-                  className={cn(
-                    "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums",
+                    "flex items-center justify-between gap-2.5 rounded-full px-3.5 py-2 text-sm font-medium transition-colors duration-150",
                     isActive
-                      ? "bg-primary text-primary-foreground"
-                      : "border border-red-200 bg-red-50 text-primary"
+                      ? "bg-foreground text-background"
+                      : "text-zinc-700 hover:bg-secondary hover:text-foreground"
                   )}
                 >
-                  {item.badgeCount}
-                </span>
-              )}
-            </Link>
-          );
-        })}
+                  <span className="flex items-center gap-2.5 truncate">
+                    <Icon
+                      className={cn(
+                        "h-4 w-4 shrink-0",
+                        isActive ? "text-background" : "text-zinc-600"
+                      )}
+                      strokeWidth={1.75}
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+
+                  {typeof item.badgeCount === "number" && item.badgeCount > 0 && (
+                    <span
+                      className={cn(
+                        "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums",
+                        isActive
+                          ? "bg-primary text-primary-foreground"
+                          : "border border-red-200 bg-red-50 text-primary"
+                      )}
+                    >
+                      {item.badgeCount}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       {/* Footer Actions */}

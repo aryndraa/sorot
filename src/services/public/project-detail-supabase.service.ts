@@ -38,6 +38,8 @@ export interface LiveProjectSupportingDocument {
   fileSizeLabel: string;
   publishedAt: string;
   summary: string;
+  fileUrl?: string;
+  storagePath?: string;
 }
 
 export interface LiveProjectRichMetadata {
@@ -129,7 +131,8 @@ function resolveProjectMediaUrl(
   if (
     rawPath.startsWith("http://") ||
     rawPath.startsWith("https://") ||
-    rawPath.startsWith("/")
+    rawPath.startsWith("/") ||
+    rawPath.startsWith("data:")
   ) {
     return rawPath;
   }

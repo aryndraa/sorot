@@ -24,6 +24,8 @@ export interface GovernmentProjectDocument {
   fileSizeLabel: string;
   publishedAt: string;
   summary: string;
+  fileUrl?: string;
+  storagePath?: string;
   fileDataUrl?: string;
 }
 
@@ -125,10 +127,18 @@ export interface GovernmentAgencyProfile {
   shortName: string;
   email: string;
   status: "pending" | "verified" | "rejected" | "suspended";
+  agencyLevel?: "provinsi" | "kabupaten" | "kota";
+  regionId?: string | null;
+  regionName?: string | null;
   officerName: string;
+  officerNip?: string;
   officerTitle: string;
   address: string;
   phone: string;
+  website?: string;
+  serviceHours?: string;
+  description?: string;
+  verificationDocument?: string | null;
   verifiedAt: string;
 }
 

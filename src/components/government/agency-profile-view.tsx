@@ -3,10 +3,13 @@
 import { useState } from "react";
 import {
   AlertCircle,
-  BadgeCheck,
   Building2,
   CheckCircle2,
+  Clock,
   Database,
+  ExternalLink,
+  FileText,
+  Globe,
   Loader2,
   Mail,
   MapPin,
@@ -20,9 +23,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AgencyStatusBadge } from "@/components/shared/status-badge";
+import { formatCurrencyCompact } from "@/lib/helpers/format-currency";
 import { formatDateId } from "@/lib/helpers/format-date";
 import { resetGovernmentDemoData } from "@/services/government/government-demo.service";
-import { updateGovernmentAgencyProfileAsync } from "@/services/government/government.service";
+import {
+  getGovernmentAgencySkSignedUrl,
+  updateGovernmentAgencyProfileAsync,
+} from "@/services/government/government.service";
 import { notifyGovernment } from "@/services/government/government-toast";
 import {
   refreshGovernmentStore,
@@ -33,14 +41,21 @@ export function AgencyProfileView() {
   const { store, isLiveSupabase } = useGovernmentData();
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isOpeningSk, setIsOpeningSk] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
 
+  const [shortName, setShortName] = useState("");
+  const [agencyLevel, setAgencyLevel] = useState<"provinsi" | "kabupaten" | "kota">("provinsi");
+  const [description, setDescription] = useState("");
   const [officerName, setOfficerName] = useState("");
+  const [officerNip, setOfficerNip] = useState("");
   const [officerTitle, setOfficerTitle] = useState("");
   const [phone, setPhone] = useState("");
+  const [website, setWebsite] = useState("");
+  const [serviceHours, setServiceHours] = useState("");
   const [address, setAddress] = useState("");
 
   if (!store) {
@@ -53,14 +68,39 @@ export function AgencyProfileView() {
   }
 
   const { agency } = store;
+  const totalBudget = store.projects.reduce((acc, p) => acc + p.budgetCeiling, 0);
 
   const handleStartEdit = () => {
+    setShortName(agency.shortName);
+    setAgencyLevel(agency.agencyLevel ?? "provinsi");
+    setDescription(agency.description ?? "");
     setOfficerName(agency.officerName);
+    setOfficerNip(agency.officerNip ?? "");
     setOfficerTitle(agency.officerTitle);
     setPhone(agency.phone);
+    setWebsite(agency.website ?? "");
+    setServiceHours(agency.serviceHours ?? "Senin – Jumat, 08.00 – 16.00 WITA");
     setAddress(agency.address);
     setStatusMessage(null);
     setIsEditing(true);
+  };
+
+  const handleOpenSk = async () => {
+    setIsOpeningSk(true);
+    try {
+      const signedUrl = await getGovernmentAgencySkSignedUrl(agency.verificationDocument);
+      if (!signedUrl) {
+        notifyGovernment({
+          type: "warning",
+          title: "Dokumen SK belum tersedia",
+          description: "Berkas SK belum diunggah ke penyimpanan privat agency-docs.",
+        });
+        return;
+      }
+      window.open(signedUrl, "_blank", "noopener,noreferrer");
+    } finally {
+      setIsOpeningSk(false);
+    }
   };
 
   const handleSave = async (event: React.FormEvent) => {
@@ -78,9 +118,15 @@ export function AgencyProfileView() {
 
     try {
       const result = await updateGovernmentAgencyProfileAsync({
+        shortName,
+        agencyLevel,
+        description,
         officerName,
+        officerNip,
         officerTitle,
         phone,
+        website,
+        serviceHours,
         address,
       });
 
@@ -98,12 +144,12 @@ export function AgencyProfileView() {
       setIsEditing(false);
       setStatusMessage({
         type: "success",
-        text: "Profil kontak dan pejabat instansi berhasil diperbarui di database.",
+        text: "Profil lengkap instansi berhasil diperbarui di database.",
       });
       notifyGovernment({
         type: "success",
         title: "Profil instansi diperbarui",
-        description: `Data pejabat ${officerName.trim()} dan kontak kantor berhasil disimpan.`,
+        description: `Data ${shortName.trim() || agency.name} berhasil disimpan.`,
       });
     } finally {
       setIsSaving(false);
@@ -118,16 +164,56 @@ export function AgencyProfileView() {
             Profil Instansi Pemerintah
           </h1>
           <p className="mt-1.5 text-sm font-medium text-zinc-600">
-            Identitas instansi terverifikasi dan pejabat penanggung jawab pembaruan data proyek.
+            Identitas OPD, data Pejabat Pembuat Komitmen (PPK), dokumen SK, dan ringkasan portofolio.
           </p>
         </div>
 
-        {isLiveSupabase && !isEditing && (
-          <Button type="button" variant="outline" onClick={handleStartEdit}>
-            <Pencil className="h-4 w-4" strokeWidth={1.75} />
-            Ubah Kontak & Pejabat
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {agency.verificationDocument && isLiveSupabase && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isOpeningSk}
+              onClick={() => void handleOpenSk()}
+            >
+              {isOpeningSk ? (
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+              ) : (
+                <FileText className="h-4 w-4" strokeWidth={1.75} />
+              )}
+              Lihat Dokumen SK Terverifikasi
+            </Button>
+          )}
+
+          {isLiveSupabase && !isEditing && agency.status === "verified" && (
+            <Button type="button" variant="outline" onClick={handleStartEdit}>
+              <Pencil className="h-4 w-4" strokeWidth={1.75} />
+              Ubah Profil Instansi
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Portfolio Mini KPIs */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border border-border bg-card p-4">
+          <p className="text-xs font-medium text-zinc-600">Total Paket Proyek</p>
+          <p className="mt-1.5 text-2xl font-bold tabular-nums text-foreground">
+            {store.projects.length}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border bg-card p-4">
+          <p className="text-xs font-medium text-zinc-600">Total Pagu Dikelola</p>
+          <p className="mt-1.5 text-2xl font-bold tabular-nums text-foreground">
+            {formatCurrencyCompact(totalBudget)}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border bg-card p-4">
+          <p className="text-xs font-medium text-zinc-600">Laporan & Masukan Warga</p>
+          <p className="mt-1.5 text-2xl font-bold tabular-nums text-foreground">
+            {store.reports.length} / {store.feedbacks.length}
+          </p>
+        </div>
       </div>
 
       {statusMessage && (
@@ -156,16 +242,16 @@ export function AgencyProfileView() {
             </span>
             <div>
               <h2 className="text-xl font-bold text-foreground">{agency.name}</h2>
-              <p className="mt-0.5 text-sm font-medium text-zinc-600">
-                Terverifikasi sejak {formatDateId(agency.verifiedAt)}
+              <p className="mt-0.5 text-xs font-medium text-zinc-600">
+                {agency.shortName} · Tingkat{" "}
+                <span className="capitalize">{agency.agencyLevel ?? "provinsi"}</span>
+                {agency.regionName ? ` · ${agency.regionName}` : ""} · Terverifikasi sejak{" "}
+                {formatDateId(agency.verifiedAt)}
               </p>
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-            <BadgeCheck className="h-4 w-4" strokeWidth={1.75} />
-            Instansi Terverifikasi
-          </span>
+          <AgencyStatusBadge status={agency.status} />
         </div>
 
         {isEditing ? (
@@ -173,44 +259,91 @@ export function AgencyProfileView() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-bold text-foreground">
-                  Nama Pejabat Pengelola Akun
+                  Nama Singkat OPD
+                </label>
+                <Input
+                  value={shortName}
+                  onChange={(e) => setShortName(e.target.value)}
+                  placeholder="Contoh: PUPR Bali"
+                  required
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-foreground">
+                  Tingkat Instansi
+                </label>
+                <select
+                  value={agencyLevel}
+                  onChange={(e) =>
+                    setAgencyLevel(e.target.value as "provinsi" | "kabupaten" | "kota")
+                  }
+                  className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"
+                >
+                  <option value="provinsi">Provinsi</option>
+                  <option value="kabupaten">Kabupaten</option>
+                  <option value="kota">Kota</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-foreground">
+                  Nama Pejabat PPK
                 </label>
                 <Input
                   value={officerName}
                   onChange={(e) => setOfficerName(e.target.value)}
-                  placeholder="Contoh: Ir. I Wayan Sudarma, M.T."
                   required
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-foreground">NIP Pejabat</label>
+                <Input
+                  value={officerNip}
+                  onChange={(e) => setOfficerNip(e.target.value)}
+                  placeholder="19750412 200112 1 003"
+                  className="tabular-nums"
                 />
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-bold text-foreground">
                   Jabatan Pejabat
                 </label>
-                <Input
-                  value={officerTitle}
-                  onChange={(e) => setOfficerTitle(e.target.value)}
-                  placeholder="Contoh: Pejabat Pembuat Komitmen (PPK)"
-                />
+                <Input value={officerTitle} onChange={(e) => setOfficerTitle(e.target.value)} />
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-bold text-foreground">
                   Telepon Kantor
                 </label>
-                <Input
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="(0361) 222-883"
-                />
+                <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-bold text-foreground">
-                  Alamat Kantor
+                  Website Resmi
                 </label>
                 <Input
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Jl. Beliton No. 2, Kota Denpasar, Bali"
-                  required
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                  placeholder="https://pupr.baliprov.go.id"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-foreground">Jam Layanan</label>
+                <Input value={serviceHours} onChange={(e) => setServiceHours(e.target.value)} />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-bold text-foreground">
+                  Alamat Kantor
+                </label>
+                <Input value={address} onChange={(e) => setAddress(e.target.value)} required />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-bold text-foreground">
+                  Deskripsi Tugas Pokok
+                </label>
+                <textarea
+                  rows={3}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-medium text-foreground focus:border-foreground focus:outline-none"
                 />
               </div>
             </div>
@@ -240,9 +373,14 @@ export function AgencyProfileView() {
             <div className="flex items-start gap-3">
               <User className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" strokeWidth={1.75} />
               <div>
-                <dt className="text-xs font-medium text-zinc-600">Pejabat Pengelola Akun</dt>
+                <dt className="text-xs font-medium text-zinc-600">Pejabat Penanggung Jawab (PPK)</dt>
                 <dd className="mt-0.5 font-bold text-foreground">{agency.officerName}</dd>
                 <dd className="text-xs font-medium text-zinc-600">{agency.officerTitle}</dd>
+                {agency.officerNip && (
+                  <dd className="mt-0.5 font-mono text-[11px] tabular-nums text-zinc-500">
+                    NIP: {agency.officerNip}
+                  </dd>
+                )}
               </div>
             </div>
 
@@ -258,9 +396,39 @@ export function AgencyProfileView() {
               <Phone className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" strokeWidth={1.75} />
               <div>
                 <dt className="text-xs font-medium text-zinc-600">Telepon Kantor</dt>
-                <dd className="mt-0.5 font-bold text-foreground tabular-nums">{agency.phone}</dd>
+                <dd className="mt-0.5 font-bold tabular-nums text-foreground">{agency.phone}</dd>
               </div>
             </div>
+
+            <div className="flex items-start gap-3">
+              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" strokeWidth={1.75} />
+              <div>
+                <dt className="text-xs font-medium text-zinc-600">Jam Layanan</dt>
+                <dd className="mt-0.5 font-bold text-foreground">
+                  {agency.serviceHours || "Senin – Jumat, 08.00 – 16.00 WITA"}
+                </dd>
+              </div>
+            </div>
+
+            {agency.website && (
+              <div className="flex items-start gap-3">
+                <Globe className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" strokeWidth={1.75} />
+                <div>
+                  <dt className="text-xs font-medium text-zinc-600">Website Resmi</dt>
+                  <dd className="mt-0.5">
+                    <a
+                      href={agency.website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-bold text-primary hover:underline"
+                    >
+                      {agency.website}
+                      <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    </a>
+                  </dd>
+                </div>
+              </div>
+            )}
 
             <div className="flex items-start gap-3">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" strokeWidth={1.75} />
@@ -269,6 +437,15 @@ export function AgencyProfileView() {
                 <dd className="mt-0.5 font-bold text-foreground">{agency.address}</dd>
               </div>
             </div>
+
+            {agency.description && (
+              <div className="sm:col-span-2 rounded-2xl border border-border bg-secondary/40 p-4">
+                <dt className="text-xs font-bold text-foreground">Deskripsi Tugas Pokok</dt>
+                <dd className="mt-1 text-xs font-medium leading-relaxed text-zinc-700">
+                  {agency.description}
+                </dd>
+              </div>
+            )}
           </dl>
         )}
       </section>

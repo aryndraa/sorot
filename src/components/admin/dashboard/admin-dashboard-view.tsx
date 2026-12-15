@@ -29,7 +29,7 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
       title: "Instansi Menunggu Verifikasi",
       description: `${data.agenciesByStatus.pending} pengajuan instansi pemerintah perlu ditinjau dokumen SK-nya.`,
       count: data.agenciesByStatus.pending,
-      href: "/admin/agencies?status=pending",
+      href: "/admin/agencies/verification",
       cta: "Tinjau Instansi",
     },
     {
@@ -193,10 +193,14 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
           <CardContent className="pt-2">
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.budgetByRegionChart} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                <BarChart data={data.budgetByRegionChart} margin={{ top: 8, right: 12, left: -12, bottom: 20 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" vertical={false} />
                   <XAxis
                     dataKey="regionName"
+                    interval={0}
+                    angle={-22}
+                    textAnchor="end"
+                    height={48}
                     tick={{ fontSize: 11, fill: "#3F3F46", fontWeight: 500 }}
                     axisLine={{ stroke: "#E4E4E7" }}
                     tickLine={false}

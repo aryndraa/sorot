@@ -265,15 +265,26 @@ export function LoginForm() {
       </form>
 
       {/* Link to Register */}
-      <p className="text-center text-sm font-medium text-muted-foreground">
-        Belum memiliki akun warga?{" "}
-        <Link
-          href="/register"
-          className="font-bold text-foreground underline underline-offset-4 transition-colors hover:text-primary"
-        >
-          Daftar akun baru
-        </Link>
-      </p>
+      <div className="space-y-1.5 text-center text-sm font-medium text-muted-foreground">
+        <p>
+          Belum memiliki akun warga?{" "}
+          <Link
+            href="/register"
+            className="font-bold text-foreground underline underline-offset-4 transition-colors hover:text-primary"
+          >
+            Daftar akun baru
+          </Link>
+        </p>
+        <p className="text-xs">
+          Mewakili OPD / Dinas Pemerintah?{" "}
+          <Link
+            href="/register/agency"
+            className="font-bold text-foreground underline underline-offset-4 transition-colors hover:text-primary"
+          >
+            Ajukan Verifikasi Instansi
+          </Link>
+        </p>
+      </div>
 
       {/* Demo Account Picker (NFR-15) */}
       <DemoAccountPicker onSelect={handleSelectDemo} selectedEmail={currentEmail} />

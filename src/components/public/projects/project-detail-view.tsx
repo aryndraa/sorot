@@ -109,7 +109,6 @@ export function ProjectDetailView({
 }: ProjectDetailViewProps) {
   const router = useRouter();
   const pathname = usePathname();
-<<<<<<< HEAD
   const {
     project,
     targetProgress,
@@ -122,11 +121,7 @@ export function ProjectDetailView({
     relatedProjects,
     partialErrors,
   } = detail;
-=======
-  const { project, availability, updates, media, feedbacks, relatedProjects, partialErrors } =
-    detail;
   const isPlannedProject = project.isPlanned || project.status === "planned";
->>>>>>> user
   const [isAuth, setIsAuth] = React.useState(isAuthenticated);
   const [activeTab, setActiveTab] = React.useState<DetailTab>("overview");
   const [isFeedbackSheetOpen, setIsFeedbackSheetOpen] = React.useState(

@@ -75,7 +75,10 @@ export default async function AdminActivityLogsPage({
         </p>
       </div>
 
-      <form method="GET" className="flex flex-wrap items-center gap-2">
+      <form
+        method="GET"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3.5"
+      >
         <select
           name="action"
           defaultValue={params.action ?? "all"}

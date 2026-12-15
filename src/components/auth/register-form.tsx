@@ -279,10 +279,19 @@ export function RegisterForm() {
           strokeWidth={1.75}
           aria-hidden="true"
         />
-        <p className="text-xs font-medium leading-relaxed text-muted-foreground">
-          Pendaftaran mandiri ini dikhususkan bagi masyarakat umum (Warga). Akun Petugas Instansi
-          Pemerintah diterbitkan melalui proses verifikasi dokumen resmi oleh pengelola platform.
-        </p>
+        <div className="space-y-1 text-xs font-medium leading-relaxed text-muted-foreground">
+          <p>
+            Pendaftaran ini dikhususkan bagi masyarakat umum (Warga). Mewakili OPD / Dinas
+            Pemerintah?{" "}
+            <Link
+              href="/register/agency"
+              className="font-bold text-foreground underline underline-offset-4 transition-colors hover:text-primary"
+            >
+              Ajukan Verifikasi Instansi
+            </Link>
+            .
+          </p>
+        </div>
       </div>
     </motion.div>
   );

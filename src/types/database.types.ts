@@ -50,50 +50,89 @@ export type Database = {
       agencies: {
         Row: {
           address: string;
+          agency_level: string;
+          applicant_user_id: string | null;
           created_at: string;
+          description: string;
           email: string;
           id: string;
           name: string;
           officer_name: string;
+          officer_nip: string;
           officer_title: string;
           phone: string;
+          region_id: string | null;
+          rejection_reason: string | null;
+          service_hours: string;
           short_name: string;
           status: Database["public"]["Enums"]["agency_status"];
           updated_at: string;
           verification_document: string | null;
           verified_at: string | null;
+          website: string;
         };
         Insert: {
           address?: string;
+          agency_level?: string;
+          applicant_user_id?: string | null;
           created_at?: string;
+          description?: string;
           email: string;
           id?: string;
           name: string;
           officer_name?: string;
+          officer_nip?: string;
           officer_title?: string;
           phone?: string;
+          region_id?: string | null;
+          rejection_reason?: string | null;
+          service_hours?: string;
           short_name?: string;
           status?: Database["public"]["Enums"]["agency_status"];
           updated_at?: string;
           verification_document?: string | null;
           verified_at?: string | null;
+          website?: string;
         };
         Update: {
           address?: string;
+          agency_level?: string;
+          applicant_user_id?: string | null;
           created_at?: string;
+          description?: string;
           email?: string;
           id?: string;
           name?: string;
           officer_name?: string;
+          officer_nip?: string;
           officer_title?: string;
           phone?: string;
+          region_id?: string | null;
+          rejection_reason?: string | null;
+          service_hours?: string;
           short_name?: string;
           status?: Database["public"]["Enums"]["agency_status"];
           updated_at?: string;
           verification_document?: string | null;
           verified_at?: string | null;
+          website?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "agencies_applicant_user_id_fkey";
+            columns: ["applicant_user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "agencies_region_id_fkey";
+            columns: ["region_id"];
+            isOneToOne: false;
+            referencedRelation: "regions";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       feedbacks: {
         Row: {
@@ -462,22 +501,31 @@ export type Database = {
       };
       report_media: {
         Row: {
+          caption: string | null;
           created_at: string;
           file_path: string;
           id: string;
           report_id: string;
+          uploaded_by: string | null;
+          uploaded_by_role: string;
         };
         Insert: {
+          caption?: string | null;
           created_at?: string;
           file_path: string;
           id?: string;
           report_id: string;
+          uploaded_by?: string | null;
+          uploaded_by_role?: string;
         };
         Update: {
+          caption?: string | null;
           created_at?: string;
           file_path?: string;
           id?: string;
           report_id?: string;
+          uploaded_by?: string | null;
+          uploaded_by_role?: string;
         };
         Relationships: [
           {
@@ -485,6 +533,13 @@ export type Database = {
             columns: ["report_id"];
             isOneToOne: false;
             referencedRelation: "reports";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "report_media_uploaded_by_fkey";
+            columns: ["uploaded_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
         ];

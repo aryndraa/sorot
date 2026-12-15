@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { calculateProjectRisk } from "@/lib/helpers/project-risk";
 import {
   getActivityActionLabel,
   logAdminActivity,
@@ -13,7 +14,10 @@ export interface AdminAgencySummary {
   shortName: string;
   email: string;
   status: AgencyStatus;
+  agencyLevel: string;
+  regionName: string | null;
   officerName: string;
+  officerNip: string;
   officerTitle: string;
   address: string;
   phone: string;
@@ -23,9 +27,22 @@ export interface AdminAgencySummary {
   updatedAt: string;
   staffCount: number;
   projectCount: number;
+  highRiskProjectCount: number;
+  totalBudgetCeiling: number;
+  totalRealization: number;
+  absorptionRate: number;
+  totalReports: number;
+  resolvedReports: number;
 }
 
 export interface AdminAgencyDetail extends AdminAgencySummary {
+  agencyLevel: string;
+  regionName: string | null;
+  officerNip: string;
+  website: string;
+  serviceHours: string;
+  description: string;
+  rejectionReason: string | null;
   signedDocumentUrl: string | null;
   staff: Array<{
     id: string;
@@ -59,7 +76,7 @@ export async function listAgencies(
   let query = supabase
     .from("agencies")
     .select(
-      "id, name, short_name, email, status, verification_document, officer_name, officer_title, address, phone, verified_at, created_at, updated_at"
+      "id, name, short_name, email, status, agency_level, region_id, verification_document, officer_name, officer_nip, officer_title, address, phone, verified_at, created_at, updated_at, regions:region_id(name)"
     )
     .order("created_at", { ascending: false });
 
@@ -67,10 +84,13 @@ export async function listAgencies(
     query = query.eq("status", params.status as AgencyStatus);
   }
 
-  const [agenciesRes, profilesRes, projectsRes] = await Promise.all([
+  const [agenciesRes, profilesRes, projectsRes, reportsRes] = await Promise.all([
     query,
     supabase.from("profiles").select("agency_id").not("agency_id", "is", null),
-    supabase.from("projects").select("agency_id"),
+    supabase
+      .from("projects")
+      .select("id, agency_id, status, is_planned, progress, start_date, end_date, budget_ceiling, realization"),
+    supabase.from("reports").select("project_id, status"),
   ]);
 
   if (agenciesRes.error) {
@@ -83,31 +103,88 @@ export async function listAgencies(
     staffCountMap.set(row.agency_id, (staffCountMap.get(row.agency_id) ?? 0) + 1);
   }
 
-  const projectCountMap = new Map<string, number>();
-  for (const row of projectsRes.data ?? []) {
-    projectCountMap.set(row.agency_id, (projectCountMap.get(row.agency_id) ?? 0) + 1);
+  const projectAgencyMap = new Map<string, string>();
+  const projectMetricsMap = new Map<
+    string,
+    { count: number; highRisk: number; budget: number; realization: number }
+  >();
+
+  for (const p of projectsRes.data ?? []) {
+    projectAgencyMap.set(p.id, p.agency_id);
+    const cur = projectMetricsMap.get(p.agency_id) ?? {
+      count: 0,
+      highRisk: 0,
+      budget: 0,
+      realization: 0,
+    };
+    cur.count += 1;
+    cur.budget += Number(p.budget_ceiling ?? 0);
+    cur.realization += Number(p.realization ?? 0);
+    if (!p.is_planned && p.status !== "planned" && p.start_date && p.end_date) {
+      const risk = calculateProjectRisk({
+        startDate: p.start_date,
+        endDate: p.end_date,
+        actualProgress: Number(p.progress ?? 0),
+        budgetCeiling: Number(p.budget_ceiling ?? 0),
+        realization: Number(p.realization ?? 0),
+      });
+      if (risk.riskLevel === "high") cur.highRisk += 1;
+    }
+    projectMetricsMap.set(p.agency_id, cur);
+  }
+
+  const reportMetricsMap = new Map<string, { total: number; resolved: number }>();
+  for (const r of reportsRes.data ?? []) {
+    const agId = projectAgencyMap.get(r.project_id);
+    if (!agId) continue;
+    const cur = reportMetricsMap.get(agId) ?? { total: 0, resolved: 0 };
+    cur.total += 1;
+    if (r.status === "resolved") cur.resolved += 1;
+    reportMetricsMap.set(agId, cur);
   }
 
   const search = params.q?.trim().toLowerCase() ?? "";
 
   return (agenciesRes.data ?? [])
-    .map((agency) => ({
-      id: agency.id,
-      name: agency.name,
-      shortName: agency.short_name,
-      email: agency.email,
-      status: agency.status as AgencyStatus,
-      officerName: agency.officer_name,
-      officerTitle: agency.officer_title,
-      address: agency.address,
-      phone: agency.phone,
-      verificationDocument: agency.verification_document,
-      verifiedAt: agency.verified_at,
-      createdAt: agency.created_at,
-      updatedAt: agency.updated_at,
-      staffCount: staffCountMap.get(agency.id) ?? 0,
-      projectCount: projectCountMap.get(agency.id) ?? 0,
-    }))
+    .map((agency) => {
+      const regionRel = Array.isArray(agency.regions) ? agency.regions[0] : agency.regions;
+      const pm = projectMetricsMap.get(agency.id) ?? {
+        count: 0,
+        highRisk: 0,
+        budget: 0,
+        realization: 0,
+      };
+      const rm = reportMetricsMap.get(agency.id) ?? { total: 0, resolved: 0 };
+      const absorptionRate =
+        pm.budget > 0 ? Math.round((pm.realization / pm.budget) * 1000) / 10 : 0;
+
+      return {
+        id: agency.id,
+        name: agency.name,
+        shortName: agency.short_name,
+        email: agency.email,
+        status: agency.status as AgencyStatus,
+        agencyLevel: agency.agency_level,
+        regionName: regionRel?.name ?? null,
+        officerName: agency.officer_name,
+        officerNip: agency.officer_nip,
+        officerTitle: agency.officer_title,
+        address: agency.address,
+        phone: agency.phone,
+        verificationDocument: agency.verification_document,
+        verifiedAt: agency.verified_at,
+        createdAt: agency.created_at,
+        updatedAt: agency.updated_at,
+        staffCount: staffCountMap.get(agency.id) ?? 0,
+        projectCount: pm.count,
+        highRiskProjectCount: pm.highRisk,
+        totalBudgetCeiling: pm.budget,
+        totalRealization: pm.realization,
+        absorptionRate,
+        totalReports: rm.total,
+        resolvedReports: rm.resolved,
+      };
+    })
     .filter((item) => {
       if (!search) return true;
       return (
@@ -150,7 +227,7 @@ export async function getAgencyDetail(id: string): Promise<AdminAgencyDetail | n
   const { data: agency, error } = await supabase
     .from("agencies")
     .select(
-      "id, name, short_name, email, status, verification_document, officer_name, officer_title, address, phone, verified_at, created_at, updated_at"
+      "id, name, short_name, email, status, verification_document, officer_name, officer_nip, officer_title, address, phone, website, service_hours, description, agency_level, region_id, rejection_reason, verified_at, created_at, updated_at, regions:region_id(name)"
     )
     .eq("id", id)
     .maybeSingle();
@@ -218,22 +295,37 @@ export async function getAgencyDetail(id: string): Promise<AdminAgencyDetail | n
     };
   });
 
+  const regionRel = Array.isArray(agency.regions) ? agency.regions[0] : agency.regions;
+
   return {
     id: agency.id,
     name: agency.name,
     shortName: agency.short_name,
     email: agency.email,
     status: agency.status as AgencyStatus,
+    agencyLevel: agency.agency_level,
+    regionName: regionRel?.name ?? null,
     officerName: agency.officer_name,
+    officerNip: agency.officer_nip,
     officerTitle: agency.officer_title,
     address: agency.address,
     phone: agency.phone,
+    website: agency.website,
+    serviceHours: agency.service_hours,
+    description: agency.description,
+    rejectionReason: agency.rejection_reason,
     verificationDocument: agency.verification_document,
     verifiedAt: agency.verified_at,
     createdAt: agency.created_at,
     updatedAt: agency.updated_at,
     staffCount: staff.length,
     projectCount: projects.length,
+    highRiskProjectCount: 0,
+    totalBudgetCeiling: projects.reduce((a, b) => a + b.budgetCeiling, 0),
+    totalRealization: projects.reduce((a, b) => a + b.realization, 0),
+    absorptionRate: 0,
+    totalReports: 0,
+    resolvedReports: 0,
     signedDocumentUrl,
     staff,
     projects,
@@ -257,7 +349,7 @@ export async function setAgencyStatus(
 
   const { data: current, error: fetchError } = await supabase
     .from("agencies")
-    .select("id, name, status")
+    .select("id, name, status, applicant_user_id")
     .eq("id", id)
     .maybeSingle();
 
@@ -273,6 +365,7 @@ export async function setAgencyStatus(
   const updatePayload: {
     status: AgencyStatus;
     verified_at?: string;
+    rejection_reason?: string | null;
     updated_at: string;
   } = {
     status: nextStatus,
@@ -281,6 +374,9 @@ export async function setAgencyStatus(
 
   if (nextStatus === "verified") {
     updatePayload.verified_at = new Date().toISOString();
+    updatePayload.rejection_reason = null;
+  } else if (nextStatus === "rejected") {
+    updatePayload.rejection_reason = note || null;
   }
 
   const { error: updateError } = await supabase
@@ -290,6 +386,26 @@ export async function setAgencyStatus(
 
   if (updateError) {
     throw new Error("Gagal memperbarui status instansi.");
+  }
+
+  // Auto-aktivasi akun pengaju menjadi role='government' saat instansi diverifikasi
+  if (nextStatus === "verified" && current.applicant_user_id) {
+    const { data: applicantProfile } = await supabase
+      .from("profiles")
+      .select("id, role")
+      .eq("id", current.applicant_user_id)
+      .maybeSingle();
+
+    if (applicantProfile && applicantProfile.role !== "admin") {
+      await supabase
+        .from("profiles")
+        .update({
+          role: "government",
+          agency_id: id,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", current.applicant_user_id);
+    }
   }
 
   const actionName =

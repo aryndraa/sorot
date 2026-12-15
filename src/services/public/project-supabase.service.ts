@@ -78,6 +78,7 @@ export async function fetchPublicProjectsFromSupabase(): Promise<FetchPublicProj
           longitude,
           funding_source,
           is_planned,
+          image_url,
           created_at,
           updated_at,
           agencies!projects_agency_id_fkey ( id, name ),
@@ -128,9 +129,18 @@ export async function fetchPublicProjectsFromSupabase(): Promise<FetchPublicProj
         : [];
 
       const primaryImage = mediaList.find(isImageMedia);
+      const rawCoverUrl = typeof row.image_url === "string" ? row.image_url.trim() : "";
       let imageUrl = getCategoryFallbackImage(categoryName);
 
-      if (primaryImage?.file_path) {
+      if (
+        rawCoverUrl &&
+        (rawCoverUrl.startsWith("http://") ||
+          rawCoverUrl.startsWith("https://") ||
+          rawCoverUrl.startsWith("/") ||
+          rawCoverUrl.startsWith("data:"))
+      ) {
+        imageUrl = rawCoverUrl;
+      } else if (primaryImage?.file_path) {
         const rawPath = primaryImage.file_path.trim();
         if (
           rawPath.startsWith("http://") ||
