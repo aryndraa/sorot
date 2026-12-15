@@ -22,6 +22,7 @@ export interface GovernmentActionItem {
 interface GovernmentActionMenuProps {
   items: GovernmentActionItem[];
   triggerLabel?: string;
+  triggerVariant?: "outline" | "dark";
   align?: "left" | "right";
   className?: string;
 }
@@ -29,6 +30,7 @@ interface GovernmentActionMenuProps {
 export function GovernmentActionMenu({
   items,
   triggerLabel = "Menu aksi lainnya",
+  triggerVariant = "outline",
   align = "right",
   className,
 }: GovernmentActionMenuProps) {
@@ -128,7 +130,7 @@ export function GovernmentActionMenu({
       <Button
         ref={triggerRef}
         type="button"
-        variant="outline"
+        variant={triggerVariant}
         size="icon"
         aria-label={triggerLabel}
         aria-expanded={isOpen}

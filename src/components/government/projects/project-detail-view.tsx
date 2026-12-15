@@ -86,13 +86,17 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
         <div className="min-w-0">
           <Link
             href="/government/projects"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 transition-colors duration-150 hover:text-foreground"
+            className={buttonVariants({
+              variant: "outline",
+              size: "sm",
+              className: "mb-5 bg-card",
+            })}
           >
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Kembali ke Daftar Proyek
+            <span>Kembali ke Daftar Proyek</span>
           </Link>
 
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs font-bold text-zinc-600 tabular-nums">
               {project.code}
             </span>
@@ -110,16 +114,16 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
         </div>
 
         <div className="flex items-center gap-2">
-          <Link
-            href={`/government/projects/${project.id}/progress`}
-            className={buttonVariants({ variant: "dark", size: "sm" })}
-          >
-            <TrendingUp className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>Perbarui Progres &amp; Foto</span>
-          </Link>
           <GovernmentActionMenu
-            triggerLabel="Aksi pengelolaan proyek lainnya"
+            triggerLabel="Aksi pengelolaan proyek"
+            triggerVariant="dark"
             items={[
+              {
+                id: "progress",
+                label: "Perbarui Progres & Foto",
+                icon: TrendingUp,
+                href: `/government/projects/${project.id}/progress`,
+              },
               {
                 id: "edit",
                 label: "Edit Proyek & Dokumen",
