@@ -4,6 +4,8 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, MapPin, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AdminActionMenu } from "@/components/admin/admin-action-menu";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { notifyAdmin } from "@/lib/toast/panel-toast";
@@ -18,10 +20,13 @@ const REGION_TYPE_LABELS: Record<RegionType, string> = {
   village: "Desa/Kelurahan",
 };
 
+const REGIONS_PAGE_SIZE = 10;
+
 export function AdminRegionsView({ regions }: { regions: AdminRegionItem[] }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
+  const [currentPage, setCurrentPage] = useState(1);
   const [isPending, startTransition] = useTransition();
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -86,17 +91,22 @@ export function AdminRegionsView({ regions }: { regions: AdminRegionItem[] }) {
     });
   };
 
-  const handleDelete = (r: AdminRegionItem) => {
-    startTransition(async () => {
-      const res = await deleteRegionAction(r.id);
-      if (!res.success) {
-        notifyAdmin({ type: "error", title: "Tidak dapat dihapus", description: res.message });
-        return;
-      }
-      notifyAdmin({ type: "success", title: "Wilayah dihapus", description: res.message });
-      router.refresh();
-    });
+  const handleDelete = async (r: AdminRegionItem) => {
+    const res = await deleteRegionAction(r.id);
+    if (!res.success) {
+      notifyAdmin({ type: "error", title: "Tidak dapat dihapus", description: res.message });
+      return;
+    }
+    notifyAdmin({ type: "success", title: "Wilayah dihapus", description: res.message });
+    router.refresh();
   };
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / REGIONS_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedRegions = filtered.slice(
+    (safePage - 1) * REGIONS_PAGE_SIZE,
+    safePage * REGIONS_PAGE_SIZE
+  );
 
   return (
     <div className="space-y-6">
@@ -109,9 +119,9 @@ export function AdminRegionsView({ regions }: { regions: AdminRegionItem[] }) {
             Hierarki wilayah Provinsi Bali, Kabupaten/Kota, hingga Kecamatan yang dipakai lintas panel.
           </p>
         </div>
-        <Button type="button" size="sm" onClick={openCreate}>
+        <Button type="button" variant="dark" size="sm" onClick={openCreate}>
           <Plus className="h-4 w-4" strokeWidth={1.75} />
-          Tambah Wilayah
+          <span>Tambah Wilayah</span>
         </Button>
       </div>
 
@@ -163,7 +173,7 @@ export function AdminRegionsView({ regions }: { regions: AdminRegionItem[] }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filtered.map((r) => (
+                {paginatedRegions.map((r) => (
                   <tr key={r.id} className="transition-colors hover:bg-secondary/40">
                     <td className="px-4 py-3 font-medium tabular-nums text-zinc-600">{r.code}</td>
                     <td className="px-4 py-3 font-bold text-foreground">{r.name}</td>
@@ -177,27 +187,48 @@ export function AdminRegionsView({ regions }: { regions: AdminRegionItem[] }) {
                       {r.projectCount}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <Button type="button" variant="ghost" size="icon" onClick={() => openEdit(r)} aria-label="Edit wilayah">
-                          <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          disabled={isPending}
-                          onClick={() => handleDelete(r)}
-                          className="text-zinc-600 hover:bg-red-50 hover:text-primary"
-                          aria-label="Hapus wilayah"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        </Button>
+                      <div className="inline-flex justify-end">
+                        <AdminActionMenu
+                          triggerLabel={`Aksi wilayah ${r.name}`}
+                          isBusy={isPending}
+                          items={[
+                            {
+                              id: "edit",
+                              label: "Edit Wilayah",
+                              icon: Pencil,
+                              onSelect: () => openEdit(r),
+                            },
+                            {
+                              id: "delete",
+                              label: "Hapus Wilayah",
+                              icon: Trash2,
+                              variant: "destructive",
+                              confirmTitle: `Hapus wilayah "${r.name}"?`,
+                              confirmDescription:
+                                r.projectCount > 0
+                                  ? `Wilayah ini memiliki ${r.projectCount} proyek terkait. Penghapusan dapat ditolak oleh sistem jika masih terikat relasi proyek atau sub-wilayah.`
+                                  : "Tindakan ini akan menghapus data wilayah dari master data secara permanen.",
+                              confirmButtonLabel: "Ya, Hapus Wilayah",
+                              onSelect: () => handleDelete(r),
+                            },
+                          ]}
+                        />
                       </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="px-4 pb-4">
+            <AdminPagination
+              currentPage={safePage}
+              totalPages={totalPages}
+              totalItems={filtered.length}
+              pageSize={REGIONS_PAGE_SIZE}
+              itemLabel="wilayah"
+              onPageChange={setCurrentPage}
+            />
           </div>
         </Card>
       )}

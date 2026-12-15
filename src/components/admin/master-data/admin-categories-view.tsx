@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Pencil, Plus, Tags, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AdminActionMenu } from "@/components/admin/admin-action-menu";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { notifyAdmin } from "@/lib/toast/panel-toast";
@@ -54,16 +55,14 @@ export function AdminCategoriesView({ categories }: { categories: AdminCategoryI
     });
   };
 
-  const handleDelete = (c: AdminCategoryItem) => {
-    startTransition(async () => {
-      const res = await deleteCategoryAction(c.id);
-      if (!res.success) {
-        notifyAdmin({ type: "error", title: "Tidak dapat dihapus", description: res.message });
-        return;
-      }
-      notifyAdmin({ type: "success", title: "Kategori dihapus", description: res.message });
-      router.refresh();
-    });
+  const handleDelete = async (c: AdminCategoryItem) => {
+    const res = await deleteCategoryAction(c.id);
+    if (!res.success) {
+      notifyAdmin({ type: "error", title: "Tidak dapat dihapus", description: res.message });
+      return;
+    }
+    notifyAdmin({ type: "success", title: "Kategori dihapus", description: res.message });
+    router.refresh();
   };
 
   return (
@@ -77,9 +76,9 @@ export function AdminCategoriesView({ categories }: { categories: AdminCategoryI
             Kategori ini langsung disinkronkan ke form proyek Panel Instansi dan filter halaman Publik.
           </p>
         </div>
-        <Button type="button" size="sm" onClick={openCreate}>
+        <Button type="button" variant="dark" size="sm" onClick={openCreate}>
           <Plus className="h-4 w-4" strokeWidth={1.75} />
-          Tambah Kategori
+          <span>Tambah Kategori</span>
         </Button>
       </div>
 
@@ -102,22 +101,31 @@ export function AdminCategoriesView({ categories }: { categories: AdminCategoryI
                     Digunakan oleh {cat.projectCount} proyek
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button type="button" variant="ghost" size="icon" onClick={() => openEdit(cat)} aria-label="Edit kategori">
-                    <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    disabled={isPending}
-                    onClick={() => handleDelete(cat)}
-                    className="text-zinc-600 hover:bg-red-50 hover:text-primary"
-                    aria-label="Hapus kategori"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  </Button>
-                </div>
+                <AdminActionMenu
+                  triggerLabel={`Aksi kategori ${cat.name}`}
+                  isBusy={isPending}
+                  items={[
+                    {
+                      id: "edit",
+                      label: "Edit Kategori",
+                      icon: Pencil,
+                      onSelect: () => openEdit(cat),
+                    },
+                    {
+                      id: "delete",
+                      label: "Hapus Kategori",
+                      icon: Trash2,
+                      variant: "destructive",
+                      confirmTitle: `Hapus kategori "${cat.name}"?`,
+                      confirmDescription:
+                        cat.projectCount > 0
+                          ? `Kategori ini sedang digunakan oleh ${cat.projectCount} proyek. Penghapusan akan ditolak oleh sistem jika masih terikat relasi proyek.`
+                          : "Tindakan ini akan menghapus kategori proyek secara permanen.",
+                      confirmButtonLabel: "Ya, Hapus Kategori",
+                      onSelect: () => handleDelete(cat),
+                    },
+                  ]}
+                />
               </CardContent>
             </Card>
           ))}

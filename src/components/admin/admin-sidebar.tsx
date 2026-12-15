@@ -5,9 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
-  BadgeCheck,
   Building2,
-  Database,
   FileCheck2,
   FolderKanban,
   LayoutDashboard,
@@ -17,7 +15,6 @@ import {
   Newspaper,
   RefreshCw,
   Settings,
-  Shield,
   ShieldAlert,
   ShieldCheck,
   Tags,
@@ -25,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BrandLogo } from "@/components/shared/brand-logo";
 import { Button } from "@/components/ui/button";
 import { notifyAdmin } from "@/lib/toast/panel-toast";
 import { signOutUser } from "@/services/auth/auth.service";
@@ -156,15 +154,9 @@ export function AdminSidebar({
         <Link
           href="/admin/dashboard"
           onClick={onCloseMobile}
-          className="flex items-center gap-2.5 text-foreground"
+          className="flex items-center text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-foreground text-xs font-bold tracking-tight text-background">
-            S
-          </span>
-          <span className="text-base font-bold tracking-tight">SOROT</span>
-          <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-primary">
-            Admin
-          </span>
+          <BrandLogo tone="light" size="sm" panelLabel="Admin" />
         </Link>
 
         <button
@@ -183,16 +175,6 @@ export function AdminSidebar({
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-foreground">{profile.fullName}</p>
             <p className="mt-0.5 truncate text-xs font-medium text-zinc-600">{profile.email}</p>
-          </div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-medium text-primary">
-              <Shield className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Super Admin</span>
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-zinc-700">
-              <Database className="h-3 w-3 text-emerald-600" strokeWidth={1.75} aria-hidden="true" />
-              <span>Database</span>
-            </span>
           </div>
         </div>
       </div>
@@ -258,42 +240,36 @@ export function AdminSidebar({
 
       {/* Footer Actions */}
       <div className="border-t border-border p-4">
-        <div className="rounded-2xl border border-border bg-secondary/50 p-3">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-700">
-            <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" strokeWidth={1.75} />
-            <span>Terhubung ke Supabase Live</span>
-          </div>
-          <div className="mt-2.5 flex flex-col gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isRefreshing}
-              onClick={handleRefresh}
-              className="w-full justify-center text-xs"
-            >
-              <RefreshCw
-                className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
-                strokeWidth={1.75}
-              />
-              {isRefreshing ? "Menyegarkan..." : "Segarkan Data"}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={isSigningOut}
-              onClick={() => void handleSignOut()}
-              className="w-full justify-center text-xs text-zinc-700 hover:bg-red-50 hover:text-primary"
-            >
-              {isSigningOut ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
-              ) : (
-                <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
-              )}
-              {isSigningOut ? "Keluar..." : "Keluar Akun"}
-            </Button>
-          </div>
+        <div className="flex flex-col gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isRefreshing}
+            onClick={handleRefresh}
+            className="w-full justify-center text-xs"
+          >
+            <RefreshCw
+              className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
+              strokeWidth={1.75}
+            />
+            <span>{isRefreshing ? "Menyegarkan..." : "Segarkan Data"}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={isSigningOut}
+            onClick={() => void handleSignOut()}
+            className="w-full justify-center text-xs text-zinc-700 hover:bg-red-50 hover:text-primary"
+          >
+            {isSigningOut ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+            ) : (
+              <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
+            )}
+            <span>{isSigningOut ? "Keluar..." : "Keluar Akun"}</span>
+          </Button>
         </div>
       </div>
     </div>

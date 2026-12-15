@@ -3,8 +3,11 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ExternalLink, FolderKanban, Info, Search } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { AdminActionMenu } from "@/components/admin/admin-action-menu";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { ProjectStatusBadge, RiskLevelBadge } from "@/components/shared/status-badge";
 import { formatCurrencyCompact, formatPercentage } from "@/lib/helpers/format-currency";
 import type { AdminProjectItem } from "@/services/admin/admin-projects.service";
@@ -25,6 +28,9 @@ export function AdminProjectsListView({
   const [agencyFilter, setAgencyFilter] = useState("all");
   const [regionFilter, setRegionFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const ADMIN_PROJECTS_PAGE_SIZE = 8;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -41,6 +47,13 @@ export function AdminProjectsListView({
       );
     });
   }, [projects, statusFilter, agencyFilter, regionFilter, categoryFilter, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ADMIN_PROJECTS_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginated = filtered.slice(
+    (safePage - 1) * ADMIN_PROJECTS_PAGE_SIZE,
+    safePage * ADMIN_PROJECTS_PAGE_SIZE
+  );
 
   return (
     <div className="space-y-6">
@@ -151,7 +164,7 @@ export function AdminProjectsListView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((p) => (
+                  {paginated.map((p) => (
                     <tr key={p.id} className="transition-colors hover:bg-secondary/40">
                       <td className="px-4 py-3.5">
                         <p className="font-bold text-foreground">{p.name}</p>
@@ -178,22 +191,25 @@ export function AdminProjectsListView({
                         </div>
                       </td>
                       <td className="px-4 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-1.5">
+                        <div className="inline-flex items-center justify-end gap-2">
                           <Link
                             href={`/admin/projects/${p.id}`}
-                            className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-bold text-foreground hover:bg-secondary"
+                            className={buttonVariants({ variant: "outline", size: "sm" })}
                           >
-                            Detail
+                            <span>Detail</span>
                             <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
                           </Link>
-                          <Link
-                            href={`/projects/${p.code}`}
-                            target="_blank"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-zinc-600 hover:bg-secondary hover:text-foreground"
-                            aria-label="Lihat halaman publik"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          </Link>
+                          <AdminActionMenu
+                            triggerLabel={`Aksi lainnya untuk ${p.name}`}
+                            items={[
+                              {
+                                id: "public-view",
+                                label: "Buka Halaman Publik",
+                                icon: ExternalLink,
+                                href: `/projects/${p.code}`,
+                              },
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -204,7 +220,7 @@ export function AdminProjectsListView({
           </Card>
 
           <div className="space-y-3 md:hidden">
-            {filtered.map((p) => (
+            {paginated.map((p) => (
               <Card key={p.id} className="border-border bg-card">
                 <CardContent className="p-4 md:p-4">
                   <p className="text-xs font-medium tabular-nums text-zinc-500">{p.code}</p>
@@ -232,6 +248,15 @@ export function AdminProjectsListView({
               </Card>
             ))}
           </div>
+
+          <AdminPagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            totalItems={filtered.length}
+            pageSize={ADMIN_PROJECTS_PAGE_SIZE}
+            itemLabel="proyek"
+            onPageChange={setCurrentPage}
+          />
         </>
       )}
     </div>

@@ -11,8 +11,10 @@ import {
   ShieldAlert,
   Users,
 } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { AgencyStatusBadge } from "@/components/shared/status-badge";
 import { formatCurrencyCompact, formatPercentage } from "@/lib/helpers/format-currency";
 import { cn } from "@/lib/utils";
@@ -49,6 +51,9 @@ export function AgenciesListView({
   const [statusFilter, setStatusFilter] =
     useState<"all" | Exclude<AgencyStatus, "pending">>(validInitial);
   const [search, setSearch] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const AGENCIES_PAGE_SIZE = 8;
 
   const counts = useMemo(
     () => ({
@@ -75,6 +80,12 @@ export function AgenciesListView({
   }, [monitoredAgencies, statusFilter, search]);
 
   const totalHighRisk = monitoredAgencies.reduce((acc, a) => acc + a.highRiskProjectCount, 0);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / AGENCIES_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginated = filtered.slice(
+    (safePage - 1) * AGENCIES_PAGE_SIZE,
+    safePage * AGENCIES_PAGE_SIZE
+  );
   const totalBudget = monitoredAgencies.reduce((acc, a) => acc + a.totalBudgetCeiling, 0);
 
   return (
@@ -200,7 +211,7 @@ export function AgenciesListView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((agency) => (
+                  {paginated.map((agency) => (
                     <tr key={agency.id} className="transition-colors hover:bg-secondary/40">
                       <td className="px-5 py-3.5">
                         <p className="font-bold text-foreground">{agency.name}</p>
@@ -241,9 +252,9 @@ export function AgenciesListView({
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <Link
                           href={`/admin/agencies/${agency.id}`}
-                          className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-secondary"
+                          className={buttonVariants({ variant: "outline", size: "sm" })}
                         >
-                          Detail
+                          <span>Detail</span>
                           <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
                         </Link>
                       </td>
@@ -255,7 +266,7 @@ export function AgenciesListView({
           </Card>
 
           <div className="space-y-3 md:hidden">
-            {filtered.map((agency) => (
+            {paginated.map((agency) => (
               <Card key={agency.id} className="border-border bg-card">
                 <CardContent className="p-4 md:p-4">
                   <div className="flex items-start justify-between gap-2">
@@ -285,6 +296,15 @@ export function AgenciesListView({
               </Card>
             ))}
           </div>
+
+          <AdminPagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            totalItems={filtered.length}
+            pageSize={AGENCIES_PAGE_SIZE}
+            itemLabel="instansi"
+            onPageChange={setCurrentPage}
+          />
         </>
       )}
     </div>

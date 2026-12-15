@@ -13,7 +13,9 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { AdminActionMenu } from "@/components/admin/admin-action-menu";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { formatDateId } from "@/lib/helpers/format-date";
@@ -60,17 +62,24 @@ export function AdminNewsView({ news }: { news: AdminNewsItem[] }) {
     });
   };
 
-  const handleDelete = (item: AdminNewsItem) => {
-    startTransition(async () => {
-      const res = await deleteNewsAction(item.id);
-      if (!res.success) {
-        notifyAdmin({ type: "error", title: "Gagal menghapus", description: res.message });
-        return;
-      }
-      notifyAdmin({ type: "success", title: "Berita dihapus", description: res.message });
-      router.refresh();
-    });
+  const handleDelete = async (item: AdminNewsItem) => {
+    const res = await deleteNewsAction(item.id);
+    if (!res.success) {
+      notifyAdmin({ type: "error", title: "Gagal menghapus", description: res.message });
+      return;
+    }
+    notifyAdmin({ type: "success", title: "Berita dihapus", description: res.message });
+    router.refresh();
   };
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const NEWS_PAGE_SIZE = 6;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / NEWS_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedNews = filtered.slice(
+    (safePage - 1) * NEWS_PAGE_SIZE,
+    safePage * NEWS_PAGE_SIZE
+  );
 
   return (
     <div className="space-y-6">
@@ -86,10 +95,10 @@ export function AdminNewsView({ news }: { news: AdminNewsItem[] }) {
 
         <Link
           href="/admin/news/create"
-          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+          className={buttonVariants({ variant: "dark", size: "sm" })}
         >
           <Plus className="h-4 w-4" strokeWidth={1.75} />
-          Tulis Berita Baru
+          <span>Tulis Berita Baru</span>
         </Link>
       </div>
 
@@ -146,7 +155,7 @@ export function AdminNewsView({ news }: { news: AdminNewsItem[] }) {
         </div>
       ) : (
         <div className="space-y-3">
-          {filtered.map((item) => (
+          {paginatedNews.map((item) => (
             <Card key={item.id} className="border-border bg-card">
               <CardContent className="p-5 md:p-5">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -192,45 +201,50 @@ export function AdminNewsView({ news }: { news: AdminNewsItem[] }) {
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      disabled={isPending}
-                      onClick={() => handleTogglePublish(item)}
-                      title={item.isPublished ? "Jadikan Draf" : "Publikasikan"}
-                      aria-label={item.isPublished ? "Jadikan Draf" : "Publikasikan"}
-                    >
-                      {item.isPublished ? (
-                        <EyeOff className="h-4 w-4" strokeWidth={1.75} />
-                      ) : (
-                        <Eye className="h-4 w-4" strokeWidth={1.75} />
-                      )}
-                    </Button>
-                    <Link
-                      href={`/admin/news/${item.id}/edit`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-zinc-700 transition-colors hover:bg-secondary hover:text-foreground"
-                      aria-label="Edit berita"
-                    >
-                      <Pencil className="h-4 w-4" strokeWidth={1.75} />
-                    </Link>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      disabled={isPending}
-                      onClick={() => handleDelete(item)}
-                      className="text-zinc-600 hover:bg-red-50 hover:text-primary"
-                      aria-label="Hapus berita"
-                    >
-                      <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-                    </Button>
+                  <div className="flex shrink-0 items-center">
+                    <AdminActionMenu
+                      triggerLabel={`Aksi untuk berita ${item.title}`}
+                      isBusy={isPending}
+                      items={[
+                        {
+                          id: "toggle-publish",
+                          label: item.isPublished ? "Jadikan Draf" : "Publikasikan Berita",
+                          icon: item.isPublished ? EyeOff : Eye,
+                          onSelect: () => handleTogglePublish(item),
+                        },
+                        {
+                          id: "edit",
+                          label: "Edit Berita",
+                          icon: Pencil,
+                          href: `/admin/news/${item.id}/edit`,
+                        },
+                        {
+                          id: "delete",
+                          label: "Hapus Berita",
+                          icon: Trash2,
+                          variant: "destructive",
+                          confirmTitle: `Hapus berita "${item.title}"?`,
+                          confirmDescription:
+                            "Artikel berita ini akan dihapus secara permanen dan tidak lagi tampil di halaman Berita publik.",
+                          confirmButtonLabel: "Ya, Hapus Berita",
+                          onSelect: () => handleDelete(item),
+                        },
+                      ]}
+                    />
                   </div>
                 </div>
               </CardContent>
             </Card>
           ))}
+
+          <AdminPagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            totalItems={filtered.length}
+            pageSize={NEWS_PAGE_SIZE}
+            itemLabel="berita"
+            onPageChange={setCurrentPage}
+          />
         </div>
       )}
     </div>

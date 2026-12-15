@@ -3,8 +3,10 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Info, Search, Users } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { UserRoleBadge } from "@/components/shared/status-badge";
 import { formatDateId } from "@/lib/helpers/format-date";
 import type { AdminUserItem } from "@/services/admin/admin-users.service";
@@ -20,6 +22,9 @@ export function AdminUsersListView({
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [agencyFilter, setAgencyFilter] = useState("all");
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const ADMIN_USERS_PAGE_SIZE = 8;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -35,6 +40,13 @@ export function AdminUsersListView({
       );
     });
   }, [users, roleFilter, statusFilter, agencyFilter, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ADMIN_USERS_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginated = filtered.slice(
+    (safePage - 1) * ADMIN_USERS_PAGE_SIZE,
+    safePage * ADMIN_USERS_PAGE_SIZE
+  );
 
   return (
     <div className="space-y-6">
@@ -124,7 +136,7 @@ export function AdminUsersListView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((u) => (
+                  {paginated.map((u) => (
                     <tr key={u.id} className="transition-colors hover:bg-secondary/40">
                       <td className="px-4 py-3.5">
                         <p className="font-bold text-foreground">{u.fullName}</p>
@@ -153,9 +165,9 @@ export function AdminUsersListView({
                       <td className="px-4 py-3.5 text-right">
                         <Link
                           href={`/admin/users/${u.id}`}
-                          className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-bold text-foreground hover:bg-secondary"
+                          className={buttonVariants({ variant: "outline", size: "sm" })}
                         >
-                          Kelola
+                          <span>Kelola</span>
                           <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
                         </Link>
                       </td>
@@ -167,7 +179,7 @@ export function AdminUsersListView({
           </Card>
 
           <div className="space-y-3 md:hidden">
-            {filtered.map((u) => (
+            {paginated.map((u) => (
               <Card key={u.id} className="border-border bg-card">
                 <CardContent className="p-4 md:p-4">
                   <div className="flex items-start justify-between gap-2">
@@ -196,6 +208,15 @@ export function AdminUsersListView({
               </Card>
             ))}
           </div>
+
+          <AdminPagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            totalItems={filtered.length}
+            pageSize={ADMIN_USERS_PAGE_SIZE}
+            itemLabel="pengguna"
+            onPageChange={setCurrentPage}
+          />
         </>
       )}
     </div>

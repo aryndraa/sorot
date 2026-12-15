@@ -12,7 +12,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -44,6 +45,11 @@ export function ReportsModerationView({
   const [moderationFilter, setModerationFilter] = useState(initialModeration);
   const [statusFilter, setStatusFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
+  const [reportsPage, setReportsPage] = useState(1);
+  const [feedbacksPage, setFeedbacksPage] = useState(1);
+
+  const REPORTS_PAGE_SIZE = 8;
+  const FEEDBACKS_PAGE_SIZE = 6;
 
   const [deletingFeedback, setDeletingFeedback] = useState<AdminFeedbackItem | null>(null);
   const [deleteReason, setDeleteReason] = useState("");
@@ -76,6 +82,20 @@ export function ReportsModerationView({
         f.userName.toLowerCase().includes(q)
     );
   }, [feedbacks, search]);
+
+  const totalReportPages = Math.max(1, Math.ceil(filteredReports.length / REPORTS_PAGE_SIZE));
+  const safeReportsPage = Math.min(reportsPage, totalReportPages);
+  const paginatedReports = filteredReports.slice(
+    (safeReportsPage - 1) * REPORTS_PAGE_SIZE,
+    safeReportsPage * REPORTS_PAGE_SIZE
+  );
+
+  const totalFeedbackPages = Math.max(1, Math.ceil(filteredFeedbacks.length / FEEDBACKS_PAGE_SIZE));
+  const safeFeedbacksPage = Math.min(feedbacksPage, totalFeedbackPages);
+  const paginatedFeedbacks = filteredFeedbacks.slice(
+    (safeFeedbacksPage - 1) * FEEDBACKS_PAGE_SIZE,
+    safeFeedbacksPage * FEEDBACKS_PAGE_SIZE
+  );
 
   const handleConfirmDeleteFeedback = () => {
     if (!deletingFeedback) return;
@@ -233,7 +253,7 @@ export function ReportsModerationView({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {filteredReports.map((report) => (
+                      {paginatedReports.map((report) => (
                         <tr key={report.id} className="transition-colors hover:bg-secondary/40">
                           <td className="px-4 py-3.5">
                             <p className="font-bold text-foreground">{report.title}</p>
@@ -259,9 +279,9 @@ export function ReportsModerationView({
                           <td className="px-4 py-3.5 text-right">
                             <Link
                               href={`/admin/reports/${report.id}`}
-                              className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-secondary"
+                              className={buttonVariants({ variant: "outline", size: "sm" })}
                             >
-                              Tinjau
+                              <span>Tinjau</span>
                               <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
                             </Link>
                           </td>
@@ -273,7 +293,7 @@ export function ReportsModerationView({
               </Card>
 
               <div className="space-y-3 md:hidden">
-                {filteredReports.map((report) => (
+                {paginatedReports.map((report) => (
                   <Card key={report.id} className="border-border bg-card">
                     <CardContent className="p-4 md:p-4">
                       <p className="font-bold text-foreground">{report.title}</p>
@@ -301,6 +321,15 @@ export function ReportsModerationView({
                   </Card>
                 ))}
               </div>
+
+              <AdminPagination
+                currentPage={safeReportsPage}
+                totalPages={totalReportPages}
+                totalItems={filteredReports.length}
+                pageSize={REPORTS_PAGE_SIZE}
+                itemLabel="laporan"
+                onPageChange={setReportsPage}
+              />
             </>
           )}
         </div>
@@ -315,7 +344,8 @@ export function ReportsModerationView({
               </p>
             </div>
           ) : (
-            filteredFeedbacks.map((fb) => (
+            <>
+              {paginatedFeedbacks.map((fb) => (
               <Card key={fb.id} className="border-border bg-card">
                 <CardContent className="p-4 sm:p-5 md:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -355,7 +385,16 @@ export function ReportsModerationView({
                   </div>
                 </CardContent>
               </Card>
-            ))
+            ))}
+              <AdminPagination
+                currentPage={safeFeedbacksPage}
+                totalPages={totalFeedbackPages}
+                totalItems={filteredFeedbacks.length}
+                pageSize={FEEDBACKS_PAGE_SIZE}
+                itemLabel="masukan"
+                onPageChange={setFeedbacksPage}
+              />
+            </>
           )}
         </div>
       )}
