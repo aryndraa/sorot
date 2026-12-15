@@ -3,10 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ShieldAlert, Sparkles } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ProgressComparison } from "@/components/shared/progress-comparison";
 import { ProjectStatusBadge, RiskLevelBadge } from "@/components/shared/status-badge";
 import { AdminFilterBar } from "@/components/admin/admin-filter-bar";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { AdminSelect } from "@/components/admin/admin-select";
 import { AiRiskOversightPanel } from "@/components/admin/projects/ai-risk-oversight-panel";
 import { ANOMALY_LABELS } from "@/lib/constants/project-status";
@@ -17,6 +19,7 @@ import type { AdminProjectItem } from "@/services/admin/admin-projects.service";
 import type { AdminAiRiskOverviewData } from "@/types/ai.types";
 
 const RISK_ORDER = { high: 0, medium: 1, low: 2 } as const;
+const OVERSIGHT_PAGE_SIZE = 6;
 
 export function OversightView({
   projects,
@@ -36,6 +39,7 @@ export function OversightView({
   const [anomalyFilter, setAnomalyFilter] = useState<"all" | AnomalyIndicator>("all");
   const [agencyFilter, setAgencyFilter] = useState("all");
   const [regionFilter, setRegionFilter] = useState("all");
+  const [currentPage, setCurrentPage] = useState(1);
 
   const anomalousProjects = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -54,6 +58,17 @@ export function OversightView({
       })
       .sort((a, b) => RISK_ORDER[a.riskLevel] - RISK_ORDER[b.riskLevel] || a.progressGap - b.progressGap);
   }, [projects, anomalyFilter, agencyFilter, regionFilter, search]);
+
+  const totalPages = Math.max(1, Math.ceil(anomalousProjects.length / OVERSIGHT_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedAnomalousProjects = useMemo(
+    () =>
+      anomalousProjects.slice(
+        (safePage - 1) * OVERSIGHT_PAGE_SIZE,
+        safePage * OVERSIGHT_PAGE_SIZE
+      ),
+    [anomalousProjects, safePage]
+  );
 
   return (
     <div className="space-y-6">
@@ -156,61 +171,76 @@ export function OversightView({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {anomalousProjects.map((project) => (
-            <Card key={project.id} className="border-border bg-card">
-              <CardContent className="p-5 md:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium tabular-nums text-zinc-500">{project.code}</p>
-                    <h2 className="mt-0.5 text-base font-bold text-foreground">{project.name}</h2>
-                    <p className="mt-0.5 text-xs font-medium text-zinc-600">
-                      {project.agencyName} · {project.regionName}
+        <>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {paginatedAnomalousProjects.map((project) => (
+              <Card key={project.id} className="flex h-full flex-col border-border bg-card">
+                <CardContent className="flex flex-1 flex-col p-5 md:p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium tabular-nums text-zinc-500">{project.code}</p>
+                      <h2 className="mt-0.5 text-base font-bold text-foreground">{project.name}</h2>
+                      <p className="mt-0.5 text-xs font-medium text-zinc-600">
+                        {project.agencyName} · {project.regionName}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                      <RiskLevelBadge riskLevel={project.riskLevel} />
+                      <ProjectStatusBadge status={project.status} />
+                    </div>
+                  </div>
+
+                  {project.anomalies.length > 0 && (
+                    <div className="mt-4 flex flex-wrap gap-1.5">
+                      {project.anomalies.map((anomaly) => (
+                        <span
+                          key={anomaly}
+                          className="rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-medium text-primary"
+                        >
+                          {ANOMALY_LABELS[anomaly]}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="mt-auto pt-4">
+                    <ProgressComparison
+                      actualProgress={project.progress}
+                      targetProgress={project.targetProgress}
+                    />
+
+                    <p className="mt-4 text-xs font-medium tabular-nums text-zinc-600">
+                      Pagu {formatCurrencyCompact(project.budgetCeiling)} · Realisasi{" "}
+                      {formatCurrencyCompact(project.realization)}
                     </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <RiskLevelBadge riskLevel={project.riskLevel} />
-                    <ProjectStatusBadge status={project.status} />
-                  </div>
-                </div>
 
-                {project.anomalies.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {project.anomalies.map((anomaly) => (
-                      <span
-                        key={anomaly}
-                        className="rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-medium text-primary"
+                    <div className="mt-3 border-t border-border pt-3">
+                      <Link
+                        href={`/admin/projects/${project.id}`}
+                        className={cn(
+                          buttonVariants({ variant: "dark", size: "sm" }),
+                          "w-full justify-center"
+                        )}
                       >
-                        {ANOMALY_LABELS[anomaly]}
-                      </span>
-                    ))}
+                        <span>Detail Pengawasan</span>
+                        <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      </Link>
+                    </div>
                   </div>
-                )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
 
-                <div className="mt-4">
-                  <ProgressComparison
-                    actualProgress={project.progress}
-                    targetProgress={project.targetProgress}
-                  />
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
-                  <span className="font-medium tabular-nums text-zinc-600">
-                    Pagu {formatCurrencyCompact(project.budgetCeiling)} · Realisasi{" "}
-                    {formatCurrencyCompact(project.realization)}
-                  </span>
-                  <Link
-                    href={`/admin/projects/${project.id}`}
-                    className="inline-flex items-center gap-1 font-bold text-foreground hover:text-primary"
-                  >
-                    Detail Pengawasan
-                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+          <AdminPagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            totalItems={anomalousProjects.length}
+            pageSize={OVERSIGHT_PAGE_SIZE}
+            itemLabel="proyek"
+            onPageChange={setCurrentPage}
+          />
+        </>
       )}
         </>
       )}
