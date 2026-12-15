@@ -31,26 +31,51 @@ interface ReportProjectLocationMapProps {
   fitBothPins?: boolean;
 }
 
+function buildLockedPanBounds(
+  points: Array<[number, number]>
+): L.LatLngBounds {
+  const baseBounds = L.latLngBounds(points);
+  const center = baseBounds.getCenter();
+  const minHalfSpan = 0.0045;
+  const latSpan = Math.max(
+    (baseBounds.getNorth() - baseBounds.getSouth()) * 0.85,
+    minHalfSpan
+  );
+  const lngSpan = Math.max(
+    (baseBounds.getEast() - baseBounds.getWest()) * 0.85,
+    minHalfSpan
+  );
+
+  return L.latLngBounds(
+    [center.lat - latSpan, center.lng - lngSpan],
+    [center.lat + latSpan, center.lng + lngSpan]
+  );
+}
+
 function MapViewportController({
   projectCenter,
   pinPosition,
   fitBothPins,
+  lockBounds,
 }: {
   projectCenter: { latitude: number; longitude: number } | null;
   pinPosition: ReportProblemCoordinates | null;
   fitBothPins: boolean;
+  lockBounds: boolean;
 }) {
   const map = useMap();
   const prevKeyRef = React.useRef<string>("none");
 
   React.useEffect(() => {
-    const nextKey = projectCenter
-      ? `${projectCenter.latitude.toFixed(5)},${projectCenter.longitude.toFixed(5)}|${
-          fitBothPins && pinPosition
-            ? `${pinPosition.latitude.toFixed(5)},${pinPosition.longitude.toFixed(5)}`
-            : ""
-        }`
-      : "none";
+    const nextKey = `${
+      projectCenter
+        ? `${projectCenter.latitude.toFixed(5)},${projectCenter.longitude.toFixed(5)}`
+        : "none"
+    }|${
+      fitBothPins && pinPosition
+        ? `${pinPosition.latitude.toFixed(5)},${pinPosition.longitude.toFixed(5)}`
+        : ""
+    }|${lockBounds ? "locked" : "free"}`;
 
     if (prevKeyRef.current === nextKey) return;
     prevKeyRef.current = nextKey;
@@ -59,20 +84,39 @@ function MapViewportController({
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (fitBothPins && projectCenter && pinPosition) {
-      const bounds = L.latLngBounds(
-        [projectCenter.latitude, projectCenter.longitude],
-        [pinPosition.latitude, pinPosition.longitude]
-      );
+    const focusPoints: Array<[number, number]> = [];
+    if (projectCenter) {
+      focusPoints.push([projectCenter.latitude, projectCenter.longitude]);
+    }
+    if (fitBothPins && pinPosition) {
+      focusPoints.push([pinPosition.latitude, pinPosition.longitude]);
+    }
+
+    if (fitBothPins && focusPoints.length > 0) {
+      if (lockBounds) {
+        map.setMaxBounds(buildLockedPanBounds(focusPoints));
+      }
+
+      if (focusPoints.length === 2) {
+        const bounds = L.latLngBounds(focusPoints[0], focusPoints[1]);
+        if (prefersReducedMotion) {
+          map.fitBounds(bounds, { padding: [36, 36], maxZoom: 18, animate: false });
+        } else {
+          map.flyToBounds(bounds, {
+            padding: [36, 36],
+            maxZoom: 18,
+            duration: 0.65,
+            easeLinearity: 0.25,
+          });
+        }
+        return;
+      }
+
+      const singlePoint = focusPoints[0];
       if (prefersReducedMotion) {
-        map.fitBounds(bounds, { padding: [48, 48], maxZoom: 16, animate: false });
+        map.setView(singlePoint, 18, { animate: false });
       } else {
-        map.flyToBounds(bounds, {
-          padding: [48, 48],
-          maxZoom: 16,
-          duration: 0.75,
-          easeLinearity: 0.25,
-        });
+        map.flyTo(singlePoint, 18, { duration: 0.65, easeLinearity: 0.25 });
       }
       return;
     }
@@ -88,7 +132,7 @@ function MapViewportController({
     }
 
     map.flyTo(targetCenter, targetZoom, { duration: 0.85, easeLinearity: 0.25 });
-  }, [fitBothPins, map, pinPosition, projectCenter]);
+  }, [fitBothPins, lockBounds, map, pinPosition, projectCenter]);
 
   return null;
 }
@@ -126,18 +170,27 @@ export function ReportProjectLocationMap({
       Number.isFinite(projectCenter.latitude) &&
       Number.isFinite(projectCenter.longitude)
   );
+  const hasValidPin = Boolean(
+    pinPosition &&
+      Number.isFinite(pinPosition.latitude) &&
+      Number.isFinite(pinPosition.longitude)
+  );
+  const lockBounds = readOnly && fitBothPins && (hasValidCenter || hasValidPin);
 
   const initialCenter: [number, number] =
     hasValidCenter && projectCenter
       ? [projectCenter.latitude, projectCenter.longitude]
-      : BALI_DEFAULT_CENTER;
+      : hasValidPin && pinPosition
+        ? [pinPosition.latitude, pinPosition.longitude]
+        : BALI_DEFAULT_CENTER;
 
   return (
     <MapContainer
       center={initialCenter}
-      zoom={hasValidCenter ? 15 : 9}
-      minZoom={8}
+      zoom={lockBounds ? 17 : hasValidCenter ? 15 : 9}
+      minZoom={lockBounds ? 14 : 8}
       maxZoom={18}
+      maxBoundsViscosity={lockBounds ? 1.0 : 0}
       scrollWheelZoom
       zoomControl={false}
       className="z-0 h-full w-full"
@@ -151,8 +204,9 @@ export function ReportProjectLocationMap({
 
       <MapViewportController
         projectCenter={hasValidCenter ? projectCenter : null}
-        pinPosition={pinPosition}
+        pinPosition={hasValidPin ? pinPosition : null}
         fitBothPins={fitBothPins}
+        lockBounds={lockBounds}
       />
 
       <MapClickPinHandler
@@ -192,7 +246,7 @@ export function ReportProjectLocationMap({
       )}
 
       {/* Problem Location Marker */}
-      {hasValidCenter && pinPosition && (
+      {hasValidPin && pinPosition && (
         <CircleMarker
           center={[pinPosition.latitude, pinPosition.longitude]}
           radius={9}

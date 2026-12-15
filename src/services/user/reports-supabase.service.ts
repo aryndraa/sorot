@@ -14,6 +14,28 @@ function formatReportCode(reportId: string): string {
   return `RPT-${reportId.slice(0, 8).toUpperCase()}`;
 }
 
+function extractCoordinatesFromLocation(
+  location: string
+): { latitude: number; longitude: number } | undefined {
+  const match = location.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+  if (!match) return undefined;
+
+  const latitude = Number(match[1]);
+  const longitude = Number(match[2]);
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    return undefined;
+  }
+
+  return { latitude, longitude };
+}
+
 function resolveReportMediaUrl(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   filePath: string
@@ -249,6 +271,7 @@ export async function fetchUserReportDetailFromSupabase(
       typeof projectRel?.longitude === "number" &&
       Number.isFinite(projectRel.latitude) &&
       Number.isFinite(projectRel.longitude);
+    const parsedProblemCoords = extractCoordinatesFromLocation(row.location);
 
     const detail: UserReportDetail = {
       id: row.id,
@@ -272,6 +295,7 @@ export async function fetchUserReportDetailFromSupabase(
             longitude: projectRel!.longitude as number,
           }
         : undefined,
+      problemCoordinates: parsedProblemCoords,
       stageDates,
       timeline,
       agencyResponse,

@@ -45,6 +45,29 @@ export async function submitUserReportToSupabase(
       };
     }
 
+    // Reject reports targeting projects that are still in the planning stage.
+    const { data: targetProject, error: targetProjectError } = await supabase
+      .from("projects")
+      .select("id, status, is_planned")
+      .eq("id", input.projectId)
+      .maybeSingle();
+
+    if (targetProjectError || !targetProject) {
+      return {
+        ok: false,
+        errorMessage:
+          "Proyek yang dipilih tidak ditemukan. Silakan pilih proyek aktif lain.",
+      };
+    }
+
+    if (targetProject.is_planned || targetProject.status === "planned") {
+      return {
+        ok: false,
+        errorMessage:
+          "Proyek yang masih dalam tahap perencanaan tidak dapat dilaporkan. Silakan sampaikan masukan melalui fitur Berikan Masukan.",
+      };
+    }
+
     let uploadedPath: string | null = null;
 
     if (input.photoFile) {

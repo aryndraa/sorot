@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BrandLogo } from "@/components/shared/brand-logo";
 import { Button } from "@/components/ui/button";
 import { resetGovernmentDemoData } from "@/services/government/government-demo.service";
 import { signOutGovernmentSession } from "@/services/government/government.service";
@@ -152,15 +153,9 @@ export function GovernmentSidebar({
         <Link
           href="/government/dashboard"
           onClick={onCloseMobile}
-          className="flex items-center gap-2.5 text-foreground"
+          className="flex items-center text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-foreground text-xs font-bold tracking-tight text-background">
-            S
-          </span>
-          <span className="text-base font-bold tracking-tight">SOROT</span>
-          <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[11px] font-medium text-zinc-700">
-            Instansi
-          </span>
+          <BrandLogo tone="light" size="sm" panelLabel="Instansi" />
         </Link>
 
         <button

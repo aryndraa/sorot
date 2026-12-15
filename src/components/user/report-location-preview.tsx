@@ -50,7 +50,7 @@ export function ReportLocationPreview({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
 
-  const hasCoords = Boolean(projectCoordinates && problemCoordinates);
+  const hasCoords = Boolean(projectCoordinates || problemCoordinates);
 
   return (
     <>
@@ -110,16 +110,20 @@ export function ReportLocationPreview({
 
             {/* Interactive Map Area */}
             <div className="relative h-72 w-full bg-muted sm:h-80">
-              {hasCoords && projectCoordinates && problemCoordinates ? (
+              {hasCoords ? (
                 <ReportProjectLocationMap
                   projectName={projectName}
                   projectRegion={location}
-                  projectCenter={projectCoordinates}
-                  pinPosition={{
-                    latitude: problemCoordinates.latitude,
-                    longitude: problemCoordinates.longitude,
-                    isCustomPin: true,
-                  }}
+                  projectCenter={projectCoordinates ?? null}
+                  pinPosition={
+                    problemCoordinates
+                      ? {
+                          latitude: problemCoordinates.latitude,
+                          longitude: problemCoordinates.longitude,
+                          isCustomPin: true,
+                        }
+                      : null
+                  }
                   readOnly
                   fitBothPins
                 />

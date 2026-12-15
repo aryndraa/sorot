@@ -111,6 +111,7 @@ export function ProjectDetailView({
   const pathname = usePathname();
   const { project, availability, updates, media, feedbacks, relatedProjects, partialErrors } =
     detail;
+  const isPlannedProject = project.isPlanned || project.status === "planned";
   const [isAuth, setIsAuth] = React.useState(isAuthenticated);
   const [activeTab, setActiveTab] = React.useState<DetailTab>("overview");
   const [isFeedbackSheetOpen, setIsFeedbackSheetOpen] = React.useState(
@@ -146,12 +147,12 @@ export function ProjectDetailView({
   }, [initialOpenFeedback, isAuth, pathname, router]);
 
   React.useEffect(() => {
-    if (isAuth && initialOpenReport) {
+    if (isAuth && initialOpenReport && !isPlannedProject) {
       router.replace(
         `/user/reports/create?project=${encodeURIComponent(project.code)}`
       );
     }
-  }, [initialOpenReport, isAuth, project.code, router]);
+  }, [initialOpenReport, isAuth, isPlannedProject, project.code, router]);
 
   React.useEffect(() => {
     if (!feedbackToast) return;
@@ -169,6 +170,7 @@ export function ProjectDetailView({
   };
 
   const handleOpenCreateReport = () => {
+    if (isPlannedProject) return;
     if (!isAuth) {
       const nextUrl = `${pathname}?report=open`;
       router.push(`/login?next=${encodeURIComponent(nextUrl)}`);
@@ -227,7 +229,6 @@ export function ProjectDetailView({
     }
   };
 
-  const isPlannedProject = project.isPlanned || project.status === "planned";
   const computedRiskLevel = React.useMemo(() => {
     if (isPlannedProject || !project.startDate || !project.endDate) return null;
     return calculateProjectRisk({
@@ -434,24 +435,26 @@ export function ProjectDetailView({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Button
-              type="button"
-              variant="default"
-              size="sm"
-              onClick={handleOpenCreateReport}
-              className="w-full group"
-            >
-              <span>Laporkan Kendala Proyek</span>
-              <ArrowUpRight
-                className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </Button>
+            {!isPlannedProject && (
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                onClick={handleOpenCreateReport}
+                className="w-full group"
+              >
+                <span>Laporkan Kendala Proyek</span>
+                <ArrowUpRight
+                  className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </Button>
+            )}
 
             <Button
               type="button"
-              variant="outline"
+              variant={isPlannedProject ? "default" : "outline"}
               size="sm"
               onClick={handleOpenFeedback}
               className="w-full"
