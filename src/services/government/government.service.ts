@@ -1,5 +1,6 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { triggerClientCacheInvalidation } from "@/lib/cache/client-revalidate";
 import type { Database, Json } from "@/types/database.types";
 import type {
   GovernmentAgencyProfile,
@@ -974,6 +975,10 @@ export async function createGovernmentProjectAsync(
       name: values.name,
     });
 
+    void triggerClientCacheInvalidation({
+      event: "project_mutation",
+      projectCode: values.code,
+    });
     return { data: { id: inserted.id }, isLiveSupabase: true };
   } catch (err) {
     return {
@@ -1090,6 +1095,10 @@ export async function updateGovernmentProjectAsync(
       name: values.name,
     });
 
+    void triggerClientCacheInvalidation({
+      event: "project_mutation",
+      projectCode: values.code,
+    });
     return { data: { id }, isLiveSupabase: true };
   } catch (err) {
     return {
@@ -1162,6 +1171,7 @@ export async function addGovernmentProjectDocumentAsync(
     docType: nextDoc.docType,
   });
 
+  void triggerClientCacheInvalidation({ event: "project_mutation" });
   return { data: nextDoc, isLiveSupabase: true };
 }
 
@@ -1217,6 +1227,7 @@ export async function removeGovernmentProjectDocumentAsync(
     { documentId }
   );
 
+  void triggerClientCacheInvalidation({ event: "project_mutation" });
   return { data: true, isLiveSupabase: true };
 }
 
@@ -1305,6 +1316,7 @@ export async function updateGovernmentProjectProgressAsync(
     stage: values.stageLabel,
   });
 
+  void triggerClientCacheInvalidation({ event: "project_mutation" });
   return { data: { progress: values.progress }, isLiveSupabase: true };
 }
 
@@ -1415,6 +1427,7 @@ export async function updateGovernmentProjectBudgetAsync(
     overrun: values.realization > values.budgetCeiling,
   });
 
+  void triggerClientCacheInvalidation({ event: "project_mutation" });
   return {
     data: {
       budgetCeiling: values.budgetCeiling,
@@ -1528,6 +1541,7 @@ export async function addGovernmentBudgetExpenditureAsync(
     amount: values.amount,
   });
 
+  void triggerClientCacheInvalidation({ event: "project_mutation" });
   return { data: nextExpenditure, isLiveSupabase: true };
 }
 
@@ -1577,7 +1591,8 @@ export async function removeGovernmentBudgetExpenditureAsync(
     (item) => item.id === expenditureId
   );
   if (!target) {
-    return { data: true, isLiveSupabase: true };
+    void triggerClientCacheInvalidation({ event: "project_mutation" });
+  return { data: true, isLiveSupabase: true };
   }
 
   const nextExpenditures = currentBudget.expenditures.filter(
@@ -1618,6 +1633,7 @@ export async function removeGovernmentBudgetExpenditureAsync(
     { expenditureId }
   );
 
+  void triggerClientCacheInvalidation({ event: "project_mutation" });
   return { data: true, isLiveSupabase: true };
 }
 
@@ -1698,6 +1714,7 @@ export async function addGovernmentBudgetDocumentAsync(
     docType: nextDoc.docType,
   });
 
+  void triggerClientCacheInvalidation({ event: "project_mutation" });
   return { data: nextDoc, isLiveSupabase: true };
 }
 
@@ -1766,6 +1783,7 @@ export async function removeGovernmentBudgetDocumentAsync(
     { docId }
   );
 
+  void triggerClientCacheInvalidation({ event: "project_mutation" });
   return { data: true, isLiveSupabase: true };
 }
 
@@ -1845,6 +1863,7 @@ export async function updateGovernmentReportStatusAsync(
     priority: values.priority,
   });
 
+  void triggerClientCacheInvalidation({ event: "report_mutation" });
   return { data: { status: values.status }, isLiveSupabase: true };
 }
 
@@ -1878,6 +1897,7 @@ export async function replyToGovernmentFeedbackAsync(
     length: response.trim().length,
   });
 
+  void triggerClientCacheInvalidation({ event: "feedback_mutation" });
   return { data: { id }, isLiveSupabase: true };
 }
 
@@ -1949,5 +1969,6 @@ export async function updateGovernmentAgencyProfileAsync(
     officerName: values.officerName.trim(),
   });
 
+  void triggerClientCacheInvalidation({ event: "agency_mutation" });
   return { data: values, isLiveSupabase: true };
 }

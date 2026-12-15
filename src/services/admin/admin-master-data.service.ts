@@ -1,3 +1,6 @@
+import { unstable_cache } from "next/cache";
+import { SOROT_CACHE_TAGS, SOROT_CACHE_TTL } from "@/lib/cache/cache-tags";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { logAdminActivity } from "@/services/admin/admin-activity.service";
 import type { Database } from "@/types/database.types";
@@ -21,38 +24,49 @@ export interface AdminCategoryItem {
   projectCount: number;
 }
 
+const listRegionsCached = unstable_cache(
+  async (): Promise<AdminRegionItem[]> => {
+    const supabase = createSupabasePublicClient();
+
+    const [regionsRes, projectsRes] = await Promise.all([
+      supabase
+        .from("regions")
+        .select("id, name, code, type, parent_id")
+        .order("code", { ascending: true }),
+      supabase.from("projects").select("region_id"),
+    ]);
+
+    if (regionsRes.error) {
+      throw new Error("Gagal memuat data wilayah.");
+    }
+
+    const countMap = new Map<string, number>();
+    for (const p of projectsRes.data ?? []) {
+      countMap.set(p.region_id, (countMap.get(p.region_id) ?? 0) + 1);
+    }
+
+    const rows = regionsRes.data ?? [];
+    const nameMap = new Map(rows.map((r) => [r.id, r.name]));
+
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      code: r.code,
+      type: r.type,
+      parentId: r.parent_id,
+      parentName: r.parent_id ? (nameMap.get(r.parent_id) ?? null) : null,
+      projectCount: countMap.get(r.id) ?? 0,
+    }));
+  },
+  ["admin-master-regions"],
+  {
+    revalidate: SOROT_CACHE_TTL.referenceSeconds,
+    tags: [SOROT_CACHE_TAGS.regions, SOROT_CACHE_TAGS.projects],
+  }
+);
+
 export async function listRegions(): Promise<AdminRegionItem[]> {
-  const supabase = await createSupabaseServerClient();
-
-  const [regionsRes, projectsRes] = await Promise.all([
-    supabase
-      .from("regions")
-      .select("id, name, code, type, parent_id")
-      .order("code", { ascending: true }),
-    supabase.from("projects").select("region_id"),
-  ]);
-
-  if (regionsRes.error) {
-    throw new Error("Gagal memuat data wilayah.");
-  }
-
-  const countMap = new Map<string, number>();
-  for (const p of projectsRes.data ?? []) {
-    countMap.set(p.region_id, (countMap.get(p.region_id) ?? 0) + 1);
-  }
-
-  const rows = regionsRes.data ?? [];
-  const nameMap = new Map(rows.map((r) => [r.id, r.name]));
-
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    code: r.code,
-    type: r.type,
-    parentId: r.parent_id,
-    parentName: r.parent_id ? (nameMap.get(r.parent_id) ?? null) : null,
-    projectCount: countMap.get(r.id) ?? 0,
-  }));
+  return listRegionsCached();
 }
 
 export async function saveRegion(input: {
@@ -145,32 +159,43 @@ export async function deleteRegion(id: string): Promise<void> {
   });
 }
 
+const listCategoriesCached = unstable_cache(
+  async (): Promise<AdminCategoryItem[]> => {
+    const supabase = createSupabasePublicClient();
+
+    const [categoriesRes, projectsRes] = await Promise.all([
+      supabase
+        .from("project_categories")
+        .select("id, name, description")
+        .order("name", { ascending: true }),
+      supabase.from("projects").select("category_id"),
+    ]);
+
+    if (categoriesRes.error) {
+      throw new Error("Gagal memuat kategori proyek.");
+    }
+
+    const countMap = new Map<string, number>();
+    for (const p of projectsRes.data ?? []) {
+      countMap.set(p.category_id, (countMap.get(p.category_id) ?? 0) + 1);
+    }
+
+    return (categoriesRes.data ?? []).map((c) => ({
+      id: c.id,
+      name: c.name,
+      description: c.description,
+      projectCount: countMap.get(c.id) ?? 0,
+    }));
+  },
+  ["admin-master-categories"],
+  {
+    revalidate: SOROT_CACHE_TTL.referenceSeconds,
+    tags: [SOROT_CACHE_TAGS.categories, SOROT_CACHE_TAGS.projects],
+  }
+);
+
 export async function listCategories(): Promise<AdminCategoryItem[]> {
-  const supabase = await createSupabaseServerClient();
-
-  const [categoriesRes, projectsRes] = await Promise.all([
-    supabase
-      .from("project_categories")
-      .select("id, name, description")
-      .order("name", { ascending: true }),
-    supabase.from("projects").select("category_id"),
-  ]);
-
-  if (categoriesRes.error) {
-    throw new Error("Gagal memuat kategori proyek.");
-  }
-
-  const countMap = new Map<string, number>();
-  for (const p of projectsRes.data ?? []) {
-    countMap.set(p.category_id, (countMap.get(p.category_id) ?? 0) + 1);
-  }
-
-  return (categoriesRes.data ?? []).map((c) => ({
-    id: c.id,
-    name: c.name,
-    description: c.description,
-    projectCount: countMap.get(c.id) ?? 0,
-  }));
+  return listCategoriesCached();
 }
 
 export async function saveCategory(input: {

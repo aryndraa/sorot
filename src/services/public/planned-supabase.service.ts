@@ -1,4 +1,6 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { unstable_cache } from "next/cache";
+import { SOROT_CACHE_TAGS, SOROT_CACHE_TTL } from "@/lib/cache/cache-tags";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { getCategoryFallbackImage } from "@/services/public/project-supabase.service";
 import type { ProjectStatus, PublicProjectSummary } from "@/types/project.types";
 
@@ -36,9 +38,9 @@ export type FetchPlannedProjectsOutcome =
  * Queries planned public projects directly from Supabase (`public.projects` where `is_planned = true`)
  * along with agencies, regions, project_categories, and project_media under RLS.
  */
-export async function fetchPlannedProjectsFromSupabase(): Promise<FetchPlannedProjectsOutcome> {
-  try {
-    const supabase = await createSupabaseServerClient();
+const fetchPlannedProjectsCached = unstable_cache(
+  async (): Promise<Extract<FetchPlannedProjectsOutcome, { ok: true }>> => {
+    const supabase = createSupabasePublicClient();
 
     const { data, error } = await supabase
       .from("projects")
@@ -72,11 +74,9 @@ export async function fetchPlannedProjectsFromSupabase(): Promise<FetchPlannedPr
 
     if (error) {
       console.error("[PlannedProjects] Failed to query public.projects:", error.message);
-      return {
-        ok: false,
-        errorMessage:
-          "Gagal memuat daftar rencana proyek dari database. Silakan coba beberapa saat lagi.",
-      };
+      throw new Error(
+        "Gagal memuat daftar rencana proyek dari database. Silakan coba beberapa saat lagi."
+      );
     }
 
     const projects: PublicProjectSummary[] = (data ?? []).map((row) => {
@@ -146,12 +146,31 @@ export async function fetchPlannedProjectsFromSupabase(): Promise<FetchPlannedPr
       ok: true,
       projects,
     };
+  },
+  ["public-planned-projects"],
+  {
+    revalidate: SOROT_CACHE_TTL.projectsSeconds,
+    tags: [
+      SOROT_CACHE_TAGS.planned,
+      SOROT_CACHE_TAGS.projects,
+      SOROT_CACHE_TAGS.categories,
+      SOROT_CACHE_TAGS.regions,
+      SOROT_CACHE_TAGS.agencies,
+    ],
+  }
+);
+
+export async function fetchPlannedProjectsFromSupabase(): Promise<FetchPlannedProjectsOutcome> {
+  try {
+    return await fetchPlannedProjectsCached();
   } catch (err) {
     console.error("[PlannedProjects] Unexpected Supabase error:", err);
     return {
       ok: false,
       errorMessage:
-        "Tidak dapat terhubung ke layanan database saat ini. Silakan coba muat ulang halaman.",
+        err instanceof Error
+          ? err.message
+          : "Tidak dapat terhubung ke layanan database saat ini. Silakan coba muat ulang halaman.",
     };
   }
 }

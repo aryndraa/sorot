@@ -1,4 +1,6 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { unstable_cache } from "next/cache";
+import { SOROT_CACHE_TAGS, SOROT_CACHE_TTL } from "@/lib/cache/cache-tags";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import {
   NEWS_CATEGORIES,
   NEWS_REGIONS,
@@ -58,9 +60,9 @@ function mapNewsRow(row: {
   };
 }
 
-export async function fetchPublicNewsFromSupabase(): Promise<PublicNewsArticle[]> {
-  try {
-    const supabase = await createSupabaseServerClient();
+const fetchPublicNewsCached = unstable_cache(
+  async (): Promise<PublicNewsArticle[]> => {
+    const supabase = createSupabasePublicClient();
     const { data, error } = await supabase
       .from("news")
       .select(
@@ -70,9 +72,20 @@ export async function fetchPublicNewsFromSupabase(): Promise<PublicNewsArticle[]
       .order("published_at", { ascending: false });
 
     if (error || !data) {
-      return [];
+      throw new Error(error?.message ?? "Failed to fetch public news");
     }
     return data.map(mapNewsRow);
+  },
+  ["public-news-list"],
+  {
+    revalidate: SOROT_CACHE_TTL.newsSeconds,
+    tags: [SOROT_CACHE_TAGS.news],
+  }
+);
+
+export async function fetchPublicNewsFromSupabase(): Promise<PublicNewsArticle[]> {
+  try {
+    return await fetchPublicNewsCached();
   } catch {
     return [];
   }
@@ -81,21 +94,35 @@ export async function fetchPublicNewsFromSupabase(): Promise<PublicNewsArticle[]
 export async function fetchPublicNewsBySlugFromSupabase(
   slug: string
 ): Promise<PublicNewsArticle | null> {
-  try {
-    const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
-      .from("news")
-      .select(
-        "id, slug, title, excerpt, content, category, region, image_url, image_caption, author_name, source_url, is_featured, published_at"
-      )
-      .eq("slug", slug)
-      .eq("is_published", true)
-      .maybeSingle();
+  const normalizedSlug = slug.trim();
+  if (!normalizedSlug) return null;
 
-    if (error || !data) {
-      return null;
+  const getCachedArticle = unstable_cache(
+    async (targetSlug: string): Promise<PublicNewsArticle | null> => {
+      const supabase = createSupabasePublicClient();
+      const { data, error } = await supabase
+        .from("news")
+        .select(
+          "id, slug, title, excerpt, content, category, region, image_url, image_caption, author_name, source_url, is_featured, published_at"
+        )
+        .eq("slug", targetSlug)
+        .eq("is_published", true)
+        .maybeSingle();
+
+      if (error) {
+        throw new Error(error.message);
+      }
+      return data ? mapNewsRow(data) : null;
+    },
+    ["public-news-by-slug", normalizedSlug],
+    {
+      revalidate: SOROT_CACHE_TTL.newsSeconds,
+      tags: [SOROT_CACHE_TAGS.news, SOROT_CACHE_TAGS.newsArticle(normalizedSlug)],
     }
-    return mapNewsRow(data);
+  );
+
+  try {
+    return await getCachedArticle(normalizedSlug);
   } catch {
     return null;
   }

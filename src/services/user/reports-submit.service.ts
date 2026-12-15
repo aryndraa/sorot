@@ -1,4 +1,5 @@
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { triggerClientCacheInvalidation } from "@/lib/cache/client-revalidate";
 
 function sanitizeStorageFileName(fileName: string): string {
   const cleaned = fileName
@@ -144,6 +145,7 @@ export async function submitUserReportToSupabase(
       }
     }
 
+    void triggerClientCacheInvalidation({ event: "report_mutation" });
     return { ok: true, reportId: insertedReport.id };
   } catch (err) {
     console.error("[CreateReport] Unexpected error:", err);

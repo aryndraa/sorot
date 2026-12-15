@@ -1,4 +1,6 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { unstable_cache } from "next/cache";
+import { SOROT_CACHE_TAGS, SOROT_CACHE_TTL } from "@/lib/cache/cache-tags";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { calculateProjectRisk } from "@/lib/helpers/project-risk";
 import { getCategoryFallbackImage } from "@/services/public/project-supabase.service";
 import type { ProjectStatus, PublicProjectSummary } from "@/types/project.types";
@@ -66,7 +68,7 @@ function isImageMedia(fileType: string, filePath: string): boolean {
 }
 
 function resolveProjectMediaUrl(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  supabase: ReturnType<typeof createSupabasePublicClient>,
   filePath: string
 ): string {
   const raw = filePath.trim();
@@ -120,11 +122,10 @@ function hasValidBaliCoordinates(lat: number | null, lng: number | null): boolea
  * Queries live public project data from Supabase (`public.projects` + relations)
  * for the SOROT Homepage in a single round-trip. Never substitutes mock data on failure.
  */
-export async function fetchHomepageDataFromSupabase(): Promise<FetchHomepageOutcome> {
-  const period = getMakassarCurrentPeriod();
-
-  try {
-    const supabase = await createSupabaseServerClient();
+const fetchHomepageDataCached = unstable_cache(
+  async (): Promise<Extract<FetchHomepageOutcome, { ok: true }>> => {
+    const period = getMakassarCurrentPeriod();
+    const supabase = createSupabasePublicClient();
     const { data, error } = await supabase
       .from("projects")
       .select(
@@ -156,10 +157,7 @@ export async function fetchHomepageDataFromSupabase(): Promise<FetchHomepageOutc
 
     if (error) {
       console.error("[Homepage] Failed to query public.projects:", error.message);
-      return {
-        ok: false,
-        errorMessage: "Gagal memuat data pembangunan dari database Supabase.",
-      };
+      throw new Error("Gagal memuat data pembangunan dari database Supabase.");
     }
 
     const rows = data ?? [];
@@ -323,11 +321,32 @@ export async function fetchHomepageDataFromSupabase(): Promise<FetchHomepageOutc
         },
       },
     };
+  },
+  ["public-homepage-data"],
+  {
+    revalidate: SOROT_CACHE_TTL.projectsSeconds,
+    tags: [
+      SOROT_CACHE_TAGS.homepage,
+      SOROT_CACHE_TAGS.projects,
+      SOROT_CACHE_TAGS.categories,
+      SOROT_CACHE_TAGS.regions,
+      SOROT_CACHE_TAGS.agencies,
+      SOROT_CACHE_TAGS.news,
+    ],
+  }
+);
+
+export async function fetchHomepageDataFromSupabase(): Promise<FetchHomepageOutcome> {
+  try {
+    return await fetchHomepageDataCached();
   } catch (err) {
     console.error("[Homepage] Unexpected Supabase error:", err);
     return {
       ok: false,
-      errorMessage: "Terjadi gangguan koneksi saat memuat data pembangunan Bali.",
+      errorMessage:
+        err instanceof Error
+          ? err.message
+          : "Terjadi gangguan koneksi saat memuat data pembangunan Bali.",
     };
   }
 }

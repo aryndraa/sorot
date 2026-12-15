@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { invalidateSorotCache } from "@/lib/cache/cache-tags";
 import { categoryFormSchema, regionFormSchema } from "@/lib/validations/admin.schema";
 import { getAdminContext } from "@/services/admin/admin-session.service";
 import {
@@ -47,9 +47,7 @@ export async function saveRegionAction(input: {
       type: parsed.data.type,
       parentId: parsed.data.parentId ?? null,
     });
-    revalidatePath("/admin/regions");
-    revalidatePath("/projects");
-    revalidatePath("/government/projects");
+    invalidateSorotCache({ event: "region_mutation" });
     return {
       success: true,
       message: res.isEdit ? "Data wilayah berhasil diperbarui." : "Wilayah baru berhasil ditambahkan.",
@@ -76,9 +74,7 @@ export async function deleteRegionAction(id: string): Promise<ApiResponse<{ dele
 
   try {
     await deleteRegion(id);
-    revalidatePath("/admin/regions");
-    revalidatePath("/projects");
-    revalidatePath("/government/projects");
+    invalidateSorotCache({ event: "region_mutation" });
     return {
       success: true,
       message: "Wilayah berhasil dihapus.",
@@ -118,9 +114,7 @@ export async function saveCategoryAction(input: {
 
   try {
     const res = await saveCategory(parsed.data);
-    revalidatePath("/admin/categories");
-    revalidatePath("/projects");
-    revalidatePath("/government/projects");
+    invalidateSorotCache({ event: "category_mutation" });
     return {
       success: true,
       message: res.isEdit ? "Kategori proyek diperbarui." : "Kategori proyek baru ditambahkan.",
@@ -147,9 +141,7 @@ export async function deleteCategoryAction(id: string): Promise<ApiResponse<{ de
 
   try {
     await deleteCategory(id);
-    revalidatePath("/admin/categories");
-    revalidatePath("/projects");
-    revalidatePath("/government/projects");
+    invalidateSorotCache({ event: "category_mutation" });
     return {
       success: true,
       message: "Kategori proyek berhasil dihapus.",

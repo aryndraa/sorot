@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { invalidateSorotCache } from "@/lib/cache/cache-tags";
 import {
   deleteFeedbackActionSchema,
   reportModerationActionSchema,
@@ -41,10 +42,8 @@ export async function moderateReportAction(input: {
       parsed.data.note
     );
 
-    revalidatePath("/admin/dashboard");
-    revalidatePath("/admin/reports");
+    invalidateSorotCache({ event: "report_mutation" });
     revalidatePath(`/admin/reports/${parsed.data.reportId}`);
-    revalidatePath("/government/reports");
 
     return {
       success: true,
@@ -86,10 +85,7 @@ export async function deleteFeedbackAction(input: {
   try {
     await deleteFeedback(parsed.data.feedbackId, parsed.data.reason);
 
-    revalidatePath("/admin/dashboard");
-    revalidatePath("/admin/reports");
-    revalidatePath("/government/feedbacks");
-    revalidatePath("/projects");
+    invalidateSorotCache({ event: "feedback_mutation" });
 
     return {
       success: true,

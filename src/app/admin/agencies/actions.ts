@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { invalidateSorotCache } from "@/lib/cache/cache-tags";
 import { agencyStatusActionSchema } from "@/lib/validations/admin.schema";
 import { getAdminContext } from "@/services/admin/admin-session.service";
 import { setAgencyStatus } from "@/services/admin/admin-agencies.service";
@@ -37,13 +37,10 @@ export async function updateAgencyStatusAction(input: {
       parsed.data.note
     );
 
-    revalidatePath("/");
-    revalidatePath("/projects");
-    revalidatePath("/government");
-    revalidatePath("/admin/dashboard");
-    revalidatePath("/admin/agencies");
-    revalidatePath("/admin/agencies/verification");
-    revalidatePath(`/admin/agencies/${parsed.data.agencyId}`);
+    invalidateSorotCache({
+      event: "agency_mutation",
+      agencyId: parsed.data.agencyId,
+    });
 
     const actionText =
       result.nextStatus === "verified"

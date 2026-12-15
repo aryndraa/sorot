@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { invalidateSorotCache } from "@/lib/cache/cache-tags";
 import { newsFormSchema } from "@/lib/validations/news.schema";
 import { getAdminContext } from "@/services/admin/admin-session.service";
 import { deleteNews, saveNews, toggleNewsPublish } from "@/services/admin/admin-news.service";
@@ -47,9 +47,10 @@ export async function saveNewsAction(input: {
       ...parsed.data,
       projectId: parsed.data.projectId ?? null,
     });
-    revalidatePath("/admin/news");
-    revalidatePath("/news");
-    revalidatePath("/");
+    invalidateSorotCache({
+      event: "news_mutation",
+      slug: parsed.data.slug,
+    });
     return {
       success: true,
       message: res.isEdit ? "Berita berhasil diperbarui." : "Berita baru berhasil ditambahkan.",
@@ -79,9 +80,7 @@ export async function toggleNewsPublishAction(
 
   try {
     await toggleNewsPublish(id, isPublished);
-    revalidatePath("/admin/news");
-    revalidatePath("/news");
-    revalidatePath("/");
+    invalidateSorotCache({ event: "news_mutation" });
     return {
       success: true,
       message: isPublished ? "Berita dipublikasikan." : "Berita disimpan sebagai draf.",
@@ -108,9 +107,7 @@ export async function deleteNewsAction(id: string): Promise<ApiResponse<{ delete
 
   try {
     await deleteNews(id);
-    revalidatePath("/admin/news");
-    revalidatePath("/news");
-    revalidatePath("/");
+    invalidateSorotCache({ event: "news_mutation" });
     return {
       success: true,
       message: "Berita berhasil dihapus.",

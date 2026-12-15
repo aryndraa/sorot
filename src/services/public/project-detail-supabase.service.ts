@@ -1,4 +1,6 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { unstable_cache } from "next/cache";
+import { SOROT_CACHE_TAGS, SOROT_CACHE_TTL } from "@/lib/cache/cache-tags";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { calculateProjectRisk } from "@/lib/helpers/project-risk";
 import { getCategoryFallbackImage } from "@/services/public/project-supabase.service";
 import type {
@@ -124,7 +126,7 @@ function isImageMedia(fileType: string, filePath: string): boolean {
 }
 
 function resolveProjectMediaUrl(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  supabase: ReturnType<typeof createSupabasePublicClient>,
   filePath: string
 ): string {
   const rawPath = filePath.trim();
@@ -148,19 +150,13 @@ function resolveProjectMediaUrl(
  * (or UUID `id` if a UUID is passed), plus optional related updates, media, feedbacks,
  * and related projects under RLS.
  */
-export async function fetchPublicProjectDetailFromSupabase(
-  rawParam: string
-): Promise<FetchProjectDetailOutcome> {
-  const param = decodeURIComponent(rawParam).trim();
-  if (!param) {
-    return { status: "not_found" };
-  }
+async function queryPublicProjectDetailUncached(
+  param: string
+): Promise<Exclude<FetchProjectDetailOutcome, { status: "error" }>> {
+  const supabase = createSupabasePublicClient();
+  const isUuid = UUID_REGEX.test(param);
 
-  try {
-    const supabase = await createSupabaseServerClient();
-    const isUuid = UUID_REGEX.test(param);
-
-    const baseQuery = supabase.from("projects").select(
+  const baseQuery = supabase.from("projects").select(
       `
         id,
         code,
@@ -201,11 +197,9 @@ export async function fetchPublicProjectDetailFromSupabase(
 
     if (projectRes.error) {
       console.error("[ProjectDetail] Failed to query public.projects:", projectRes.error.message);
-      return {
-        status: "error",
-        errorMessage:
-          "Gagal memuat detail proyek dari database. Silakan coba beberapa saat lagi.",
-      };
+      throw new Error(
+        "Gagal memuat detail proyek dari database. Silakan coba beberapa saat lagi."
+      );
     }
 
     const row = projectRes.data;
@@ -485,12 +479,42 @@ export async function fetchPublicProjectDetailFromSupabase(
         },
       },
     };
+}
+
+export async function fetchPublicProjectDetailFromSupabase(
+  rawParam: string
+): Promise<FetchProjectDetailOutcome> {
+  const param = decodeURIComponent(rawParam).trim();
+  if (!param) {
+    return { status: "not_found" };
+  }
+
+  const getCachedDetail = unstable_cache(
+    async (projectParam: string) => queryPublicProjectDetailUncached(projectParam),
+    ["public-project-detail", param],
+    {
+      revalidate: SOROT_CACHE_TTL.projectsSeconds,
+      tags: [
+        SOROT_CACHE_TAGS.projects,
+        SOROT_CACHE_TAGS.projectDetail(param),
+        SOROT_CACHE_TAGS.feedbacks,
+        SOROT_CACHE_TAGS.categories,
+        SOROT_CACHE_TAGS.regions,
+        SOROT_CACHE_TAGS.agencies,
+      ],
+    }
+  );
+
+  try {
+    return await getCachedDetail(param);
   } catch (err) {
     console.error("[ProjectDetail] Unexpected Supabase error:", err);
     return {
       status: "error",
       errorMessage:
-        "Terjadi gangguan saat menghubungi database proyek. Silakan coba muat ulang halaman.",
+        err instanceof Error
+          ? err.message
+          : "Terjadi gangguan saat menghubungi database proyek. Silakan coba muat ulang halaman.",
     };
   }
 }

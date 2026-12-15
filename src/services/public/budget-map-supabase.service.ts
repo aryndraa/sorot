@@ -1,10 +1,12 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { unstable_cache } from "next/cache";
+import { SOROT_CACHE_TAGS, SOROT_CACHE_TTL } from "@/lib/cache/cache-tags";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import type { BudgetMapProjectItem } from "@/services/public/budget-map.types";
 import type { ProjectStatus } from "@/types/project.types";
 
-export async function fetchBudgetMapProjectsFromSupabase(): Promise<BudgetMapProjectItem[]> {
-  try {
-    const supabase = await createSupabaseServerClient();
+const fetchBudgetMapProjectsCached = unstable_cache(
+  async (): Promise<BudgetMapProjectItem[]> => {
+    const supabase = createSupabasePublicClient();
     const { data, error } = await supabase
       .from("projects")
       .select(
@@ -27,7 +29,7 @@ export async function fetchBudgetMapProjectsFromSupabase(): Promise<BudgetMapPro
       .order("budget_ceiling", { ascending: false });
 
     if (error || !data) {
-      return [];
+      throw new Error(error?.message ?? "Failed to fetch budget map projects");
     }
 
     return data.map((row) => {
@@ -75,6 +77,22 @@ export async function fetchBudgetMapProjectsFromSupabase(): Promise<BudgetMapPro
             : null,
       };
     });
+  },
+  ["public-budget-map-projects"],
+  {
+    revalidate: SOROT_CACHE_TTL.projectsSeconds,
+    tags: [
+      SOROT_CACHE_TAGS.map,
+      SOROT_CACHE_TAGS.projects,
+      SOROT_CACHE_TAGS.categories,
+      SOROT_CACHE_TAGS.regions,
+    ],
+  }
+);
+
+export async function fetchBudgetMapProjectsFromSupabase(): Promise<BudgetMapProjectItem[]> {
+  try {
+    return await fetchBudgetMapProjectsCached();
   } catch {
     return [];
   }

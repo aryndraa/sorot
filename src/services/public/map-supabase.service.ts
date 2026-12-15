@@ -1,4 +1,6 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { unstable_cache } from "next/cache";
+import { SOROT_CACHE_TAGS, SOROT_CACHE_TTL } from "@/lib/cache/cache-tags";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { getCategoryFallbackImage } from "@/services/public/project-supabase.service";
 import type { ProjectGeoFeature, ProjectGeoFeatureCollection } from "@/services/public/map.service";
 import type { ProjectStatus } from "@/types/project.types";
@@ -41,9 +43,9 @@ export type FetchMapProjectsOutcome =
  * Projects without valid latitude/longitude are counted in unmappedProjectsCount
  * and never given fabricated coordinates.
  */
-export async function fetchMapProjectsFromSupabase(): Promise<FetchMapProjectsOutcome> {
-  try {
-    const supabase = await createSupabaseServerClient();
+const fetchMapProjectsCached = unstable_cache(
+  async (): Promise<Extract<FetchMapProjectsOutcome, { ok: true }>> => {
+    const supabase = createSupabasePublicClient();
 
     const { data, error } = await supabase
       .from("projects")
@@ -70,11 +72,9 @@ export async function fetchMapProjectsFromSupabase(): Promise<FetchMapProjectsOu
 
     if (error) {
       console.error("[PublicMap] Failed to query public.projects:", error.message);
-      return {
-        ok: false,
-        errorMessage:
-          "Gagal memuat data sebaran proyek dari database. Silakan coba beberapa saat lagi.",
-      };
+      throw new Error(
+        "Gagal memuat data sebaran proyek dari database. Silakan coba beberapa saat lagi."
+      );
     }
 
     const rows = data ?? [];
@@ -163,12 +163,30 @@ export async function fetchMapProjectsFromSupabase(): Promise<FetchMapProjectsOu
       totalProjectsCount: rows.length,
       unmappedProjectsCount,
     };
+  },
+  ["public-map-projects"],
+  {
+    revalidate: SOROT_CACHE_TTL.projectsSeconds,
+    tags: [
+      SOROT_CACHE_TAGS.map,
+      SOROT_CACHE_TAGS.projects,
+      SOROT_CACHE_TAGS.categories,
+      SOROT_CACHE_TAGS.regions,
+    ],
+  }
+);
+
+export async function fetchMapProjectsFromSupabase(): Promise<FetchMapProjectsOutcome> {
+  try {
+    return await fetchMapProjectsCached();
   } catch (err) {
     console.error("[PublicMap] Unexpected Supabase error:", err);
     return {
       ok: false,
       errorMessage:
-        "Tidak dapat terhubung ke layanan database saat ini. Silakan coba muat ulang halaman.",
+        err instanceof Error
+          ? err.message
+          : "Tidak dapat terhubung ke layanan database saat ini. Silakan coba muat ulang halaman.",
     };
   }
 }

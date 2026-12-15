@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
+import { triggerClientCacheInvalidation } from "@/lib/cache/client-revalidate";
 import type { FeedbackProjectOption } from "@/services/user/feedbacks.service";
 import { Button } from "@/components/ui/button";
 
@@ -195,6 +196,10 @@ export function GiveFeedbackBottomSheet({
           );
           return;
         }
+        void triggerClientCacheInvalidation({
+          event: "feedback_mutation",
+          projectCode: lockedProject?.code,
+        });
         setSelectedProjectId("");
         setProjectSearch("");
         setIsProjectDropdownOpen(false);

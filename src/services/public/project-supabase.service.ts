@@ -1,4 +1,6 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { unstable_cache } from "next/cache";
+import { SOROT_CACHE_TAGS, SOROT_CACHE_TTL } from "@/lib/cache/cache-tags";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import type { PublicProjectSummary } from "@/types/project.types";
 
 const DEFAULT_FALLBACK_IMAGE = "/assets/images/hero-bali-infra.jpg";
@@ -54,9 +56,9 @@ export type FetchPublicProjectsOutcome =
  * Queries live public project records directly from Supabase (public.projects)
  * along with agencies, regions, project_categories, and project_media under RLS.
  */
-export async function fetchPublicProjectsFromSupabase(): Promise<FetchPublicProjectsOutcome> {
-  try {
-    const supabase = await createSupabaseServerClient();
+const fetchPublicProjectsCached = unstable_cache(
+  async (): Promise<Extract<FetchPublicProjectsOutcome, { ok: true }>> => {
+    const supabase = createSupabasePublicClient();
 
     const [projectsRes, regionsRes, categoriesRes] = await Promise.all([
       supabase
@@ -102,11 +104,9 @@ export async function fetchPublicProjectsFromSupabase(): Promise<FetchPublicProj
     ]);
 
     if (projectsRes.error) {
-      return {
-        ok: false,
-        errorMessage:
-          "Gagal memuat daftar proyek dari database. Pastikan koneksi jaringan dan kebijakan akses publik tersedia.",
-      };
+      throw new Error(
+        "Gagal memuat daftar proyek dari database. Pastikan koneksi jaringan dan kebijakan akses publik tersedia."
+      );
     }
 
     const rows = projectsRes.data ?? [];
@@ -203,11 +203,29 @@ export async function fetchPublicProjectsFromSupabase(): Promise<FetchPublicProj
       regionOptions,
       categoryOptions,
     };
-  } catch {
+  },
+  ["public-projects-list"],
+  {
+    revalidate: SOROT_CACHE_TTL.projectsSeconds,
+    tags: [
+      SOROT_CACHE_TAGS.projects,
+      SOROT_CACHE_TAGS.categories,
+      SOROT_CACHE_TAGS.regions,
+      SOROT_CACHE_TAGS.agencies,
+    ],
+  }
+);
+
+export async function fetchPublicProjectsFromSupabase(): Promise<FetchPublicProjectsOutcome> {
+  try {
+    return await fetchPublicProjectsCached();
+  } catch (err) {
     return {
       ok: false,
       errorMessage:
-        "Tidak dapat terhubung ke layanan database saat ini. Periksa konfigurasi koneksi lalu coba muat ulang halaman.",
+        err instanceof Error
+          ? err.message
+          : "Tidak dapat terhubung ke layanan database saat ini. Periksa konfigurasi koneksi lalu coba muat ulang halaman.",
     };
   }
 }
