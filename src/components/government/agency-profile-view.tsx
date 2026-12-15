@@ -21,7 +21,6 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { GovernmentActionMenu } from "@/components/government/government-action-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AgencyStatusBadge } from "@/components/shared/status-badge";
@@ -178,18 +177,20 @@ export function AgencyProfileView() {
           )}
 
           {agency.verificationDocument && isLiveSupabase && (
-            <GovernmentActionMenu
-              triggerLabel="Aksi dokumen instansi"
-              items={[
-                {
-                  id: "open-sk",
-                  label: isOpeningSk ? "Membuka SK..." : "Lihat Dokumen SK",
-                  icon: FileText,
-                  disabled: isOpeningSk,
-                  onSelect: () => void handleOpenSk(),
-                },
-              ]}
-            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isOpeningSk}
+              onClick={() => void handleOpenSk()}
+            >
+              {isOpeningSk ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+              ) : (
+                <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+              )}
+              <span>{isOpeningSk ? "Membuka SK..." : "Lihat Dokumen SK"}</span>
+            </Button>
           )}
         </div>
       </div>
