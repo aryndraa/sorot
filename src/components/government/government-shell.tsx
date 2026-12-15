@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertTriangle, ArrowUpRight, ChevronRight, Database, Menu, RefreshCw } from "lucide-react";
+import { AlertTriangle, ChevronRight, Database, Menu, RefreshCw } from "lucide-react";
 import { GovernmentSidebar } from "@/components/government/government-sidebar";
 import { GovernmentToastViewport } from "@/components/government/government-toast";
 import { notifyGovernment } from "@/services/government/government-toast";
@@ -182,14 +182,6 @@ export function GovernmentShell({ children }: { children: React.ReactNode }) {
                   ? "Petugas Instansi"
                   : "Mode Lokal"}
             </span>
-
-            <Link
-              href="/"
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary"
-            >
-              <span>Website Publik</span>
-              <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            </Link>
           </div>
         </header>
 

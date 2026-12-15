@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   Building2,
@@ -11,6 +12,7 @@ import {
   FileText,
   Globe,
   Loader2,
+  LogOut,
   Mail,
   MapPin,
   Pencil,
@@ -23,12 +25,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { GovernmentSelect } from "@/components/government/government-select";
 import { AgencyStatusBadge } from "@/components/shared/status-badge";
 import { formatCurrencyCompact } from "@/lib/helpers/format-currency";
 import { formatDateId } from "@/lib/helpers/format-date";
 import { resetGovernmentDemoData } from "@/services/government/government-demo.service";
 import {
   getGovernmentAgencySkSignedUrl,
+  signOutGovernmentSession,
   updateGovernmentAgencyProfileAsync,
 } from "@/services/government/government.service";
 import { notifyGovernment } from "@/services/government/government-toast";
@@ -38,10 +42,13 @@ import {
 } from "@/services/government/use-government-demo";
 
 export function AgencyProfileView() {
+  const router = useRouter();
   const { store, isLiveSupabase } = useGovernmentData();
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isOpeningSk, setIsOpeningSk] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -273,17 +280,19 @@ export function AgencyProfileView() {
                 <label className="mb-1.5 block text-xs font-bold text-foreground">
                   Tingkat Instansi
                 </label>
-                <select
+                <GovernmentSelect
                   value={agencyLevel}
-                  onChange={(e) =>
-                    setAgencyLevel(e.target.value as "provinsi" | "kabupaten" | "kota")
+                  onChange={(value) =>
+                    setAgencyLevel(value as "provinsi" | "kabupaten" | "kota")
                   }
-                  className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"
-                >
-                  <option value="provinsi">Provinsi</option>
-                  <option value="kabupaten">Kabupaten</option>
-                  <option value="kota">Kota</option>
-                </select>
+                  ariaLabel="Tingkat Instansi"
+                  className="w-full"
+                  options={[
+                    { value: "provinsi", label: "Provinsi" },
+                    { value: "kabupaten", label: "Kabupaten" },
+                    { value: "kota", label: "Kota" },
+                  ]}
+                />
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-bold text-foreground">
@@ -472,6 +481,56 @@ export function AgencyProfileView() {
           </Button>
         </section>
       )}
+
+      {/* Aksi Akun (Logout) */}
+      <section
+        aria-label="Aksi akun"
+        className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6"
+      >
+        <div className="space-y-1">
+          <h2 className="text-base font-bold text-foreground">Aksi Akun</h2>
+          <p className="text-xs font-medium text-zinc-600">
+            Keluar dari sesi Panel Instansi pada perangkat ini.
+          </p>
+          {logoutError && (
+            <p role="alert" className="pt-1 text-xs font-medium text-primary">
+              {logoutError}
+            </p>
+          )}
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="default"
+          disabled={isSigningOut}
+          onClick={async () => {
+            setLogoutError(null);
+            setIsSigningOut(true);
+            try {
+              await signOutGovernmentSession();
+              router.push("/login");
+              router.refresh();
+            } catch {
+              setLogoutError("Gagal keluar dari sesi. Silakan coba lagi.");
+              setIsSigningOut(false);
+            }
+          }}
+          className="shrink-0 self-start text-primary hover:border-primary/40 hover:bg-red-50 hover:text-primary sm:self-auto"
+        >
+          {isSigningOut ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <span>Keluar...</span>
+            </>
+          ) : (
+            <>
+              <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Keluar</span>
+            </>
+          )}
+        </Button>
+      </section>
     </div>
   );
 }

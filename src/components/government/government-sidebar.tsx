@@ -1,16 +1,15 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
+  ArrowUpRight,
   Building2,
   CalendarClock,
   Database,
   FolderKanban,
   LayoutDashboard,
   Loader2,
-  LogOut,
   MessageSquareText,
   RotateCcw,
   ShieldAlert,
@@ -22,7 +21,6 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AgencyStatusBadge } from "@/components/shared/status-badge";
 import { resetGovernmentDemoData } from "@/services/government/government-demo.service";
-import { signOutGovernmentSession } from "@/services/government/government.service";
 import { notifyGovernment } from "@/services/government/government-toast";
 import { useGovernmentData } from "@/services/government/use-government-demo";
 
@@ -43,7 +41,6 @@ export function GovernmentSidebar({
   onCloseMobile,
 }: GovernmentSidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const {
     store,
     isLoading,
@@ -51,7 +48,6 @@ export function GovernmentSidebar({
     isRefreshing,
     activateDemoSession,
   } = useGovernmentData();
-  const [isSigningOut, setIsSigningOut] = useState(false);
 
   const pendingReportsCount = store
     ? store.reports.filter(
@@ -125,18 +121,6 @@ export function GovernmentSidebar({
             description: "Periksa koneksi internet atau konfigurasi Supabase.",
           }
     );
-  };
-
-  const handleSignOut = async () => {
-    setIsSigningOut(true);
-    try {
-      await signOutGovernmentSession();
-      onCloseMobile();
-      router.push("/login");
-      router.refresh();
-    } finally {
-      setIsSigningOut(false);
-    }
   };
 
   const sidebarContent = (
@@ -236,20 +220,14 @@ export function GovernmentSidebar({
         {isLoading ? (
           <Skeleton className="h-8 w-full rounded-full" />
         ) : isLiveSupabase ? (
-          <Button
-            type="button"
-            size="sm"
-            disabled={isSigningOut}
-            onClick={() => void handleSignOut()}
-            className="h-8 w-full justify-center rounded-full px-3 text-xs font-semibold"
+          <Link
+            href="/"
+            onClick={onCloseMobile}
+            className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium text-zinc-700 transition-colors duration-150 hover:bg-secondary hover:text-foreground"
           >
-            {isSigningOut ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
-            ) : (
-              <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
-            )}
-            <span>{isSigningOut ? "Keluar..." : "Keluar Akun"}</span>
-          </Button>
+            <span>Kembali ke Website Publik</span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-zinc-500" strokeWidth={1.75} aria-hidden="true" />
+          </Link>
         ) : (
           <div className="rounded-2xl border border-border bg-secondary/50 p-3">
             <p className="text-xs font-medium leading-relaxed text-zinc-700">
