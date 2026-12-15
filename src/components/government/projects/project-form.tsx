@@ -25,6 +25,8 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { GovernmentDatePicker } from "@/components/government/government-date-picker";
+import { GovernmentSelect } from "@/components/government/government-select";
 import { useGovernmentData } from "@/services/government/use-government-demo";
 import {
   BALI_REGIONS,
@@ -204,6 +206,10 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
   });
 
   const watchedRegion = useWatch({ control, name: "region" }) ?? BALI_REGIONS[0];
+  const watchedCategory = useWatch({ control, name: "category" }) ?? PROJECT_CATEGORIES[0];
+  const watchedStatus = useWatch({ control, name: "status" }) ?? "ongoing";
+  const watchedStartDate = useWatch({ control, name: "startDate" }) ?? "";
+  const watchedEndDate = useWatch({ control, name: "endDate" }) ?? "";
   const watchedAddress = useWatch({ control, name: "addressOrArea" }) ?? "";
   const watchedLat = Number(useWatch({ control, name: "latitude" }) ?? -8.65);
   const watchedLng = Number(useWatch({ control, name: "longitude" }) ?? 115.2167);
@@ -522,17 +528,16 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
             <label htmlFor="category" className="mb-1.5 block text-xs font-bold text-foreground">
               Kategori Pembangunan
             </label>
-            <select
-              id="category"
-              {...register("category")}
-              className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              {categoryOptions.map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </select>
+            <GovernmentSelect
+              value={watchedCategory}
+              onChange={(value) => setValue("category", value, { shouldValidate: true })}
+              ariaLabel="Kategori Pembangunan"
+              className="w-full"
+              options={categoryOptions.map((category) => ({
+                value: category,
+                label: category,
+              }))}
+            />
             {errors.category && (
               <p className="mt-1 text-xs font-medium text-primary">{errors.category.message}</p>
             )}
@@ -556,17 +561,16 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
             <label htmlFor="region" className="mb-1.5 block text-xs font-bold text-foreground">
               Wilayah Kabupaten/Kota Bali
             </label>
-            <select
-              id="region"
-              {...register("region")}
-              className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              {regionOptions.map((region) => (
-                <option key={region} value={region}>
-                  {region}
-                </option>
-              ))}
-            </select>
+            <GovernmentSelect
+              value={watchedRegion}
+              onChange={(value) => setValue("region", value, { shouldValidate: true })}
+              ariaLabel="Wilayah Kabupaten/Kota Bali"
+              className="w-full"
+              options={regionOptions.map((region) => ({
+                value: region,
+                label: region,
+              }))}
+            />
             {errors.region && (
               <p className="mt-1 text-xs font-medium text-primary">{errors.region.message}</p>
             )}
@@ -744,7 +748,15 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
             <label htmlFor="startDate" className="mb-1.5 block text-xs font-bold text-foreground">
               Tanggal Mulai Kontrak
             </label>
-            <Input id="startDate" type="date" {...register("startDate")} />
+            <GovernmentDatePicker
+              id="startDate"
+              value={watchedStartDate}
+              onChange={(nextDate) =>
+                setValue("startDate", nextDate, { shouldValidate: true })
+              }
+              placeholder="Pilih tanggal mulai kontrak..."
+              hasError={Boolean(errors.startDate)}
+            />
             {errors.startDate && (
               <p className="mt-1 text-xs font-medium text-primary">{errors.startDate.message}</p>
             )}
@@ -754,7 +766,15 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
             <label htmlFor="endDate" className="mb-1.5 block text-xs font-bold text-foreground">
               Target Tanggal Selesai
             </label>
-            <Input id="endDate" type="date" {...register("endDate")} />
+            <GovernmentDatePicker
+              id="endDate"
+              value={watchedEndDate}
+              onChange={(nextDate) =>
+                setValue("endDate", nextDate, { shouldValidate: true })
+              }
+              placeholder="Pilih target tanggal selesai..."
+              hasError={Boolean(errors.endDate)}
+            />
             {errors.endDate && (
               <p className="mt-1 text-xs font-medium text-primary">{errors.endDate.message}</p>
             )}
@@ -835,17 +855,22 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
             <label htmlFor="status" className="mb-1.5 block text-xs font-bold text-foreground">
               Status Pelaksanaan
             </label>
-            <select
-              id="status"
-              {...register("status")}
-              className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              {(Object.keys(PROJECT_STATUS_LABELS) as ProjectStatus[]).map((statusKey) => (
-                <option key={statusKey} value={statusKey}>
-                  {PROJECT_STATUS_LABELS[statusKey]}
-                </option>
-              ))}
-            </select>
+            <GovernmentSelect
+              value={watchedStatus}
+              onChange={(value) => {
+                const nextStatus = value as ProjectStatus;
+                setValue("status", nextStatus, { shouldValidate: true });
+                setValue("isPlanned", nextStatus === "planned");
+              }}
+              ariaLabel="Status Pelaksanaan"
+              className="w-full"
+              options={(Object.keys(PROJECT_STATUS_LABELS) as ProjectStatus[]).map(
+                (statusKey) => ({
+                  value: statusKey,
+                  label: PROJECT_STATUS_LABELS[statusKey],
+                })
+              )}
+            />
             <p className="mt-1 text-[11px] font-medium text-zinc-500">
               Memilih status &quot;Direncanakan&quot; otomatis menandai proyek sebagai Rencana Proyek (Pra-Konstruksi).
             </p>
@@ -880,20 +905,18 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
               <label htmlFor="docType" className="mb-1 block text-xs font-bold text-foreground">
                 Jenis Dokumen
               </label>
-              <select
-                id="docType"
+              <GovernmentSelect
                 value={docType}
-                onChange={(event) =>
-                  setDocType(event.target.value as GovernmentProjectDocument["docType"])
+                onChange={(value) =>
+                  setDocType(value as GovernmentProjectDocument["docType"])
                 }
-                className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              >
-                {DOC_TYPES.map((typeOption) => (
-                  <option key={typeOption} value={typeOption}>
-                    {typeOption}
-                  </option>
-                ))}
-              </select>
+                ariaLabel="Jenis Dokumen"
+                className="w-full"
+                options={DOC_TYPES.map((typeOption) => ({
+                  value: typeOption,
+                  label: typeOption,
+                }))}
+              />
             </div>
 
             <div className="sm:col-span-2">
