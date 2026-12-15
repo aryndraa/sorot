@@ -163,12 +163,12 @@ export function AdminRegionsView({ regions }: { regions: AdminRegionItem[] }) {
                   <th className="px-4 py-3 text-left">Tingkat</th>
                   <th className="px-4 py-3 text-left">Induk</th>
                   <th className="px-4 py-3 text-left">Proyek</th>
-                  <th className="px-4 py-3 text-left">Aksi</th>
+                  <th className="px-4 py-3 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {paginatedRegions.map((r) => (
-                  <tr key={r.id} className="transition-colors hover:bg-secondary/40">
+                  <tr key={r.id} className="align-middle transition-colors hover:bg-secondary/40">
                     <td className="px-4 py-3 font-medium tabular-nums text-zinc-600">{r.code}</td>
                     <td className="px-4 py-3 font-bold text-foreground">{r.name}</td>
                     <td className="px-4 py-3 text-xs font-medium text-zinc-700">
@@ -180,8 +180,8 @@ export function AdminRegionsView({ regions }: { regions: AdminRegionItem[] }) {
                     <td className="px-4 py-3 text-xs font-bold tabular-nums text-foreground">
                       {r.projectCount}
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex justify-end">
+                    <td className="px-4 py-3 text-center whitespace-nowrap">
+                      <div className="inline-flex justify-center">
                         <AdminActionMenu
                           triggerLabel={`Aksi wilayah ${r.name}`}
                           isBusy={isPending}

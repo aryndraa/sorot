@@ -254,12 +254,12 @@ export function ReportsModerationView({
                         <th className="px-4 py-3 text-left">Prioritas</th>
                         <th className="px-4 py-3 text-left">Moderasi Admin</th>
                         <th className="px-4 py-3 text-left">Status Instansi</th>
-                        <th className="px-4 py-3 text-left">Aksi</th>
+                        <th className="px-4 py-3 text-center">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
                       {paginatedReports.map((report) => (
-                        <tr key={report.id} className="transition-colors hover:bg-secondary/40">
+                        <tr key={report.id} className="align-middle transition-colors hover:bg-secondary/40">
                           <td className="px-4 py-3.5">
                             <p className="font-bold text-foreground">{report.title}</p>
                             <p className="mt-0.5 text-xs font-medium text-zinc-600">
@@ -281,10 +281,10 @@ export function ReportsModerationView({
                           <td className="px-4 py-3.5">
                             <ReportStatusBadge status={report.status} />
                           </td>
-                          <td className="px-4 py-3.5 text-right">
+                          <td className="px-4 py-3.5 text-center whitespace-nowrap">
                             <Link
                               href={`/admin/reports/${report.id}`}
-                              className={buttonVariants({ variant: "outline", size: "sm" })}
+                              className={buttonVariants({ variant: "dark", size: "sm" })}
                             >
                               <span>Tinjau</span>
                               <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />

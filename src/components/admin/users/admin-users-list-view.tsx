@@ -123,12 +123,12 @@ export function AdminUsersListView({
                     <th className="px-4 py-3 text-left">Peran & Instansi</th>
                     <th className="px-4 py-3 text-left">Kontribusi</th>
                     <th className="px-4 py-3 text-left">Status</th>
-                    <th className="px-4 py-3 text-left">Aksi</th>
+                    <th className="px-4 py-3 text-center">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {paginated.map((u) => (
-                    <tr key={u.id} className="transition-colors hover:bg-secondary/40">
+                    <tr key={u.id} className="align-middle transition-colors hover:bg-secondary/40">
                       <td className="px-4 py-3.5">
                         <p className="font-bold text-foreground">{u.fullName}</p>
                         <p className="text-xs font-medium text-zinc-600">{u.email}</p>
@@ -153,10 +153,10 @@ export function AdminUsersListView({
                           {u.status === "active" ? "Aktif" : "Ditangguhkan"}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-right">
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap">
                         <Link
                           href={`/admin/users/${u.id}`}
-                          className={buttonVariants({ variant: "outline", size: "sm" })}
+                          className={buttonVariants({ variant: "dark", size: "sm" })}
                         >
                           <span>Kelola</span>
                           <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />

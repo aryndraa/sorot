@@ -2,8 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ExternalLink, FolderKanban, Info } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { ArrowRight, ExternalLink, Eye, FolderKanban, Info } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { AdminActionMenu } from "@/components/admin/admin-action-menu";
 import { AdminFilterBar } from "@/components/admin/admin-filter-bar";
@@ -169,32 +168,29 @@ export function AdminProjectsListView({
                         </p>
                       </td>
                       <td className="px-4 py-3.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-col items-start gap-1.5">
                           <ProjectStatusBadge status={p.status} />
                           <RiskLevelBadge riskLevel={p.riskLevel} />
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <div className="inline-flex items-center justify-end gap-2">
-                          <Link
-                            href={`/admin/projects/${p.id}`}
-                            className={buttonVariants({ variant: "outline", size: "sm" })}
-                          >
-                            <span>Detail</span>
-                            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          </Link>
-                          <AdminActionMenu
-                            triggerLabel={`Aksi lainnya untuk ${p.name}`}
-                            items={[
-                              {
-                                id: "public-view",
-                                label: "Buka Halaman Publik",
-                                icon: ExternalLink,
-                                href: `/projects/${p.code}`,
-                              },
-                            ]}
-                          />
-                        </div>
+                      <td className="px-4 py-3.5 text-left">
+                        <AdminActionMenu
+                          triggerLabel={`Aksi untuk ${p.name}`}
+                          items={[
+                            {
+                              id: "detail",
+                              label: "Lihat Detail",
+                              icon: Eye,
+                              href: `/admin/projects/${p.id}`,
+                            },
+                            {
+                              id: "public-view",
+                              label: "Buka Halaman Publik",
+                              icon: ExternalLink,
+                              href: `/projects/${p.code}`,
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -212,7 +208,7 @@ export function AdminProjectsListView({
                   <p className="mt-0.5 text-xs font-medium text-zinc-600">
                     {p.agencyName} · {p.regionName}
                   </p>
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  <div className="mt-2.5 flex flex-col items-start gap-1.5">
                     <ProjectStatusBadge status={p.status} />
                     <RiskLevelBadge riskLevel={p.riskLevel} />
                   </div>
