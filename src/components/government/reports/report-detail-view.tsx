@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertTriangle,
@@ -31,6 +31,7 @@ import {
   reportActionSchema,
   type ReportActionValues,
 } from "@/lib/validations/report.schema";
+import { GovernmentSelect } from "@/components/government/government-select";
 import { PRIORITY_LABELS } from "@/services/government/government-demo.service";
 import { updateGovernmentReportStatusAsync } from "@/services/government/government.service";
 import { notifyGovernment } from "@/services/government/government-toast";
@@ -67,11 +68,14 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const allowedNextStatuses = ALLOWED_NEXT_STATUSES[report.status] ?? [];
+  const isVerificationStage = report.status === "received";
   const isFinalStatus = allowedNextStatuses.length === 0;
   const nextRecommendedStatus: ReportStatus = allowedNextStatuses[0] ?? report.status;
 
   const {
     register,
+    control,
+    setValue,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
@@ -84,11 +88,22 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
     },
   });
 
+  const watchedStatus = useWatch({ control, name: "status" }) ?? nextRecommendedStatus;
+  const watchedPriority = useWatch({ control, name: "priority" }) ?? report.priority;
+
   const onSubmit = async (values: ReportActionValues) => {
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    if (isFinalStatus || !allowedNextStatuses.includes(values.status)) {
+    const effectiveValues: ReportActionValues = isVerificationStage
+      ? values
+      : {
+          ...values,
+          status: nextRecommendedStatus,
+          priority: report.priority,
+        };
+
+    if (isFinalStatus || !allowedNextStatuses.includes(effectiveValues.status)) {
       const message = "Perubahan status harus mengikuti alur verifikasi secara berurutan.";
       setErrorMessage(message);
       notifyGovernment({
@@ -99,7 +114,7 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
       return;
     }
 
-    const result = await updateGovernmentReportStatusAsync(report.id, values);
+    const result = await updateGovernmentReportStatusAsync(report.id, effectiveValues);
     if (result.error || !result.data) {
       const message = result.error ?? "Gagal menyimpan tindak lanjut laporan.";
       setErrorMessage(message);
@@ -113,17 +128,17 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
 
     await refreshGovernmentStore();
     setSuccessMessage(
-      `Status laporan diperbarui menjadi "${REPORT_STATUS_LABELS[values.status]}" dan dicatat di timeline tindak lanjut.`
+      `Status laporan diperbarui menjadi "${REPORT_STATUS_LABELS[effectiveValues.status]}" dan dicatat di timeline tindak lanjut.`
     );
     notifyGovernment({
       type: "success",
       title: "Tindak lanjut laporan disimpan",
-      description: `Status diperbarui ke "${REPORT_STATUS_LABELS[values.status]}" (Prioritas ${PRIORITY_LABELS[values.priority]}).`,
+      description: `Status diperbarui ke "${REPORT_STATUS_LABELS[effectiveValues.status]}" (Prioritas ${PRIORITY_LABELS[effectiveValues.priority]}).`,
     });
-    const nextAllowed = ALLOWED_NEXT_STATUSES[values.status] ?? [];
+    const nextAllowed = ALLOWED_NEXT_STATUSES[effectiveValues.status] ?? [];
     reset({
-      status: nextAllowed[0] ?? values.status,
-      priority: values.priority,
+      status: nextAllowed[0] ?? effectiveValues.status,
+      priority: effectiveValues.priority,
       notes: "",
     });
   };
@@ -169,45 +184,55 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
           </span>
           ) dan tidak dapat diubah lagi.
         </div>
+      ) : isVerificationStage ? (
+        <>
+          <div>
+            <label htmlFor="status" className="mb-1.5 block text-xs font-bold text-foreground">
+              Status Penanganan Berikutnya
+            </label>
+            <GovernmentSelect
+              value={watchedStatus}
+              onChange={(value) =>
+                setValue("status", value as ReportStatus, { shouldValidate: true })
+              }
+              ariaLabel="Status Penanganan Berikutnya"
+              className="w-full"
+              options={allowedNextStatuses.map((statusKey) => ({
+                value: statusKey,
+                label: REPORT_STATUS_LABELS[statusKey],
+              }))}
+            />
+            <p className="mt-1 text-[11px] font-medium text-zinc-500">
+              Pilih hasil verifikasi laporan sebelum dilanjutkan ke tahap penanganan.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="priority" className="mb-1.5 block text-xs font-bold text-foreground">
+              Tingkat Prioritas
+            </label>
+            <GovernmentSelect
+              value={watchedPriority}
+              onChange={(value) =>
+                setValue("priority", value as ReportPriority, { shouldValidate: true })
+              }
+              ariaLabel="Tingkat Prioritas"
+              className="w-full"
+              options={(Object.keys(PRIORITY_LABELS) as ReportPriority[]).map((priorityKey) => ({
+                value: priorityKey,
+                label: PRIORITY_LABELS[priorityKey],
+              }))}
+            />
+          </div>
+        </>
       ) : (
-        <div>
-          <label htmlFor="status" className="mb-1.5 block text-xs font-bold text-foreground">
-            Status Penanganan Berikutnya
-          </label>
-          <select
-            id="status"
-            {...register("status")}
-            className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-          >
-            {allowedNextStatuses.map((statusKey) => (
-              <option key={statusKey} value={statusKey}>
-                {REPORT_STATUS_LABELS[statusKey]}
-              </option>
-            ))}
-          </select>
-          <p className="mt-1 text-[11px] font-medium text-zinc-500">
-            Status hanya dapat dilanjutkan ke tahap berikutnya secara berurutan.
-          </p>
+        <div className="rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5 text-xs font-medium text-zinc-700">
+          Tahap berikutnya:{" "}
+          <span className="font-bold text-foreground">
+            {REPORT_STATUS_LABELS[nextRecommendedStatus]}
+          </span>
         </div>
       )}
-
-      <div>
-        <label htmlFor="priority" className="mb-1.5 block text-xs font-bold text-foreground">
-          Tingkat Prioritas
-        </label>
-        <select
-          id="priority"
-          disabled={isFinalStatus}
-          {...register("priority")}
-          className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {(Object.keys(PRIORITY_LABELS) as ReportPriority[]).map((priorityKey) => (
-            <option key={priorityKey} value={priorityKey}>
-              {PRIORITY_LABELS[priorityKey]}
-            </option>
-          ))}
-        </select>
-      </div>
 
       <div>
         <label htmlFor="notes" className="mb-1.5 block text-xs font-bold text-foreground">

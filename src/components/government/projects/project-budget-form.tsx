@@ -23,6 +23,7 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { GovernmentSelect } from "@/components/government/government-select";
 import {
   formatCurrencyFull,
   formatPercentage,
@@ -100,6 +101,8 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
 
   const {
     register: registerExp,
+    control: controlExp,
+    setValue: setValueExp,
     handleSubmit: handleSubmitExp,
     reset: resetExp,
     formState: { errors: expErrors, isSubmitting: isSubmittingExp },
@@ -117,6 +120,10 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
     },
   });
 
+  const watchedExpCategoryId =
+    useWatch({ control: controlExp, name: "categoryId" }) ??
+    categories[0]?.id ??
+    "cat-main";
   const watchedCeiling = Number(useWatch({ control, name: "budgetCeiling" })) || 0;
   const watchedRealization = Number(useWatch({ control, name: "realization" })) || 0;
   const absorptionRate =
@@ -729,16 +736,18 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
                 <label className="mb-1 block text-xs font-bold text-foreground">
                   Pos Kategori Anggaran
                 </label>
-                <select
-                  {...registerExp("categoryId")}
-                  className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-                >
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
+                <GovernmentSelect
+                  value={watchedExpCategoryId}
+                  onChange={(value) =>
+                    setValueExp("categoryId", value, { shouldValidate: true })
+                  }
+                  ariaLabel="Pos Kategori Anggaran"
+                  className="w-full"
+                  options={categories.map((cat) => ({
+                    value: cat.id,
+                    label: cat.name,
+                  }))}
+                />
               </div>
 
               <div>
@@ -869,17 +878,16 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
                 <label className="mb-1 block text-xs font-bold text-foreground">
                   Jenis Dokumen
                 </label>
-                <select
+                <GovernmentSelect
                   value={bDocType}
-                  onChange={(event) => setBDocType(event.target.value)}
-                  className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-                >
-                  {BUDGET_DOC_TYPES.map((typeOption) => (
-                    <option key={typeOption} value={typeOption}>
-                      {typeOption}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setBDocType}
+                  ariaLabel="Jenis Dokumen"
+                  className="w-full"
+                  options={BUDGET_DOC_TYPES.map((typeOption) => ({
+                    value: typeOption,
+                    label: typeOption,
+                  }))}
+                />
               </div>
 
               <div className="sm:col-span-2">

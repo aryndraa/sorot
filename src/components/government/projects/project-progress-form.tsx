@@ -20,6 +20,7 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { GovernmentSelect } from "@/components/government/government-select";
 import { ProgressComparison } from "@/components/shared/progress-comparison";
 import { calculateProjectRisk } from "@/lib/helpers/project-risk";
 import { formatDateId } from "@/lib/helpers/format-date";
@@ -52,6 +53,7 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
     register,
     handleSubmit,
     control,
+    setValue,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<ProgressFormInput, unknown, ProjectProgressValues>({
@@ -66,6 +68,7 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
   });
 
   const watchedProgress = Number(useWatch({ control, name: "progress" }));
+  const watchedStageLabel = useWatch({ control, name: "stageLabel" }) ?? "Pelaksanaan";
   const isLowerThanCurrent =
     !Number.isNaN(watchedProgress) && watchedProgress < project.progress;
 
@@ -305,15 +308,23 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
               >
                 Fase Pelaksanaan
               </label>
-              <select
-                id="stageLabel"
-                {...register("stageLabel")}
-                className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              >
-                <option value="Perencanaan">Perencanaan</option>
-                <option value="Pelaksanaan">Pelaksanaan</option>
-                <option value="Penyelesaian">Penyelesaian</option>
-              </select>
+              <GovernmentSelect
+                value={watchedStageLabel}
+                onChange={(value) =>
+                  setValue(
+                    "stageLabel",
+                    value as "Perencanaan" | "Pelaksanaan" | "Penyelesaian",
+                    { shouldValidate: true }
+                  )
+                }
+                ariaLabel="Fase Pelaksanaan"
+                className="w-full"
+                options={[
+                  { value: "Perencanaan", label: "Perencanaan" },
+                  { value: "Pelaksanaan", label: "Pelaksanaan" },
+                  { value: "Penyelesaian", label: "Penyelesaian" },
+                ]}
+              />
             </div>
           </div>
 
