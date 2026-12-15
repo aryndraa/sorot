@@ -1797,6 +1797,22 @@ export async function updateGovernmentReportStatusAsync(
     };
   }
 
+  const allowedTransitions: Record<string, string[]> = {
+    received: ["verified", "rejected"],
+    verified: ["in_progress", "rejected"],
+    in_progress: ["resolved"],
+    resolved: [],
+    rejected: [],
+  };
+  const allowedNext = allowedTransitions[existing.status] ?? [];
+  if (!allowedNext.includes(values.status)) {
+    return {
+      data: null,
+      error: "Perubahan status harus mengikuti alur verifikasi secara berurutan.",
+      isLiveSupabase: true,
+    };
+  }
+
   const { error: updateErr } = await ctx.supabase
     .from("reports")
     .update({

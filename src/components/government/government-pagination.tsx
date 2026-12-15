@@ -1,7 +1,9 @@
 "use client";
 
+import * as React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 interface GovernmentPaginationProps {
@@ -21,19 +23,28 @@ export function GovernmentPagination({
   itemLabel = "data",
   onPageChange,
 }: GovernmentPaginationProps) {
+  const [draftPageInput, setDraftPageInput] = React.useState<string | null>(null);
+
   if (totalItems === 0 || totalPages <= 1) {
     return null;
   }
 
   const startItem = (currentPage - 1) * pageSize + 1;
   const endItem = Math.min(currentPage * pageSize, totalItems);
+  const displayedPageInput = draftPageInput ?? String(currentPage);
 
-  const visiblePages: number[] = [];
-  const startPage = Math.max(1, currentPage - 2);
-  const endPage = Math.min(totalPages, startPage + 4);
-  for (let p = Math.max(1, endPage - 4); p <= endPage; p += 1) {
-    visiblePages.push(p);
-  }
+  const commitPageInput = () => {
+    if (draftPageInput === null) return;
+    const parsed = Number.parseInt(draftPageInput.trim(), 10);
+    setDraftPageInput(null);
+    if (!Number.isFinite(parsed) || parsed < 1) {
+      return;
+    }
+    const clamped = Math.min(Math.max(1, parsed), totalPages);
+    if (clamped !== currentPage) {
+      onPageChange(clamped);
+    }
+  };
 
   return (
     <div className="flex flex-col items-center justify-between gap-3 border-t border-border pt-4 text-xs sm:flex-row">
@@ -43,38 +54,71 @@ export function GovernmentPagination({
         <span className="font-semibold text-foreground">{totalItems}</span> {itemLabel}
       </p>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
         <Button
           type="button"
           variant="outline"
           size="sm"
           disabled={currentPage <= 1}
-          onClick={() => onPageChange(currentPage - 1)}
+          onClick={() => {
+            setDraftPageInput(null);
+            onPageChange(currentPage - 1);
+          }}
           aria-label="Halaman sebelumnya"
-          className="h-8 px-2.5"
+          className="h-8 px-3"
         >
           <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
-          <span className="hidden sm:inline">Sebelumnya</span>
+          <span>Back</span>
         </Button>
 
-        <div className="flex items-center gap-1">
-          {visiblePages.map((pageNum) => (
-            <button
-              key={pageNum}
-              type="button"
-              onClick={() => onPageChange(pageNum)}
-              aria-current={pageNum === currentPage ? "page" : undefined}
-              className={cn(
-                "inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-xs font-semibold tabular-nums transition-colors",
-                pageNum === currentPage
-                  ? "bg-foreground text-background"
-                  : "border border-border bg-card text-foreground hover:bg-secondary"
-              )}
-            >
-              {pageNum}
-            </button>
-          ))}
-        </div>
+        {/* Active Page Badge */}
+        <span
+          aria-current="page"
+          title="Halaman aktif saat ini"
+          className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-foreground px-2.5 text-xs font-bold text-background tabular-nums"
+        >
+          {currentPage}
+        </span>
+
+        {/* Jump to Page Input */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            commitPageInput();
+          }}
+          className="inline-flex items-center gap-1"
+        >
+          <Input
+            type="number"
+            min={1}
+            max={totalPages}
+            inputMode="numeric"
+            value={displayedPageInput}
+            onChange={(e) => setDraftPageInput(e.target.value)}
+            onBlur={commitPageInput}
+            aria-label="Nomor halaman tujuan"
+            className="h-8 w-14 rounded-full border-border bg-card px-2 text-center font-mono text-xs font-semibold tabular-nums"
+          />
+        </form>
+
+        {/* Last Page Button */}
+        <button
+          type="button"
+          onClick={() => {
+            setDraftPageInput(null);
+            onPageChange(totalPages);
+          }}
+          disabled={currentPage === totalPages}
+          title={`Ke halaman terakhir (${totalPages})`}
+          className={cn(
+            "inline-flex h-8 min-w-8 items-center justify-center rounded-full border border-border bg-card px-2.5 text-xs font-semibold tabular-nums transition-colors",
+            currentPage === totalPages
+              ? "cursor-default opacity-50"
+              : "text-foreground hover:bg-secondary"
+          )}
+        >
+          {totalPages}
+        </button>
 
         <Button
           type="button"
@@ -83,9 +127,9 @@ export function GovernmentPagination({
           disabled={currentPage >= totalPages}
           onClick={() => onPageChange(currentPage + 1)}
           aria-label="Halaman berikutnya"
-          className="h-8 px-2.5"
+          className="h-8 px-3"
         >
-          <span className="hidden sm:inline">Berikutnya</span>
+          <span>Next</span>
           <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} />
         </Button>
       </div>

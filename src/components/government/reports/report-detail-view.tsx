@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  Clock,
   FolderKanban,
   Loader2,
   MapPin,
@@ -53,18 +54,21 @@ const WORKFLOW_STEPS: ReportStatus[] = [
   "resolved",
 ];
 
+const ALLOWED_NEXT_STATUSES: Record<ReportStatus, ReportStatus[]> = {
+  received: ["verified", "rejected"],
+  verified: ["in_progress", "rejected"],
+  in_progress: ["resolved"],
+  resolved: [],
+  rejected: [],
+};
+
 function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const nextRecommendedStatus: ReportStatus =
-    report.status === "received"
-      ? "verified"
-      : report.status === "verified"
-        ? "in_progress"
-        : report.status === "in_progress"
-          ? "resolved"
-          : report.status;
+  const allowedNextStatuses = ALLOWED_NEXT_STATUSES[report.status] ?? [];
+  const isFinalStatus = allowedNextStatuses.length === 0;
+  const nextRecommendedStatus: ReportStatus = allowedNextStatuses[0] ?? report.status;
 
   const {
     register,
@@ -83,6 +87,17 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
   const onSubmit = async (values: ReportActionValues) => {
     setErrorMessage(null);
     setSuccessMessage(null);
+
+    if (isFinalStatus || !allowedNextStatuses.includes(values.status)) {
+      const message = "Perubahan status harus mengikuti alur verifikasi secara berurutan.";
+      setErrorMessage(message);
+      notifyGovernment({
+        type: "error",
+        title: "Transisi status tidak valid",
+        description: message,
+      });
+      return;
+    }
 
     const result = await updateGovernmentReportStatusAsync(report.id, values);
     if (result.error || !result.data) {
@@ -105,8 +120,9 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
       title: "Tindak lanjut laporan disimpan",
       description: `Status diperbarui ke "${REPORT_STATUS_LABELS[values.status]}" (Prioritas ${PRIORITY_LABELS[values.priority]}).`,
     });
+    const nextAllowed = ALLOWED_NEXT_STATUSES[values.status] ?? [];
     reset({
-      status: values.status,
+      status: nextAllowed[0] ?? values.status,
       priority: values.priority,
       notes: "",
     });
@@ -145,22 +161,35 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
         </div>
       )}
 
-      <div>
-        <label htmlFor="status" className="mb-1.5 block text-xs font-bold text-foreground">
-          Status Penanganan Baru
-        </label>
-        <select
-          id="status"
-          {...register("status")}
-          className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-        >
-          {(Object.keys(REPORT_STATUS_LABELS) as ReportStatus[]).map((statusKey) => (
-            <option key={statusKey} value={statusKey}>
-              {REPORT_STATUS_LABELS[statusKey]}
-            </option>
-          ))}
-        </select>
-      </div>
+      {isFinalStatus ? (
+        <div className="rounded-xl border border-border bg-secondary/50 px-3.5 py-3 text-xs font-medium text-zinc-700">
+          Laporan ini sudah berada pada status akhir (
+          <span className="font-bold text-foreground">
+            {REPORT_STATUS_LABELS[report.status]}
+          </span>
+          ) dan tidak dapat diubah lagi.
+        </div>
+      ) : (
+        <div>
+          <label htmlFor="status" className="mb-1.5 block text-xs font-bold text-foreground">
+            Status Penanganan Berikutnya
+          </label>
+          <select
+            id="status"
+            {...register("status")}
+            className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          >
+            {allowedNextStatuses.map((statusKey) => (
+              <option key={statusKey} value={statusKey}>
+                {REPORT_STATUS_LABELS[statusKey]}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-[11px] font-medium text-zinc-500">
+            Status hanya dapat dilanjutkan ke tahap berikutnya secara berurutan.
+          </p>
+        </div>
+      )}
 
       <div>
         <label htmlFor="priority" className="mb-1.5 block text-xs font-bold text-foreground">
@@ -168,8 +197,9 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
         </label>
         <select
           id="priority"
+          disabled={isFinalStatus}
           {...register("priority")}
-          className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {(Object.keys(PRIORITY_LABELS) as ReportPriority[]).map((priorityKey) => (
             <option key={priorityKey} value={priorityKey}>
@@ -186,16 +216,22 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
         <textarea
           id="notes"
           rows={4}
+          disabled={isFinalStatus}
           placeholder="Contoh: Tim pengawas telah meninjau lokasi dan menginstruksikan kontraktor memasang rambu lampu peringatan hari ini..."
           {...register("notes")}
-          className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60"
         />
         {errors.notes && (
           <p className="mt-1 text-xs font-medium text-primary">{errors.notes.message}</p>
         )}
       </div>
 
-      <Button type="submit" variant="dark" disabled={isSubmitting} className="w-full">
+      <Button
+        type="submit"
+        variant="dark"
+        disabled={isSubmitting || isFinalStatus}
+        className="w-full"
+      >
         {isSubmitting ? (
           <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
         ) : (
@@ -256,7 +292,14 @@ export function ReportDetailView({ reportId }: { reportId: string }) {
         </Link>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <ReportStatusBadge status={report.status} />
+          {report.status === "received" ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+              <Clock className="h-3 w-3 shrink-0" strokeWidth={2} />
+              Belum Diverifikasi
+            </span>
+          ) : (
+            <ReportStatusBadge status={report.status} />
+          )}
           <span
             className={cn(
               "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",

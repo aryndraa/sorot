@@ -2,8 +2,15 @@
 
 import * as React from "react";
 import L from "leaflet";
-import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { MapContainer, Marker, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
+
+const BALI_MAX_BOUNDS: L.LatLngBoundsExpression = [
+  [-8.95, 114.35],
+  [-8.0, 115.8],
+];
+
+const BALI_DEFAULT_CENTER = { lat: -8.65, lng: 115.2167 };
 
 const PIN_ICON = L.divIcon({
   className: "sorot-gov-map-pin",
@@ -12,11 +19,18 @@ const PIN_ICON = L.divIcon({
   iconAnchor: [10, 10],
 });
 
+function clampToBaliBounds(lat: number, lng: number): [number, number] {
+  const clampedLat = Math.min(Math.max(lat, -8.92), -8.03);
+  const clampedLng = Math.min(Math.max(lng, 114.38), 115.77);
+  return [clampedLat, clampedLng];
+}
+
 function MapViewportSync({ lat, lng }: { lat: number; lng: number }) {
   const map = useMap();
   React.useEffect(() => {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    map.flyTo([lat, lng], Math.max(map.getZoom(), 13), { duration: 0.7 });
+    const target = clampToBaliBounds(lat, lng);
+    map.flyTo(target, Math.max(map.getZoom(), 13), { duration: 0.7 });
   }, [lat, lng, map]);
   return null;
 }
@@ -24,10 +38,8 @@ function MapViewportSync({ lat, lng }: { lat: number; lng: number }) {
 function MapClickHandler({ onSelect }: { onSelect: (lat: number, lng: number) => void }) {
   useMapEvents({
     click(e) {
-      onSelect(
-        Number(e.latlng.lat.toFixed(6)),
-        Number(e.latlng.lng.toFixed(6))
-      );
+      const [clampedLat, clampedLng] = clampToBaliBounds(e.latlng.lat, e.latlng.lng);
+      onSelect(Number(clampedLat.toFixed(6)), Number(clampedLng.toFixed(6)));
     },
   });
   return null;
@@ -44,17 +56,26 @@ export function ProjectLocationMapPicker({
   longitude,
   onChangeCoordinates,
 }: ProjectLocationMapPickerProps) {
-  const safeLat = Number.isFinite(latitude) && latitude !== 0 ? latitude : -8.65;
-  const safeLng = Number.isFinite(longitude) && longitude !== 0 ? longitude : 115.2167;
+  const rawLat =
+    Number.isFinite(latitude) && latitude !== 0 ? latitude : BALI_DEFAULT_CENTER.lat;
+  const rawLng =
+    Number.isFinite(longitude) && longitude !== 0 ? longitude : BALI_DEFAULT_CENTER.lng;
+  const [safeLat, safeLng] = clampToBaliBounds(rawLat, rawLng);
 
   return (
     <div className="h-64 w-full overflow-hidden rounded-2xl border border-border bg-secondary/40">
       <MapContainer
         center={[safeLat, safeLng]}
         zoom={12}
+        minZoom={9}
+        maxZoom={18}
+        maxBounds={BALI_MAX_BOUNDS}
+        maxBoundsViscosity={1.0}
         scrollWheelZoom={true}
-        className="h-full w-full z-0"
+        zoomControl={false}
+        className="z-0 h-full w-full"
       >
+        <ZoomControl position="bottomright" />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -69,9 +90,10 @@ export function ProjectLocationMapPicker({
             dragend(e) {
               const marker = e.target as L.Marker;
               const pos = marker.getLatLng();
+              const [clampedLat, clampedLng] = clampToBaliBounds(pos.lat, pos.lng);
               onChangeCoordinates(
-                Number(pos.lat.toFixed(6)),
-                Number(pos.lng.toFixed(6))
+                Number(clampedLat.toFixed(6)),
+                Number(clampedLng.toFixed(6))
               );
             },
           }}

@@ -1465,6 +1465,17 @@ export function getGovernmentReportById(id: string): GovernmentReport | undefine
   return getGovernmentDemoStore().reports.find((report) => report.id === id);
 }
 
+const ALLOWED_REPORT_TRANSITIONS: Record<
+  GovernmentReport["status"],
+  GovernmentReport["status"][]
+> = {
+  received: ["verified", "rejected"],
+  verified: ["in_progress", "rejected"],
+  in_progress: ["resolved"],
+  resolved: [],
+  rejected: [],
+};
+
 export function updateGovernmentReportStatus(
   id: string,
   values: ReportActionValues
@@ -1474,6 +1485,11 @@ export function updateGovernmentReportStatus(
   if (index === -1) return null;
 
   const existing = store.reports[index];
+  const allowedNext = ALLOWED_REPORT_TRANSITIONS[existing.status] ?? [];
+  if (!allowedNext.includes(values.status)) {
+    return null;
+  }
+
   const now = new Date().toISOString();
 
   const updated: GovernmentReport = {

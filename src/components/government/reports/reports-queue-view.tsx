@@ -27,6 +27,7 @@ import {
   PRIORITY_ORDER,
 } from "@/services/government/government-demo.service";
 import { GovernmentPagination } from "@/components/government/government-pagination";
+import { GovernmentSelect } from "@/components/government/government-select";
 import { useGovernmentDemoStore } from "@/services/government/use-government-demo";
 
 const REPORTS_PAGE_SIZE = 8;
@@ -61,7 +62,7 @@ export function ReportsQueueView() {
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | ReportStatus>("all");
-  const [sortBy, setSortBy] = useState<"priority" | "newest">("priority");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "priority">("newest");
   const [currentPage, setCurrentPage] = useState(1);
 
   const categories = useMemo(() => {
@@ -95,6 +96,10 @@ export function ReportsQueueView() {
         if (sortBy === "priority") {
           const diff = PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
           if (diff !== 0) return diff;
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        }
+        if (sortBy === "oldest") {
+          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
         }
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       });
@@ -187,52 +192,54 @@ export function ReportsQueueView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
+          <GovernmentSelect
             value={categoryFilter}
-            onChange={(event) => {
-              setCategoryFilter(event.target.value);
+            onChange={(value) => {
+              setCategoryFilter(value);
               setCurrentPage(1);
             }}
-            aria-label="Filter kategori laporan"
-            className="h-10 rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-          >
-            <option value="all">Semua Kategori</option>
-            {categories.map((category) => (
-              <option key={category} value={category}>
-                {category}
-              </option>
-            ))}
-          </select>
+            ariaLabel="Filter kategori laporan"
+            options={[
+              { value: "all", label: "Semua Kategori" },
+              ...categories.map((category) => ({
+                value: category,
+                label: category,
+              })),
+            ]}
+          />
 
-          <select
+          <GovernmentSelect
             value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value as "all" | ReportStatus);
+            onChange={(value) => {
+              setStatusFilter(value as "all" | ReportStatus);
               setCurrentPage(1);
             }}
-            aria-label="Filter status laporan"
-            className="h-10 rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-          >
-            <option value="all">Semua Status</option>
-            {(Object.keys(REPORT_STATUS_LABELS) as ReportStatus[]).map((statusKey) => (
-              <option key={statusKey} value={statusKey}>
-                {REPORT_STATUS_LABELS[statusKey]}
-              </option>
-            ))}
-          </select>
+            ariaLabel="Filter status laporan"
+            options={[
+              { value: "all", label: "Semua Status" },
+              ...(Object.keys(REPORT_STATUS_LABELS) as ReportStatus[]).map((statusKey) => ({
+                value: statusKey,
+                label:
+                  statusKey === "received"
+                    ? "Belum Diverifikasi"
+                    : REPORT_STATUS_LABELS[statusKey],
+              })),
+            ]}
+          />
 
-          <select
+          <GovernmentSelect
             value={sortBy}
-            onChange={(event) => {
-              setSortBy(event.target.value as "priority" | "newest");
+            onChange={(value) => {
+              setSortBy(value as "newest" | "oldest" | "priority");
               setCurrentPage(1);
             }}
-            aria-label="Urutkan laporan"
-            className="h-10 rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-          >
-            <option value="priority">Urutan Prioritas</option>
-            <option value="newest">Terbaru Masuk</option>
-          </select>
+            ariaLabel="Urutkan laporan"
+            options={[
+              { value: "newest", label: "Terbaru Masuk" },
+              { value: "oldest", label: "Terlama Masuk" },
+              { value: "priority", label: "Urutan Prioritas" },
+            ]}
+          />
 
           {hasActiveFilters && (
             <Button
@@ -343,7 +350,14 @@ export function ReportsQueueView() {
                     </td>
 
                     <td className="px-4 py-4 align-top">
-                      <ReportStatusBadge status={report.status} />
+                      {report.status === "received" ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-amber-800">
+                          <Clock className="h-3 w-3 shrink-0" strokeWidth={2} />
+                          Belum Diverifikasi
+                        </span>
+                      ) : (
+                        <ReportStatusBadge status={report.status} />
+                      )}
                     </td>
 
                     <td className="px-4 py-4 align-top text-right">

@@ -492,7 +492,7 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
         </div>
 
         {/* Right column: Photo, Contract Metadata & Linked Reports */}
-        <div className="space-y-6 lg:sticky lg:top-20 lg:self-start">
+        <div className="space-y-6">
           <div className="overflow-hidden rounded-2xl border border-border bg-card">
             <div className="aspect-[16/10] w-full bg-secondary">
               {/* eslint-disable-next-line @next/next/no-img-element */}

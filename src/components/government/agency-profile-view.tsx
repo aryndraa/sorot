@@ -437,15 +437,6 @@ export function AgencyProfileView() {
                 <dd className="mt-0.5 font-bold text-foreground">{agency.address}</dd>
               </div>
             </div>
-
-            {agency.description && (
-              <div className="sm:col-span-2 rounded-2xl border border-border bg-secondary/40 p-4">
-                <dt className="text-xs font-bold text-foreground">Deskripsi Tugas Pokok</dt>
-                <dd className="mt-1 text-xs font-medium leading-relaxed text-zinc-700">
-                  {agency.description}
-                </dd>
-              </div>
-            )}
           </dl>
         )}
       </section>

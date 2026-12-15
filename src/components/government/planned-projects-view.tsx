@@ -5,7 +5,6 @@ import Link from "next/link";
 import { CalendarClock, Eye, Pencil, Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { GovernmentActionMenu } from "@/components/government/government-action-menu";
 import { GovernmentPagination } from "@/components/government/government-pagination";
 import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { formatCurrencyFull } from "@/lib/helpers/format-currency";
@@ -118,7 +117,14 @@ export function PlannedProjectsView() {
                     {formatDateId(project.startDate)} — {formatDateId(project.endDate)}
                   </span>
                 </div>
-                <div className="flex items-center justify-end gap-2 pt-2">
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                  <Link
+                    href={`/government/projects/${project.id}/edit`}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>Edit Rencana</span>
+                  </Link>
                   <Link
                     href={`/government/projects/${project.id}`}
                     className={buttonVariants({ variant: "dark", size: "sm" })}
@@ -126,17 +132,6 @@ export function PlannedProjectsView() {
                     <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>Lihat Detail</span>
                   </Link>
-                  <GovernmentActionMenu
-                    triggerLabel={`Aksi lainnya untuk ${project.name}`}
-                    items={[
-                      {
-                        id: "edit-plan",
-                        label: "Edit Rencana",
-                        icon: Pencil,
-                        href: `/government/projects/${project.id}/edit`,
-                      },
-                    ]}
-                  />
                 </div>
               </div>
             </article>

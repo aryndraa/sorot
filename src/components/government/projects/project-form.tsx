@@ -469,8 +469,8 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
         </p>
 
         {/* Cover Image Upload */}
-        <div className="mt-5 flex flex-col gap-4 rounded-xl border border-border bg-secondary/40 p-4 sm:flex-row sm:items-center">
-          <div className="h-24 w-40 shrink-0 overflow-hidden rounded-xl border border-border bg-card">
+        <div className="mt-5 flex flex-col gap-4 rounded-xl border-2 border-dashed border-border bg-secondary/30 p-4 sm:flex-row sm:items-center">
+          <div className="aspect-[16/10] w-44 shrink-0 overflow-hidden rounded-xl border border-border bg-card">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={coverImageUrl}
@@ -485,7 +485,7 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
             </p>
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary">
               <ImagePlus className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span>Unggah Foto Proyek</span>
+              <span>{isUploadingCover ? "Mengunggah..." : "Unggah Foto Proyek"}</span>
               <input
                 type="file"
                 accept="image/*"

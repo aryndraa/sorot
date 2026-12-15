@@ -244,25 +244,21 @@ export function GovernmentSidebar({
       <div className="border-t border-border p-4">
         <div className="rounded-2xl border border-border bg-secondary/50 p-3">
           {isLiveSupabase ? (
-            <>
-              <p className="text-xs font-medium leading-relaxed text-zinc-700">
-                Terhubung langsung ke Supabase PostgreSQL. Seluruh pembaruan tersimpan otomatis.
-              </p>
-              <div className="mt-2.5 flex flex-col gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isRefreshing}
-                  onClick={() => void handleRefresh()}
-                  className="w-full justify-center text-xs"
-                >
-                  <RefreshCw
-                    className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
-                    strokeWidth={1.75}
-                  />
-                  {isRefreshing ? "Menyegarkan..." : "Segarkan Data"}
-                </Button>
+            <div className="flex flex-col gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isRefreshing}
+                onClick={() => void handleRefresh()}
+                className="w-full justify-center text-xs"
+              >
+                <RefreshCw
+                  className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
+                  strokeWidth={1.75}
+                />
+                <span>{isRefreshing ? "Menyegarkan..." : "Segarkan Data"}</span>
+              </Button>
                 <Button
                   type="button"
                   variant="ghost"
@@ -277,9 +273,8 @@ export function GovernmentSidebar({
                     <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
                   )}
                   {isSigningOut ? "Keluar..." : "Keluar Akun"}
-                </Button>
-              </div>
-            </>
+              </Button>
+            </div>
           ) : (
             <>
               <p className="text-xs font-medium leading-relaxed text-zinc-700">

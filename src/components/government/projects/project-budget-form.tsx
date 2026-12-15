@@ -986,7 +986,7 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
       </div>
 
       {/* Sidebar Live Absorption Preview & Revisions */}
-      <aside className="space-y-4">
+      <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
         <div className="rounded-2xl border border-border bg-card p-5">
           <p className="text-xs font-medium text-zinc-600">Simulasi Serapan Anggaran</p>
           <p

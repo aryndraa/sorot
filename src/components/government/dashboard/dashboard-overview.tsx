@@ -1,14 +1,19 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   FolderKanban,
   Plus,
   ShieldAlert,
+  TrendingUp,
+  Wallet,
 } from "lucide-react";
 import {
   Bar,
@@ -21,7 +26,7 @@ import {
   YAxis,
 } from "recharts";
 import { cn } from "@/lib/utils";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   ProjectStatusBadge,
@@ -48,6 +53,76 @@ const PRIORITY_STYLES: Record<ReportPriority, string> = {
   medium: "border-zinc-200 bg-zinc-100 text-zinc-700",
   low: "border-zinc-200 bg-white text-zinc-600",
 };
+
+interface ChartDatum {
+  id: string;
+  code: string;
+  fullCode: string;
+  name: string;
+  progresAktual: number;
+  targetJadwal: number;
+  serapanAnggaran: number;
+}
+
+interface ChartTooltipProps {
+  active?: boolean;
+  payload?: ReadonlyArray<{
+    dataKey?: string | number;
+    value?: number | string;
+    color?: string;
+    payload?: ChartDatum;
+  }>;
+}
+
+function ProjectComparisonTooltip({ active, payload }: ChartTooltipProps) {
+  if (!active || !payload || payload.length === 0) {
+    return null;
+  }
+
+  const project = payload[0]?.payload;
+  if (!project) return null;
+
+  const labels: Record<string, string> = {
+    progresAktual: "Progres Aktual",
+    targetJadwal: "Target Jadwal",
+    serapanAnggaran: "Serapan Anggaran",
+  };
+
+  return (
+    <div className="min-w-[230px] rounded-xl border border-border bg-card p-3.5 text-xs shadow-lg">
+      <p className="font-mono text-[11px] font-semibold text-zinc-500 tabular-nums">
+        {project.fullCode}
+      </p>
+      <p className="mt-0.5 line-clamp-2 font-bold text-foreground">{project.name}</p>
+
+      <div className="mt-2.5 space-y-1.5 border-t border-border pt-2">
+        {payload.map((entry) => {
+          const key = String(entry.dataKey ?? "");
+          return (
+            <div key={key} className="flex items-center justify-between gap-4 tabular-nums">
+              <span className="flex items-center gap-1.5 font-medium text-zinc-600">
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: entry.color ?? "#0D0D0F" }}
+                />
+                {labels[key] ?? key}
+              </span>
+              <span className="font-bold text-foreground">{entry.value}%</span>
+            </div>
+          );
+        })}
+      </div>
+
+      <Link
+        href={`/government/projects/${project.id}`}
+        className="mt-3 inline-flex w-full items-center justify-between rounded-lg bg-foreground px-2.5 py-1.5 text-[11px] font-semibold text-background transition-opacity hover:opacity-90"
+      >
+        <span>Lihat Detail Proyek</span>
+        <ArrowRight className="h-3 w-3" strokeWidth={2} />
+      </Link>
+    </div>
+  );
+}
 
 function DashboardSkeleton() {
   return (
@@ -79,6 +154,19 @@ function DashboardSkeleton() {
 
 export function DashboardOverview() {
   const store = useGovernmentDemoStore();
+  const [chartGroupPage, setChartGroupPage] = useState(0);
+  const [chartGroupSize, setChartGroupSize] = useState(7);
+
+  useEffect(() => {
+    const updateSize = () => {
+      if (window.innerWidth < 640) setChartGroupSize(4);
+      else if (window.innerWidth < 1024) setChartGroupSize(5);
+      else setChartGroupSize(7);
+    };
+    updateSize();
+    window.addEventListener("resize", updateSize);
+    return () => window.removeEventListener("resize", updateSize);
+  }, []);
 
   if (!store) {
     return <DashboardSkeleton />;
@@ -114,15 +202,26 @@ export function DashboardOverview() {
   const inProgressReports = store.reports.filter((r) => r.status === "in_progress").length;
   const resolvedReports = store.reports.filter((r) => r.status === "resolved").length;
 
-  const chartData = projectsWithRisk
+  const chartData: ChartDatum[] = projectsWithRisk
     .filter(({ project }) => !project.isPlanned)
     .map(({ project, risk }) => ({
+      id: project.id,
       code: project.code.replace("BLI-", ""),
+      fullCode: project.code,
       name: project.name,
       progresAktual: project.progress,
       targetJadwal: Math.round(risk.targetProgress),
       serapanAnggaran: Math.round(risk.budgetAbsorptionRate),
     }));
+
+  const totalChartGroups = Math.max(1, Math.ceil(chartData.length / chartGroupSize));
+  const safeChartGroup = Math.min(chartGroupPage, totalChartGroups - 1);
+  const chartStartIdx = safeChartGroup * chartGroupSize;
+  const visibleChartData = chartData.slice(chartStartIdx, chartStartIdx + chartGroupSize);
+  const chartRangeLabel =
+    chartData.length > 0
+      ? `${chartStartIdx + 1}–${Math.min(chartStartIdx + chartGroupSize, chartData.length)} dari ${chartData.length} proyek`
+      : "0 proyek";
 
   const priorityReports = [...store.reports]
     .filter((report) => report.status !== "resolved" && report.status !== "rejected")
@@ -224,9 +323,9 @@ export function DashboardOverview() {
         </div>
       </section>
 
-      {/* Recharts: Progres Aktual vs Target Jadwal & Serapan Anggaran */}
+      {/* Recharts: Progres Aktual vs Target Jadwal & Serapan Anggaran (Grouped Prev/Next) */}
       <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-        <div className="mb-5 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+        <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-lg font-bold text-foreground">
               Progres Aktual vs Target Jadwal &amp; Serapan Anggaran
@@ -235,9 +334,40 @@ export function DashboardOverview() {
               Perbandingan persentase capaian fisik terhadap target jadwal dan serapan pagu proyek aktif.
             </p>
           </div>
-          <span className="text-xs font-medium text-zinc-600 tabular-nums">
-            {chartData.length} proyek aktif/selesai
-          </span>
+
+          {chartData.length > 0 && (
+            <div className="flex items-center gap-2 self-start sm:self-center">
+              <span className="text-xs font-medium text-zinc-600 tabular-nums">
+                {chartRangeLabel}
+              </span>
+              <div className="inline-flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  disabled={safeChartGroup <= 0}
+                  onClick={() => setChartGroupPage((prev) => Math.max(0, prev - 1))}
+                  aria-label="Kelompok proyek sebelumnya"
+                  className="h-8 w-8"
+                >
+                  <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  disabled={safeChartGroup >= totalChartGroups - 1}
+                  onClick={() =>
+                    setChartGroupPage((prev) => Math.min(totalChartGroups - 1, prev + 1))
+                  }
+                  aria-label="Kelompok proyek berikutnya"
+                  className="h-8 w-8"
+                >
+                  <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
 
         {chartData.length === 0 ? (
@@ -251,7 +381,7 @@ export function DashboardOverview() {
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
-                data={chartData}
+                data={visibleChartData}
                 margin={{ top: 8, right: 12, left: -12, bottom: 4 }}
                 barGap={4}
               >
@@ -270,23 +400,13 @@ export function DashboardOverview() {
                   tickLine={false}
                 />
                 <Tooltip
-                  formatter={(value, name) => {
-                    const labels: Record<string, string> = {
-                      progresAktual: "Progres Aktual",
-                      targetJadwal: "Target Jadwal",
-                      serapanAnggaran: "Serapan Anggaran",
-                    };
-                    const key = String(name);
-                    return [`${value}%`, labels[key] ?? key];
-                  }}
-                  contentStyle={{
-                    borderRadius: "12px",
-                    borderColor: "#E4E4E7",
-                    backgroundColor: "#FFFFFF",
-                    fontSize: "12px",
-                    fontWeight: 500,
-                    color: "#0D0D0F",
-                  }}
+                  wrapperStyle={{ pointerEvents: "auto", zIndex: 30 }}
+                  content={({ active, payload }) => (
+                    <ProjectComparisonTooltip
+                      active={active}
+                      payload={payload as ChartTooltipProps["payload"]}
+                    />
+                  )}
                 />
                 <Legend
                   formatter={(value: string) => {
@@ -352,7 +472,7 @@ export function DashboardOverview() {
             </div>
           ) : (
             <div className="space-y-3">
-              {riskyProjects.slice(0, 4).map(({ project, risk }) => (
+              {riskyProjects.slice(0, 3).map(({ project, risk }) => (
                 <div
                   key={project.id}
                   className="rounded-xl border border-border bg-background p-4 transition-colors duration-150 hover:border-zinc-300"
@@ -393,18 +513,26 @@ export function DashboardOverview() {
                     </div>
                   )}
 
-                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                  <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
                     <Link
                       href={`/government/projects/${project.id}/progress`}
-                      className="rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary"
+                      className={cn(
+                        buttonVariants({ variant: "outline", size: "sm" }),
+                        "w-full justify-center bg-card"
+                      )}
                     >
-                      Perbarui Progres
+                      <TrendingUp className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <span>Perbarui Progres</span>
                     </Link>
                     <Link
                       href={`/government/projects/${project.id}/budget`}
-                      className="rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary"
+                      className={cn(
+                        buttonVariants({ variant: "outline", size: "sm" }),
+                        "w-full justify-center bg-card"
+                      )}
                     >
-                      Perbarui Anggaran
+                      <Wallet className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <span>Perbarui Anggaran</span>
                     </Link>
                   </div>
                 </div>
@@ -447,10 +575,9 @@ export function DashboardOverview() {
           ) : (
             <div className="space-y-3">
               {priorityReports.map((report) => (
-                <Link
+                <div
                   key={report.id}
-                  href={`/government/reports/${report.id}`}
-                  className="block rounded-xl border border-border bg-background p-4 transition-colors duration-150 hover:border-zinc-300"
+                  className="rounded-xl border border-border bg-background p-4 transition-colors duration-150 hover:border-zinc-300"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-medium text-zinc-600">
@@ -471,9 +598,22 @@ export function DashboardOverview() {
 
                   <p className="mt-2 text-sm font-bold text-foreground">{report.title}</p>
                   <p className="mt-1 truncate text-xs font-medium text-zinc-600">
-                    {report.projectCode} — {report.projectName}
+                    {report.projectCode} — {report.projectName} · {report.location}
                   </p>
-                </Link>
+
+                  <div className="mt-3 border-t border-border pt-3">
+                    <Link
+                      href={`/government/reports/${report.id}`}
+                      className={cn(
+                        buttonVariants({ variant: "dark", size: "sm" }),
+                        "w-full justify-center"
+                      )}
+                    >
+                      <span>Tindak Lanjut</span>
+                      <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    </Link>
+                  </div>
+                </div>
               ))}
             </div>
           )}

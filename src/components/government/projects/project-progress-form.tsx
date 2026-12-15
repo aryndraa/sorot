@@ -334,7 +334,7 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
           </div>
 
           {/* Upload Multi-Foto Dokumentasi Lapangan */}
-          <div className="space-y-3 rounded-xl border border-border bg-secondary/40 p-4">
+          <div className="space-y-3 rounded-xl border border-border bg-secondary/30 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold text-foreground">
@@ -344,18 +344,31 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
                   Unggah satu atau beberapa foto progres (JPG/PNG/WebP, maks 5 MB per foto).
                 </p>
               </div>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-3.5 py-1.5 text-xs font-medium text-background transition-colors duration-150 hover:bg-zinc-800">
-                <ImagePlus className="h-3.5 w-3.5" strokeWidth={1.75} />
-                <span>Pilih Foto</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={handlePhotoUpload}
-                  className="sr-only"
-                />
-              </label>
+              {uploadedPhotos.length > 0 && (
+                <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700 tabular-nums">
+                  {uploadedPhotos.length} foto terlampir
+                </span>
+              )}
             </div>
+
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-border bg-card/80 px-4 py-5 text-center transition-colors duration-150 hover:border-zinc-400 hover:bg-card">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-secondary text-foreground">
+                <ImagePlus className="h-4 w-4" strokeWidth={1.75} />
+              </div>
+              <span className="text-xs font-bold text-foreground">
+                Klik untuk memilih foto dokumentasi
+              </span>
+              <span className="text-[11px] font-medium text-zinc-500">
+                Mendukung multi-upload JPG, PNG, atau WebP (maks. 5 MB)
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handlePhotoUpload}
+                className="sr-only"
+              />
+            </label>
 
             {uploadedPhotos.length > 0 && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -397,7 +410,7 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
           </div>
 
           {/* Upload Dokumen Pendukung Tahapan */}
-          <div className="space-y-3 rounded-xl border border-border bg-secondary/40 p-4">
+          <div className="space-y-3 rounded-xl border border-border bg-secondary/30 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold text-foreground">
@@ -407,18 +420,31 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
                   Lampirkan Laporan Mingguan, Berita Acara Pemeriksaan (BAPP), atau PHO (maks 5 MB).
                 </p>
               </div>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary">
-                <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
-                <span>Unggah Dokumen</span>
-                <input
-                  type="file"
-                  accept=".pdf,.doc,.docx,.xls,.xlsx"
-                  multiple
-                  onChange={handleDocumentUpload}
-                  className="sr-only"
-                />
-              </label>
+              {uploadedDocs.length > 0 && (
+                <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700 tabular-nums">
+                  {uploadedDocs.length} dokumen
+                </span>
+              )}
             </div>
+
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-border bg-card/80 px-4 py-4 text-center transition-colors duration-150 hover:border-zinc-400 hover:bg-card">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-secondary text-foreground">
+                <Upload className="h-4 w-4" strokeWidth={1.75} />
+              </div>
+              <span className="text-xs font-bold text-foreground">
+                Klik untuk mengunggah berkas dokumen
+              </span>
+              <span className="text-[11px] font-medium text-zinc-500">
+                PDF, DOC/DOCX, atau XLS/XLSX (maks. 5 MB)
+              </span>
+              <input
+                type="file"
+                accept=".pdf,.doc,.docx,.xls,.xlsx"
+                multiple
+                onChange={handleDocumentUpload}
+                className="sr-only"
+              />
+            </label>
 
             {uploadedDocs.length > 0 && (
               <ul className="space-y-2">
