@@ -206,7 +206,7 @@ export function AdminProjectsListView({
           <div className="space-y-3 md:hidden">
             {filtered.map((p) => (
               <Card key={p.id} className="border-border bg-card">
-                <CardContent className="p-4">
+                <CardContent className="p-4 md:p-4">
                   <p className="text-xs font-medium tabular-nums text-zinc-500">{p.code}</p>
                   <p className="mt-0.5 font-bold text-foreground">{p.name}</p>
                   <p className="mt-0.5 text-xs font-medium text-zinc-600">

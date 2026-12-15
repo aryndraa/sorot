@@ -22,6 +22,7 @@ import {
 } from "@/services/public/budget-map.service";
 import type {
   BoundaryFeatureCollection,
+  BudgetMapProjectItem,
   DistrictBoundaryFeature,
   RegencyBoundaryFeature,
 } from "@/services/public/budget-map.types";
@@ -54,9 +55,17 @@ type BoundaryLoadState =
 
 interface BudgetMapWorkspaceProps {
   floatingModeSwitcher?: React.ReactNode;
+  projects?: BudgetMapProjectItem[];
 }
 
-export function BudgetMapWorkspace({ floatingModeSwitcher }: BudgetMapWorkspaceProps) {
+export function BudgetMapWorkspace({
+  floatingModeSwitcher,
+  projects,
+}: BudgetMapWorkspaceProps) {
+  const sourceProjects = React.useMemo(
+    () => (projects !== undefined ? projects : MOCK_BUDGET_MAP_PROJECTS),
+    [projects]
+  );
   const [boundaryState, setBoundaryState] = React.useState<BoundaryLoadState>({
     status: "loading",
   });
@@ -129,19 +138,19 @@ export function BudgetMapWorkspace({ floatingModeSwitcher }: BudgetMapWorkspaceP
   }, [reloadToken]);
 
   const filterOptions = React.useMemo(
-    () => getBudgetFilterOptions(MOCK_BUDGET_MAP_PROJECTS),
-    []
+    () => getBudgetFilterOptions(sourceProjects),
+    [sourceProjects]
   );
 
   const filteredProjects = React.useMemo(
     () =>
-      filterBudgetMapProjects(MOCK_BUDGET_MAP_PROJECTS, {
+      filterBudgetMapProjects(sourceProjects, {
         year: yearFilter,
         category: categoryFilter,
         fundingSource: fundingFilter,
         status: statusFilter,
       }),
-    [categoryFilter, fundingFilter, statusFilter, yearFilter]
+    [categoryFilter, fundingFilter, sourceProjects, statusFilter, yearFilter]
   );
 
   const regencySummaries = React.useMemo(() => {

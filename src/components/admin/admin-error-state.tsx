@@ -16,7 +16,7 @@ export function AdminErrorState({
 
   return (
     <Card className="border-red-200 bg-red-50/40">
-      <CardContent className="flex flex-col items-center justify-center px-6 py-12 text-center">
+      <CardContent className="flex flex-col items-center justify-center px-6 py-12 md:px-6 md:py-12 text-center">
         <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-red-200 bg-card text-primary">
           <AlertTriangle className="h-5 w-5" strokeWidth={1.75} />
         </div>

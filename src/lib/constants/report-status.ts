@@ -25,3 +25,15 @@ export const REPORT_PRIORITY_LABELS: Record<ReportPriority, string> = {
   high: "Tinggi",
   critical: "Kritis",
 };
+
+export const REPORT_CATEGORIES = [
+  "Kerusakan Infrastruktur",
+  "Kualitas Pembangunan",
+  "Keterlambatan Pembangunan",
+  "Keselamatan dan Keamanan",
+  "Dampak Lingkungan",
+  "Gangguan Aktivitas Masyarakat",
+  "Lainnya",
+] as const;
+
+export type ReportCategory = (typeof REPORT_CATEGORIES)[number];

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { fetchMapProjectsFromSupabase } from "@/services/public/map-supabase.service";
+import { fetchBudgetMapProjectsFromSupabase } from "@/services/public/budget-map-supabase.service";
 import { PublicMapExplorer, type MapViewMode } from "@/components/public/map/public-map-explorer";
 
 export const dynamic = "force-dynamic";
@@ -18,8 +19,9 @@ interface PublicMapPageProps {
 }
 
 export default async function PublicMapPage({ searchParams }: PublicMapPageProps) {
-  const [outcome, resolvedSearchParams] = await Promise.all([
+  const [outcome, budgetProjects, resolvedSearchParams] = await Promise.all([
     fetchMapProjectsFromSupabase(),
+    fetchBudgetMapProjectsFromSupabase(),
     searchParams,
   ]);
 
@@ -43,6 +45,7 @@ export default async function PublicMapPage({ searchParams }: PublicMapPageProps
         unmappedProjectsCount={0}
         initialProjectQuery={initialProjectQuery}
         initialMode={initialMode}
+        budgetProjects={budgetProjects}
         projectsErrorMessage={outcome.errorMessage}
       />
     );
@@ -56,6 +59,7 @@ export default async function PublicMapPage({ searchParams }: PublicMapPageProps
       unmappedProjectsCount={outcome.unmappedProjectsCount}
       initialProjectQuery={initialProjectQuery}
       initialMode={initialMode}
+      budgetProjects={budgetProjects}
     />
   );
 }

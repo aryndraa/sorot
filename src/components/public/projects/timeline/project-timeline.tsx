@@ -79,15 +79,16 @@ function mapUpdatesToMilestones(updates: LiveProjectUpdate[]): ProjectTimelineMi
       id: update.id,
       isoDate: update.createdAt,
       dateLabel: formatDateId(update.createdAt),
-      stageLabel: `Pembaruan #${index + 1}`,
-      title: `Capaian Progres ${formattedProgress}`,
+      stageLabel: update.stageLabel || `Pembaruan #${index + 1}`,
+      title: update.title || `Capaian Progres ${formattedProgress}`,
       summary: update.notes,
       description: update.notes,
       status,
       importance: isLatest ? "major" : "update",
       actualProgress: clampedProgress,
       targetProgress: null,
-      photos: [],
+      photos: update.photos ?? [],
+      documents: update.documents ?? [],
     };
   });
 }

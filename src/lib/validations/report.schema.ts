@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { REPORT_CATEGORIES } from "@/lib/constants/report-status";
 
 export const reportActionSchema = z.object({
   status: z.enum(["received", "verified", "in_progress", "resolved", "rejected"]),
@@ -27,12 +28,20 @@ export const createReportSchema = z.object({
     .trim()
     .min(5, "Judul laporan minimal 5 karakter.")
     .max(140, "Judul laporan maksimal 140 karakter."),
-  category: z.string().trim().min(1, "Pilih kategori laporan."),
+  category: z
+    .string()
+    .trim()
+    .refine(
+      (value) => (REPORT_CATEGORIES as readonly string[]).includes(value),
+      "Pilih kategori laporan yang valid."
+    ),
   location: z
     .string()
     .trim()
     .min(5, "Lokasi masalah minimal 5 karakter (nama jalan, desa, kecamatan, atau patokan).")
     .max(250, "Lokasi masalah maksimal 250 karakter."),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
   incidentDate: z
     .string()
     .trim()

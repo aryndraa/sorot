@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import {
-  getAllPublicNews,
   getFeaturedPublicNews,
   normalizeNewsCategory,
   normalizeNewsPage,
   normalizeNewsRegion,
 } from "@/services/public/news.service";
+import { fetchPublicNewsFromSupabase } from "@/services/public/news-supabase.service";
 import { NewsExplorer } from "@/components/public/news/news-explorer";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Berita Pembangunan Bali — SOROT",
@@ -24,8 +26,7 @@ function getSingleParam(value: string | string[] | undefined): string {
 }
 
 export default async function PublicNewsPage({ searchParams }: PublicNewsPageProps) {
-  const params = await searchParams;
-  const articles = getAllPublicNews();
+  const [params, articles] = await Promise.all([searchParams, fetchPublicNewsFromSupabase()]);
   const featuredArticle = getFeaturedPublicNews(articles);
 
   const initialFilter = {

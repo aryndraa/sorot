@@ -355,7 +355,7 @@ export function AgencyDetailView({ agency }: { agency: AdminAgencyDetail }) {
           aria-labelledby="agency-action-dialog-title"
         >
           <Card className="w-full max-w-md border-border bg-card shadow-xl">
-            <CardContent className="p-6">
+            <CardContent className="p-6 md:p-6">
               <div className="flex items-start justify-between gap-2">
                 <h2 id="agency-action-dialog-title" className="text-lg font-bold text-foreground">
                   {dialogTitle}

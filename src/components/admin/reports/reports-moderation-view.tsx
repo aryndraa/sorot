@@ -275,7 +275,7 @@ export function ReportsModerationView({
               <div className="space-y-3 md:hidden">
                 {filteredReports.map((report) => (
                   <Card key={report.id} className="border-border bg-card">
-                    <CardContent className="p-4">
+                    <CardContent className="p-4 md:p-4">
                       <p className="font-bold text-foreground">{report.title}</p>
                       <p className="mt-0.5 text-xs font-medium text-zinc-600">
                         {report.projectName} · {report.reporterName}
@@ -317,7 +317,7 @@ export function ReportsModerationView({
           ) : (
             filteredFeedbacks.map((fb) => (
               <Card key={fb.id} className="border-border bg-card">
-                <CardContent className="p-4 sm:p-5">
+                <CardContent className="p-4 sm:p-5 md:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-zinc-600">
@@ -369,7 +369,7 @@ export function ReportsModerationView({
           aria-labelledby="delete-feedback-title"
         >
           <Card className="w-full max-w-md border-border bg-card shadow-xl">
-            <CardContent className="p-6">
+            <CardContent className="p-6 md:p-6">
               <div className="flex items-start justify-between gap-2">
                 <h2 id="delete-feedback-title" className="text-lg font-bold text-foreground">
                   Hapus Masukan Warga

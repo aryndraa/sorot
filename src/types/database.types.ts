@@ -540,7 +540,9 @@ export type Database = {
           created_at: string;
           description: string;
           id: string;
+          latitude: number | null;
           location: string;
+          longitude: number | null;
           moderation_status: Database["public"]["Enums"]["report_moderation_status"];
           priority: Database["public"]["Enums"]["report_priority"];
           project_id: string;
@@ -554,7 +556,9 @@ export type Database = {
           created_at?: string;
           description: string;
           id?: string;
+          latitude?: number | null;
           location: string;
+          longitude?: number | null;
           moderation_status?: Database["public"]["Enums"]["report_moderation_status"];
           priority?: Database["public"]["Enums"]["report_priority"];
           project_id: string;
@@ -568,7 +572,9 @@ export type Database = {
           created_at?: string;
           description?: string;
           id?: string;
+          latitude?: number | null;
           location?: string;
+          longitude?: number | null;
           moderation_status?: Database["public"]["Enums"]["report_moderation_status"];
           priority?: Database["public"]["Enums"]["report_priority"];
           project_id?: string;
@@ -590,6 +596,84 @@ export type Database = {
             columns: ["user_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      news: {
+        Row: {
+          agency_id: string | null;
+          author_name: string;
+          category: string;
+          content: string;
+          created_at: string;
+          excerpt: string;
+          id: string;
+          image_caption: string;
+          image_url: string;
+          is_featured: boolean;
+          is_published: boolean;
+          project_id: string | null;
+          published_at: string;
+          region: string;
+          slug: string;
+          source_url: string;
+          title: string;
+          updated_at: string;
+        };
+        Insert: {
+          agency_id?: string | null;
+          author_name?: string;
+          category?: string;
+          content: string;
+          created_at?: string;
+          excerpt: string;
+          id?: string;
+          image_caption?: string;
+          image_url?: string;
+          is_featured?: boolean;
+          is_published?: boolean;
+          project_id?: string | null;
+          published_at?: string;
+          region?: string;
+          slug: string;
+          source_url?: string;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          agency_id?: string | null;
+          author_name?: string;
+          category?: string;
+          content?: string;
+          created_at?: string;
+          excerpt?: string;
+          id?: string;
+          image_caption?: string;
+          image_url?: string;
+          is_featured?: boolean;
+          is_published?: boolean;
+          project_id?: string | null;
+          published_at?: string;
+          region?: string;
+          slug?: string;
+          source_url?: string;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "news_agency_id_fkey";
+            columns: ["agency_id"];
+            isOneToOne: false;
+            referencedRelation: "agencies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "news_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
             referencedColumns: ["id"];
           },
         ];

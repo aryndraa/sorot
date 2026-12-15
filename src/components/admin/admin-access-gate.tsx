@@ -62,7 +62,7 @@ export function AdminAccessGate({
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12 text-foreground">
       <Card className="w-full max-w-md border-border bg-card shadow-sm">
-        <CardContent className="p-6 sm:p-8">
+        <CardContent className="p-6 sm:p-8 md:p-8">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-red-200 bg-red-50 text-primary">
             <ShieldAlert className="h-5 w-5" strokeWidth={1.75} />
           </div>

@@ -62,7 +62,7 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="border-border bg-card">
-          <CardContent className="p-5">
+          <CardContent className="p-5 md:p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-zinc-600">Instansi Menunggu Verifikasi</span>
               <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-secondary text-foreground">
@@ -79,7 +79,7 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
         </Card>
 
         <Card className="border-border bg-card">
-          <CardContent className="p-5">
+          <CardContent className="p-5 md:p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-zinc-600">Proyek Berisiko Tinggi</span>
               <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-primary">
@@ -97,7 +97,7 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
         </Card>
 
         <Card className="border-border bg-card">
-          <CardContent className="p-5">
+          <CardContent className="p-5 md:p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-zinc-600">Laporan Menunggu Moderasi</span>
               <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-secondary text-foreground">
@@ -114,7 +114,7 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
         </Card>
 
         <Card className="border-border bg-card">
-          <CardContent className="p-5">
+          <CardContent className="p-5 md:p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-zinc-600">Total Pagu & Serapan Bali</span>
               <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-secondary text-foreground">

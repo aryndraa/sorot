@@ -22,6 +22,7 @@ import {
   type ProjectGeoFeatureCollection,
 } from "@/services/public/map.service";
 import { BudgetMapWorkspace } from "@/components/public/map/budget-map-workspace";
+import type { BudgetMapProjectItem } from "@/services/public/budget-map.types";
 import { MapProjectPreview } from "@/components/public/map/map-project-preview";
 import { PublicFilterDropdown } from "@/components/public/filter-dropdown";
 import { ProjectsErrorState } from "@/components/public/projects/projects-error-state";
@@ -60,6 +61,7 @@ interface PublicMapExplorerProps {
   unmappedProjectsCount: number;
   initialProjectQuery?: string | null;
   initialMode?: MapViewMode;
+  budgetProjects?: BudgetMapProjectItem[];
   projectsErrorMessage?: string | null;
 }
 
@@ -83,6 +85,7 @@ export function PublicMapExplorer({
   totalProjectsCount,
   initialProjectQuery = null,
   initialMode = "projects",
+  budgetProjects,
   projectsErrorMessage = null,
 }: PublicMapExplorerProps) {
   const router = useRouter();
@@ -202,7 +205,10 @@ export function PublicMapExplorer({
     <div className="flex h-[calc(100vh-4rem)] flex-col overflow-hidden bg-background">
       {/* Mode 2: Sebaran Anggaran (2D Hierarchical Bali Administrative Map) */}
       {mapMode === "budget" ? (
-        <BudgetMapWorkspace floatingModeSwitcher={floatingModeSwitcher} />
+        <BudgetMapWorkspace
+          floatingModeSwitcher={floatingModeSwitcher}
+          projects={budgetProjects}
+        />
       ) : projectsErrorMessage ? (
         <div className="relative flex flex-1 items-center justify-center bg-muted/40 p-6">
           {floatingModeSwitcher}

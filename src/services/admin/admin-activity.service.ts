@@ -19,6 +19,9 @@ export const ACTIVITY_ACTION_LABELS: Record<string, string> = {
   update_category: "Memperbarui kategori proyek",
   delete_category: "Menghapus kategori proyek",
   update_setting: "Memperbarui pengaturan sistem",
+  create_news: "Menambah berita baru",
+  update_news: "Memperbarui berita",
+  delete_news: "Menghapus berita",
   // Aksi Government & seed
   create_project: "Membuat proyek baru",
   update_project: "Memperbarui informasi proyek",

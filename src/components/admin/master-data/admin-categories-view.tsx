@@ -92,7 +92,7 @@ export function AdminCategoriesView({ categories }: { categories: AdminCategoryI
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {categories.map((cat) => (
             <Card key={cat.id} className="border-border bg-card">
-              <CardContent className="flex items-start justify-between gap-3 p-5">
+              <CardContent className="flex items-start justify-between gap-3 p-5 md:p-5">
                 <div className="min-w-0">
                   <p className="text-base font-bold text-foreground">{cat.name}</p>
                   <p className="mt-1 text-xs font-medium text-zinc-600">
@@ -127,7 +127,7 @@ export function AdminCategoriesView({ categories }: { categories: AdminCategoryI
       {isDialogOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4 backdrop-blur-[1px]" role="dialog" aria-modal="true">
           <Card className="w-full max-w-md border-border bg-card shadow-xl">
-            <CardContent className="p-6">
+            <CardContent className="p-6 md:p-6">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-foreground">
                   {editing ? "Edit Kategori Proyek" : "Tambah Kategori Proyek"}

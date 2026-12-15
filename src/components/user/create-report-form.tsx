@@ -325,6 +325,8 @@ export function CreateReportForm({
       title: values.title,
       category: values.category,
       location: values.location,
+      latitude: problemPin?.latitude ?? null,
+      longitude: problemPin?.longitude ?? null,
       description: values.description,
       photoFile: photo?.file ?? null,
     });

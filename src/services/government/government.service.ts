@@ -343,7 +343,7 @@ async function resolveSessionInternal(
 }
 
 export async function ensureGovernmentSession(
-  allowDemoAutoSignIn = true
+  allowDemoAutoSignIn = false
 ): Promise<GovernmentSessionContext | null> {
   if (!pendingSessionPromise) {
     pendingSessionPromise = resolveSessionInternal(allowDemoAutoSignIn).finally(
@@ -684,7 +684,15 @@ export async function fetchGovernmentStoreData(): Promise<GovernmentFetchResult>
     const mediaByReport = new Map<string, string>();
     for (const m of reportMediaRows) {
       if (!mediaByReport.has(m.report_id)) {
-        mediaByReport.set(m.report_id, m.file_path);
+        const raw = m.file_path.trim();
+        const resolvedUrl =
+          raw.startsWith("http://") || raw.startsWith("https://") || raw.startsWith("/")
+            ? raw
+            : ctx.supabase.storage
+                .from("report-media")
+                .getPublicUrl(raw.replace(/^report-media\//, "").replace(/^\/+/, "")).data
+                .publicUrl;
+        mediaByReport.set(m.report_id, resolvedUrl);
       }
     }
 

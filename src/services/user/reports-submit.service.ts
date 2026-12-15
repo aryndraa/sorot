@@ -14,6 +14,8 @@ export interface SubmitUserReportInput {
   title: string;
   category: string;
   location: string;
+  latitude?: number | null;
+  longitude?: number | null;
   description: string;
   photoFile?: File | null;
 }
@@ -80,6 +82,8 @@ export async function submitUserReportToSupabase(
         title: input.title,
         description: input.description,
         location: input.location,
+        latitude: typeof input.latitude === "number" ? input.latitude : null,
+        longitude: typeof input.longitude === "number" ? input.longitude : null,
         category: input.category,
         status: "received",
         moderation_status: "pending",

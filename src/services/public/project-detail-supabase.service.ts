@@ -1,6 +1,19 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { calculateProjectRisk } from "@/lib/helpers/project-risk";
 import { getCategoryFallbackImage } from "@/services/public/project-supabase.service";
-import type { ProjectStatus, PublicProjectSummary } from "@/types/project.types";
+import type {
+  BudgetAllocationCategory,
+  BudgetDocumentItem,
+  BudgetExpenditureRecord,
+  BudgetRevisionRecord,
+  ProjectContractInfo,
+  ProjectLocationDetail,
+  ProjectStakeholder,
+  ProjectStatus,
+  PublicProjectSummary,
+  TimelineDocument,
+  TimelinePhoto,
+} from "@/types/project.types";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -9,7 +22,36 @@ export interface LiveProjectUpdate {
   id: string;
   progress: number;
   notes: string;
+  title: string;
+  stageLabel: string;
+  evidenceCaption: string | null;
+  photos: TimelinePhoto[];
+  documents: TimelineDocument[];
   createdAt: string;
+}
+
+export interface LiveProjectSupportingDocument {
+  id: string;
+  title: string;
+  docType: string;
+  fileName: string;
+  fileSizeLabel: string;
+  publishedAt: string;
+  summary: string;
+}
+
+export interface LiveProjectRichMetadata {
+  scopeOfWork: string[];
+  stakeholders: ProjectStakeholder[];
+  contractInfo: Partial<ProjectContractInfo> | null;
+  locationDetail: Partial<ProjectLocationDetail> | null;
+  supportingDocuments: LiveProjectSupportingDocument[];
+  budgetData: {
+    categories: BudgetAllocationCategory[];
+    expenditures: BudgetExpenditureRecord[];
+    documents: BudgetDocumentItem[];
+    revisions: BudgetRevisionRecord[];
+  };
 }
 
 export interface LiveProjectMedia {
@@ -32,6 +74,9 @@ export interface LiveProjectFeedback {
 
 export interface LiveProjectDetailData {
   project: PublicProjectSummary;
+  targetProgress: number | null;
+  progressGap: number | null;
+  richMetadata: LiveProjectRichMetadata;
   availability: {
     hasCoordinates: boolean;
     hasContractor: boolean;
@@ -132,6 +177,13 @@ export async function fetchPublicProjectDetailFromSupabase(
         longitude,
         funding_source,
         is_planned,
+        image_url,
+        scope_of_work,
+        stakeholders,
+        contract_info,
+        location_detail,
+        supporting_documents,
+        budget_data,
         created_at,
         updated_at,
         agencies!projects_agency_id_fkey ( id, name ),
@@ -171,7 +223,7 @@ export async function fetchPublicProjectDetailFromSupabase(
     const [updatesRes, mediaRes, feedbacksRes, relatedRes] = await Promise.all([
       supabase
         .from("project_updates")
-        .select("id, progress, notes, created_at")
+        .select("id, progress, notes, title, stage_label, evidence_caption, photos, documents, created_at")
         .eq("project_id", row.id)
         .order("created_at", { ascending: false }),
       supabase
@@ -259,17 +311,102 @@ export async function fetchPublicProjectDetailFromSupabase(
       longitude: row.longitude ?? 0,
       fundingSource: row.funding_source ?? "",
       description: row.description ?? "",
-      imageUrl: primaryImage?.url ?? getCategoryFallbackImage(categoryName),
+      imageUrl:
+        row.image_url?.trim() ||
+        primaryImage?.url ||
+        getCategoryFallbackImage(categoryName),
       isPlanned: Boolean(row.is_planned),
       updatedAt: row.updated_at,
     };
 
-    const updates: LiveProjectUpdate[] = (updatesRes.data ?? []).map((item) => ({
-      id: item.id,
-      progress: Number(item.progress ?? 0),
-      notes: item.notes,
-      createdAt: item.created_at,
-    }));
+    const isPlannedFlag = Boolean(row.is_planned) || row.status === "planned";
+    const canComputeTarget = !isPlannedFlag && Boolean(row.start_date && row.end_date);
+    const riskAssessment = canComputeTarget
+      ? calculateProjectRisk({
+          startDate: row.start_date,
+          endDate: row.end_date,
+          actualProgress: project.progress,
+          budgetCeiling: project.budgetCeiling,
+          realization: project.realization,
+        })
+      : null;
+
+    const rawBudget =
+      row.budget_data && typeof row.budget_data === "object" && !Array.isArray(row.budget_data)
+        ? (row.budget_data as Record<string, unknown>)
+        : {};
+
+    const richMetadata: LiveProjectRichMetadata = {
+      scopeOfWork: Array.isArray(row.scope_of_work)
+        ? row.scope_of_work.filter((s): s is string => typeof s === "string")
+        : [],
+      stakeholders: Array.isArray(row.stakeholders)
+        ? (row.stakeholders as unknown as ProjectStakeholder[])
+        : [],
+      contractInfo:
+        row.contract_info && typeof row.contract_info === "object" && !Array.isArray(row.contract_info)
+          ? (row.contract_info as Partial<ProjectContractInfo>)
+          : null,
+      locationDetail:
+        row.location_detail && typeof row.location_detail === "object" && !Array.isArray(row.location_detail)
+          ? (row.location_detail as Partial<ProjectLocationDetail>)
+          : null,
+      supportingDocuments: Array.isArray(row.supporting_documents)
+        ? (row.supporting_documents as unknown as LiveProjectSupportingDocument[])
+        : [],
+      budgetData: {
+        categories: Array.isArray(rawBudget.categories)
+          ? (rawBudget.categories as BudgetAllocationCategory[])
+          : [],
+        expenditures: Array.isArray(rawBudget.expenditures)
+          ? (rawBudget.expenditures as BudgetExpenditureRecord[])
+          : [],
+        documents: Array.isArray(rawBudget.documents)
+          ? (rawBudget.documents as BudgetDocumentItem[])
+          : [],
+        revisions: Array.isArray(rawBudget.revisions)
+          ? (rawBudget.revisions as BudgetRevisionRecord[])
+          : [],
+      },
+    };
+
+    const updates: LiveProjectUpdate[] = (updatesRes.data ?? []).map((item) => {
+      const rawPhotos: unknown[] = Array.isArray(item.photos) ? item.photos : [];
+      const photos: TimelinePhoto[] = rawPhotos
+        .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === "object" && !Array.isArray(p)))
+        .map((p, idx) => ({
+          id: typeof p.id === "string" ? p.id : `${item.id}-photo-${idx}`,
+          url: resolveProjectMediaUrl(
+            supabase,
+            typeof p.url === "string" ? p.url : "/assets/images/hero-bali-infra.jpg"
+          ),
+          caption: typeof p.caption === "string" ? p.caption : item.title || "Foto lapangan",
+          date: typeof p.date === "string" ? p.date : item.created_at,
+        }));
+
+      const rawDocs: unknown[] = Array.isArray(item.documents) ? item.documents : [];
+      const documents: TimelineDocument[] = rawDocs
+        .filter((d): d is Record<string, unknown> => Boolean(d && typeof d === "object" && !Array.isArray(d)))
+        .map((d, idx) => ({
+          id: typeof d.id === "string" ? d.id : `${item.id}-doc-${idx}`,
+          title: typeof d.title === "string" ? d.title : "Dokumen Pendukung",
+          fileType: typeof d.fileType === "string" ? d.fileType : typeof d.type === "string" ? d.type : "PDF",
+          sizeLabel: typeof d.sizeLabel === "string" ? d.sizeLabel : typeof d.size === "string" ? d.size : "-",
+          url: typeof d.url === "string" ? d.url : undefined,
+        }));
+
+      return {
+        id: item.id,
+        progress: Number(item.progress ?? 0),
+        notes: item.notes,
+        title: item.title || "Pembaruan Progres Lapangan",
+        stageLabel: item.stage_label || "Pelaksanaan",
+        evidenceCaption: item.evidence_caption ?? null,
+        photos,
+        documents,
+        createdAt: item.created_at,
+      };
+    });
 
     const feedbacks: LiveProjectFeedback[] = (feedbacksRes.data ?? []).map((item) => ({
       id: item.id,
@@ -323,12 +460,15 @@ export async function fetchPublicProjectDetailFromSupabase(
       status: "ok",
       data: {
         project,
+        targetProgress: riskAssessment?.targetProgress ?? null,
+        progressGap: riskAssessment?.progressGap ?? null,
+        richMetadata,
         availability: {
           hasCoordinates: row.latitude !== null && row.longitude !== null,
           hasContractor: Boolean(row.contractor && row.contractor.trim().length > 0),
           hasFundingSource: Boolean(row.funding_source && row.funding_source.trim().length > 0),
           hasDescription: Boolean(row.description && row.description.trim().length > 0),
-          hasTargetProgress: false,
+          hasTargetProgress: Boolean(riskAssessment),
         },
         updates,
         media,

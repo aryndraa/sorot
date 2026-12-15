@@ -59,6 +59,18 @@ export interface AdminFeedbackItem {
   userEmail: string;
 }
 
+function resolveReportMediaUrl(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  filePath: string
+): string {
+  const raw = filePath.trim();
+  if (raw.startsWith("http://") || raw.startsWith("https://") || raw.startsWith("/")) {
+    return raw;
+  }
+  const cleanPath = raw.replace(/^report-media\//, "").replace(/^\/+/, "");
+  return supabase.storage.from("report-media").getPublicUrl(cleanPath).data.publicUrl;
+}
+
 export async function listReportsForModeration(): Promise<AdminReportSummary[]> {
   const supabase = await createSupabaseServerClient();
 
@@ -82,7 +94,7 @@ export async function listReportsForModeration(): Promise<AdminReportSummary[]> 
   const firstMediaMap = new Map<string, string>();
   for (const m of mediaRes.data ?? []) {
     if (!firstMediaMap.has(m.report_id)) {
-      firstMediaMap.set(m.report_id, m.file_path);
+      firstMediaMap.set(m.report_id, resolveReportMediaUrl(supabase, m.file_path));
     }
   }
 
@@ -119,7 +131,7 @@ export async function getReportModerationDetail(id: string): Promise<AdminReport
   const { data: row, error } = await supabase
     .from("reports")
     .select(
-      "id, title, description, category, status, moderation_status, priority, location, created_at, updated_at, project_id, projects:project_id(code, name, agency_id, agencies:agency_id(name)), profiles:user_id(full_name, email)"
+      "id, title, description, category, status, moderation_status, priority, location, latitude, longitude, created_at, updated_at, project_id, projects:project_id(code, name, agency_id, agencies:agency_id(name)), profiles:user_id(full_name, email)"
     )
     .eq("id", id)
     .maybeSingle();
@@ -149,7 +161,7 @@ export async function getReportModerationDetail(id: string): Promise<AdminReport
 
   const media = (mediaRes.data ?? []).map((m) => ({
     id: m.id,
-    fileUrl: m.file_path,
+    fileUrl: resolveReportMediaUrl(supabase, m.file_path),
     caption: null,
     createdAt: m.created_at,
   }));
@@ -175,8 +187,8 @@ export async function getReportModerationDetail(id: string): Promise<AdminReport
     moderationStatus: row.moderation_status as ReportModerationStatus,
     priority: row.priority as ReportPriority,
     locationText: row.location,
-    latitude: null,
-    longitude: null,
+    latitude: row.latitude,
+    longitude: row.longitude,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     projectId: row.project_id,

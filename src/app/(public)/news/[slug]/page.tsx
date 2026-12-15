@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getPublicNewsBySlug, getRelatedPublicNews } from "@/services/public/news.service";
+import {
+  fetchPublicNewsBySlugFromSupabase,
+  fetchRelatedPublicNewsFromSupabase,
+} from "@/services/public/news-supabase.service";
 import { NewsDetailView } from "@/components/public/news/news-detail-view";
+
+export const dynamic = "force-dynamic";
 
 interface NewsDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -9,7 +14,7 @@ interface NewsDetailPageProps {
 
 export async function generateMetadata({ params }: NewsDetailPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const article = getPublicNewsBySlug(slug);
+  const article = await fetchPublicNewsBySlugFromSupabase(slug);
 
   if (!article) {
     return {
@@ -25,13 +30,13 @@ export async function generateMetadata({ params }: NewsDetailPageProps): Promise
 
 export default async function PublicNewsDetailPage({ params }: NewsDetailPageProps) {
   const { slug } = await params;
-  const article = getPublicNewsBySlug(slug);
+  const article = await fetchPublicNewsBySlugFromSupabase(slug);
 
   if (!article) {
     notFound();
   }
 
-  const relatedArticles = getRelatedPublicNews(article, 3);
+  const relatedArticles = await fetchRelatedPublicNewsFromSupabase(article, 3);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 md:py-12 lg:px-8">

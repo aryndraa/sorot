@@ -180,7 +180,7 @@ export function AgenciesListView({
           <div className="space-y-3 md:hidden">
             {filtered.map((agency) => (
               <Card key={agency.id} className="border-border bg-card">
-                <CardContent className="p-4">
+                <CardContent className="p-4 md:p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-bold text-foreground">{agency.name}</p>

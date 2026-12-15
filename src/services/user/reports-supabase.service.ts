@@ -148,6 +148,8 @@ export async function fetchUserReportDetailFromSupabase(
           title,
           description,
           location,
+          latitude,
+          longitude,
           category,
           priority,
           status,
@@ -244,11 +246,29 @@ export async function fetchUserReportDetailFromSupabase(
         }
       : null;
 
+    const hasReportCoords =
+      typeof row.latitude === "number" &&
+      typeof row.longitude === "number" &&
+      Number.isFinite(row.latitude) &&
+      Number.isFinite(row.longitude);
+
     const hasProjectCoords =
       typeof projectRel?.latitude === "number" &&
       typeof projectRel?.longitude === "number" &&
       Number.isFinite(projectRel.latitude) &&
       Number.isFinite(projectRel.longitude);
+
+    const resolvedCoords = hasReportCoords
+      ? {
+          latitude: row.latitude as number,
+          longitude: row.longitude as number,
+        }
+      : hasProjectCoords
+        ? {
+            latitude: projectRel!.latitude as number,
+            longitude: projectRel!.longitude as number,
+          }
+        : undefined;
 
     const detail: UserReportDetail = {
       id: row.id,
@@ -266,12 +286,7 @@ export async function fetchUserReportDetailFromSupabase(
       description: row.description,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
-      projectCoordinates: hasProjectCoords
-        ? {
-            latitude: projectRel!.latitude as number,
-            longitude: projectRel!.longitude as number,
-          }
-        : undefined,
+      projectCoordinates: resolvedCoords,
       stageDates,
       timeline,
       agencyResponse,

@@ -169,7 +169,7 @@ export function AdminUsersListView({
           <div className="space-y-3 md:hidden">
             {filtered.map((u) => (
               <Card key={u.id} className="border-border bg-card">
-                <CardContent className="p-4">
+                <CardContent className="p-4 md:p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-bold text-foreground">{u.fullName}</p>

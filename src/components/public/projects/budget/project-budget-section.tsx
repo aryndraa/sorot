@@ -21,6 +21,7 @@ import { formatDateId } from "@/lib/helpers/format-date";
 import type {
   LiveProjectDetailData,
   LiveProjectMedia,
+  LiveProjectRichMetadata,
 } from "@/services/public/project-detail-supabase.service";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { PublicProjectSummary } from "@/types/project.types";
@@ -28,6 +29,7 @@ import type { PublicProjectSummary } from "@/types/project.types";
 interface ProjectBudgetSectionProps {
   project: PublicProjectSummary;
   availability: LiveProjectDetailData["availability"];
+  budgetData?: LiveProjectRichMetadata["budgetData"];
   media: LiveProjectMedia[];
   partialMediaError: boolean;
   onRetry: () => void;
@@ -37,6 +39,7 @@ interface ProjectBudgetSectionProps {
 export function ProjectBudgetSection({
   project,
   availability,
+  budgetData,
   media,
   partialMediaError,
   onRetry,
@@ -418,19 +421,44 @@ export function ProjectBudgetSection({
           </p>
         </div>
 
-        <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-muted/40 px-6 py-9 text-center">
-          <Layers className="h-5 w-5 text-muted-foreground" strokeWidth={1.6} aria-hidden="true" />
-          <p className="text-sm font-semibold text-foreground">
-            Rincian alokasi anggaran belum tersedia
-          </p>
-          <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-            Database proyek saat ini hanya menyediakan pagu total dan realisasi kumulatif tanpa
-            rincian per komponen belanja.
-          </p>
-        </div>
+        {budgetData && budgetData.categories.length > 0 ? (
+          <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+            {budgetData.categories.map((cat) => {
+              const pct = cat.allocated > 0 ? Math.min(100, Math.round((cat.realized / cat.allocated) * 100)) : 0;
+              return (
+                <div key={cat.id} className="space-y-1.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                    <span className="font-semibold text-foreground">{cat.name}</span>
+                    <span className="font-mono tabular-nums text-muted-foreground">
+                      <strong className="text-foreground">{formatCurrencyFull(cat.realized)}</strong> /{" "}
+                      {formatCurrencyFull(cat.allocated)} ({pct}%)
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-foreground"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-muted/40 px-6 py-9 text-center">
+            <Layers className="h-5 w-5 text-muted-foreground" strokeWidth={1.6} aria-hidden="true" />
+            <p className="text-sm font-semibold text-foreground">
+              Rincian alokasi anggaran belum tersedia
+            </p>
+            <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
+              Database proyek saat ini hanya menyediakan pagu total dan realisasi kumulatif tanpa
+              rincian per komponen belanja.
+            </p>
+          </div>
+        )}
       </section>
 
-      {/* 5. Expenditure History (Preserved slot with empty state) */}
+      {/* 5. Expenditure History & Revisions */}
       <section aria-label="Riwayat pengeluaran dana" className="space-y-3">
         <div>
           <h2 className="font-heading text-base font-bold text-foreground sm:text-lg">
@@ -441,20 +469,66 @@ export function ProjectBudgetSection({
           </p>
         </div>
 
-        <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-muted/40 px-6 py-9 text-center">
-          <Receipt
-            className="h-5 w-5 text-muted-foreground"
-            strokeWidth={1.6}
-            aria-hidden="true"
-          />
-          <p className="text-sm font-semibold text-foreground">
-            Belum ada catatan pengeluaran dana
-          </p>
-          <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-            Riwayat transaksi termin dan pencairan dana per item belum tersedia di database untuk
-            proyek ini.
-          </p>
-        </div>
+        {budgetData && budgetData.expenditures.length > 0 ? (
+          <div className="space-y-2.5">
+            {budgetData.expenditures.map((exp) => (
+              <div
+                key={exp.id}
+                className="flex flex-col justify-between gap-2 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-foreground">{exp.title}</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    {exp.categoryName} · {formatDateId(exp.date)} · {exp.vendor}
+                  </p>
+                </div>
+                <span className="shrink-0 font-mono text-xs font-bold text-foreground tabular-nums">
+                  {formatCurrencyFull(exp.amount)}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-muted/40 px-6 py-9 text-center">
+            <Receipt
+              className="h-5 w-5 text-muted-foreground"
+              strokeWidth={1.6}
+              aria-hidden="true"
+            />
+            <p className="text-sm font-semibold text-foreground">
+              Belum ada catatan pengeluaran dana
+            </p>
+            <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
+              Riwayat transaksi termin dan pencairan dana per item belum tersedia di database untuk
+              proyek ini.
+            </p>
+          </div>
+        )}
+
+        {budgetData && budgetData.revisions.length > 0 && (
+          <div className="mt-4 space-y-2.5">
+            <h3 className="font-heading text-sm font-bold text-foreground">
+              Riwayat Revisi / Adendum Pagu
+            </h3>
+            {budgetData.revisions.map((rev) => (
+              <div
+                key={rev.id}
+                className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-amber-950">{rev.documentTitle}</span>
+                  <span className="font-mono text-[11px] text-amber-800 tabular-nums">
+                    {formatDateId(rev.revisionDate)}
+                  </span>
+                </div>
+                <p className="mt-1 text-amber-900">{rev.reason}</p>
+                <p className="mt-1.5 font-mono text-[11px] font-semibold text-amber-950 tabular-nums">
+                  {formatCurrencyFull(rev.previousCeiling)} → {formatCurrencyFull(rev.revisedCeiling)}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

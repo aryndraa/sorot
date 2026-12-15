@@ -23,6 +23,7 @@ import { calculateProjectRisk } from "@/lib/helpers/project-risk";
 import type {
   LiveProjectDetailData,
   LiveProjectMedia,
+  LiveProjectRichMetadata,
 } from "@/services/public/project-detail-supabase.service";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { AnomalyIndicator, PublicProjectSummary } from "@/types/project.types";
@@ -30,6 +31,7 @@ import type { AnomalyIndicator, PublicProjectSummary } from "@/types/project.typ
 interface ProjectOverviewSectionProps {
   project: PublicProjectSummary;
   availability: LiveProjectDetailData["availability"];
+  richMetadata?: LiveProjectRichMetadata;
   media: LiveProjectMedia[];
   partialMediaError: boolean;
   onRetry: () => void;
@@ -48,6 +50,7 @@ function getSafeDurationDays(startDate?: string, endDate?: string): number | nul
 export function ProjectOverviewSection({
   project,
   availability,
+  richMetadata,
   media,
   partialMediaError,
   onRetry,
@@ -503,6 +506,88 @@ export function ProjectOverviewSection({
           </div>
         )}
       </section>
+
+      {/* Rich Metadata from Migration 0004 (Scope, Stakeholders, Contract, Supporting Docs) */}
+      {richMetadata &&
+        (richMetadata.scopeOfWork.length > 0 ||
+          richMetadata.stakeholders.length > 0 ||
+          richMetadata.supportingDocuments.length > 0 ||
+          richMetadata.contractInfo?.contractNumber) && (
+          <section aria-label="Detail teknis dan pemangku kepentingan" className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {richMetadata.scopeOfWork.length > 0 && (
+              <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+                <h3 className="font-heading text-sm font-bold text-foreground">
+                  Lingkup Pekerjaan Utama
+                </h3>
+                <ul className="space-y-2 text-xs text-muted-foreground">
+                  {richMetadata.scopeOfWork.map((item, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-foreground" />
+                      <span className="leading-relaxed text-foreground">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+                {richMetadata.contractInfo?.contractNumber && (
+                  <div className="mt-3 rounded-xl bg-muted/60 p-3 text-xs">
+                    <p className="text-[11px] text-muted-foreground">Nomor Kontrak Resmi</p>
+                    <p className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
+                      {richMetadata.contractInfo.contractNumber}
+                    </p>
+                    {richMetadata.locationDetail?.addressOrArea && (
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Lokasi: {richMetadata.locationDetail.addressOrArea}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-4">
+              {richMetadata.stakeholders.length > 0 && (
+                <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+                  <h3 className="font-heading text-sm font-bold text-foreground">
+                    Pemangku Kepentingan Proyek
+                  </h3>
+                  <div className="divide-y divide-border text-xs">
+                    {richMetadata.stakeholders.map((s, idx) => (
+                      <div key={idx} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                        <div>
+                          <p className="font-semibold text-foreground">{s.name}</p>
+                          <p className="text-[11px] text-muted-foreground">{s.role}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {richMetadata.supportingDocuments.length > 0 && (
+                <div className="space-y-2.5 rounded-2xl border border-border bg-card p-5">
+                  <h3 className="font-heading text-sm font-bold text-foreground">
+                    Dokumen Pendukung Resmi
+                  </h3>
+                  <div className="space-y-2">
+                    {richMetadata.supportingDocuments.map((doc) => (
+                      <div
+                        key={doc.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-foreground">{doc.title}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {doc.docType} · {doc.fileSizeLabel}
+                          </p>
+                        </div>
+                        <FileText className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
     </div>
   );
 }

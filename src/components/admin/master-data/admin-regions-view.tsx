@@ -205,7 +205,7 @@ export function AdminRegionsView({ regions }: { regions: AdminRegionItem[] }) {
       {isDialogOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4 backdrop-blur-[1px]" role="dialog" aria-modal="true">
           <Card className="w-full max-w-md border-border bg-card shadow-xl">
-            <CardContent className="p-6">
+            <CardContent className="p-6 md:p-6">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-foreground">
                   {editing ? "Edit Wilayah" : "Tambah Wilayah"}

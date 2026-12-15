@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { calculateProjectRisk } from "@/lib/helpers/project-risk";
 import { getCategoryFallbackImage } from "@/services/public/project-supabase.service";
 import type { ProjectStatus, PublicProjectSummary } from "@/types/project.types";
 
@@ -239,7 +240,20 @@ export async function fetchHomepageDataFromSupabase(): Promise<FetchHomepageOutc
       totalProjects: activeRows.length,
       ongoingProjects: activeRows.filter((row) => row.status === "ongoing").length,
       completedProjects: activeRows.filter((row) => row.status === "completed").length,
-      riskProjects: activeRows.filter((row) => row.status === "delayed").length,
+      riskProjects: rows.filter((row) => {
+        if (row.is_planned || row.status === "planned" || !row.start_date || !row.end_date) {
+          return false;
+        }
+        return (
+          calculateProjectRisk({
+            startDate: row.start_date,
+            endDate: row.end_date,
+            actualProgress: Number(row.progress ?? 0),
+            budgetCeiling: Number(row.budget_ceiling ?? 0),
+            realization: Number(row.realization ?? 0),
+          }).riskLevel === "high"
+        );
+      }).length,
       reportingYear: period.year,
     };
 

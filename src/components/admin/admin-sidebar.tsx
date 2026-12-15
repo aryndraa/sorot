@@ -13,6 +13,7 @@ import {
   Loader2,
   LogOut,
   MapPin,
+  Newspaper,
   RefreshCw,
   Settings,
   Shield,
@@ -81,6 +82,11 @@ export function AdminSidebar({
       href: "/admin/reports",
       icon: ShieldCheck,
       badgeCount: counts.pendingModerationReports,
+    },
+    {
+      label: "Kelola Berita",
+      href: "/admin/news",
+      icon: Newspaper,
     },
     {
       label: "Pengguna",

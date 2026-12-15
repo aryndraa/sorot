@@ -48,6 +48,10 @@ function buildAdminBreadcrumbs(pathname: string): BreadcrumbSegment[] {
     segments.push({ label: "Moderasi Laporan" });
     return segments;
   }
+  if (pathname === "/admin/news") {
+    segments.push({ label: "Kelola Berita" });
+    return segments;
+  }
   if (pathname.startsWith("/admin/reports/")) {
     segments.push({ label: "Moderasi Laporan", href: "/admin/reports" });
     segments.push({ label: "Detail Laporan" });

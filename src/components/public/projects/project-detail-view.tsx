@@ -109,8 +109,18 @@ export function ProjectDetailView({
 }: ProjectDetailViewProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { project, availability, updates, media, feedbacks, relatedProjects, partialErrors } =
-    detail;
+  const {
+    project,
+    targetProgress,
+    progressGap,
+    richMetadata,
+    availability,
+    updates,
+    media,
+    feedbacks,
+    relatedProjects,
+    partialErrors,
+  } = detail;
   const [isAuth, setIsAuth] = React.useState(isAuthenticated);
   const [activeTab, setActiveTab] = React.useState<DetailTab>("overview");
   const [isFeedbackSheetOpen, setIsFeedbackSheetOpen] = React.useState(
@@ -360,14 +370,27 @@ export function ProjectDetailView({
                 </div>
                 <div>
                   <p className="text-[11px] text-muted-foreground">Target Progres</p>
-                  <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-                    {availability.hasTargetProgress ? "-" : "Belum tersedia"}
+                  <p className="mt-0.5 font-mono text-sm font-bold text-foreground tabular-nums">
+                    {availability.hasTargetProgress && targetProgress !== null
+                      ? formatPercentage(targetProgress, targetProgress % 1 === 0 ? 0 : 1)
+                      : "Belum tersedia"}
                   </p>
                 </div>
                 <div>
                   <p className="text-[11px] text-muted-foreground">Selisih Progres</p>
-                  <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-                    {availability.hasTargetProgress ? "-" : "Belum tersedia"}
+                  <p
+                    className={cn(
+                      "mt-0.5 font-mono text-sm font-bold tabular-nums",
+                      progressGap !== null && progressGap <= -15
+                        ? "text-primary"
+                        : progressGap !== null && progressGap >= 0
+                          ? "text-emerald-700"
+                          : "text-foreground"
+                    )}
+                  >
+                    {availability.hasTargetProgress && progressGap !== null
+                      ? `${progressGap > 0 ? "+" : ""}${formatPercentage(progressGap, progressGap % 1 === 0 ? 0 : 1)}`
+                      : "Belum tersedia"}
                   </p>
                 </div>
                 <div>
@@ -531,6 +554,7 @@ export function ProjectDetailView({
         <ProjectOverviewSection
           project={project}
           availability={availability}
+          richMetadata={richMetadata}
           media={media}
           partialMediaError={partialErrors.media}
           onRetry={() => router.refresh()}
@@ -543,6 +567,7 @@ export function ProjectDetailView({
         <ProjectBudgetSection
           project={project}
           availability={availability}
+          budgetData={richMetadata.budgetData}
           media={media}
           partialMediaError={partialErrors.media}
           onRetry={() => router.refresh()}
