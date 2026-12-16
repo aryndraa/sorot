@@ -133,13 +133,15 @@ export function ScaleXBar({
   duration = 1.25,
   title,
 }: ScaleXBarProps) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const isInView = useInView(ref, { once: true, amount: "some" });
   const prefersReducedMotion = useReducedMotion();
   const clamped = Math.min(Math.max(percentage, 0), 100);
 
   if (prefersReducedMotion) {
     return (
       <div
-        className={cn("h-full rounded-full", className)}
+        className={cn("h-full shrink-0 rounded-full", className)}
         style={{ width: `${clamped}%` }}
         title={title}
       />
@@ -147,14 +149,18 @@ export function ScaleXBar({
   }
 
   return (
-    <motion.div
-      initial={{ scaleX: 0 }}
-      whileInView={{ scaleX: 1 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration, delay, ease: EDITORIAL_EASE }}
-      className={cn("h-full origin-left rounded-full will-change-transform", className)}
+    <div
+      ref={ref}
+      className="h-full shrink-0 overflow-hidden"
       style={{ width: `${clamped}%` }}
       title={title}
-    />
+    >
+      <motion.div
+        initial={{ scaleX: 0 }}
+        animate={isInView ? { scaleX: 1 } : { scaleX: 0 }}
+        transition={{ duration, delay, ease: EDITORIAL_EASE }}
+        className={cn("h-full w-full origin-left rounded-full will-change-transform", className)}
+      />
+    </div>
   );
 }

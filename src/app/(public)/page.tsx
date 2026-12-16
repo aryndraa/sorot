@@ -5,7 +5,6 @@ import { LatestProjectsSection } from "@/components/public/latest-projects-secti
 import { MonthlyBudgetReport } from "@/components/public/monthly-budget-report";
 import { ProjectStatistics } from "@/components/public/project-statistics";
 import { PublicNewsSection } from "@/components/public/public-news-section";
-import { TransparencyEffortsSection } from "@/components/public/transparency-efforts-section";
 import { PUBLIC_NEWS_ITEMS } from "@/lib/constants/mock-projects";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { fetchHomepageDataFromSupabase } from "@/services/public/homepage-supabase.service";
@@ -56,8 +55,6 @@ export default async function LandingPage() {
           <LatestProjectsSection projects={[]} errorMessage={outcome.errorMessage} />
         </div>
 
-        <TransparencyEffortsSection />
-
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <MonthlyBudgetReport
             reportingYear={currentMakassarYear}
@@ -107,10 +104,7 @@ export default async function LandingPage() {
         <LatestProjectsSection projects={latestProjects} />
       </div>
 
-      {/* 4. Full Dark Contrast Section — Upaya Transparansi Anggaran */}
-      <TransparencyEffortsSection />
-
-      {/* 5, 6, 7. Alokasi Dana Bulanan, Peta Bali, & Berita */}
+      {/* 4, 5, 6. Alokasi Dana Bulanan, Peta Bali, & Berita */}
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <MonthlyBudgetReport
           reportingYear={budgetReport.reportingYear}

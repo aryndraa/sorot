@@ -143,7 +143,7 @@ export function ClosingCtaSection({
   return (
     <section
       aria-label="Ajakan partisipasi warga"
-      className="relative overflow-hidden border-t border-border/60 bg-background py-16 md:py-28 lg:py-32"
+      className="relative overflow-hidden bg-background py-16 md:py-28 lg:py-32"
     >
       {/* Left Side: up to 2 unique bento photos */}
       {leftPhotos.length > 0 && (

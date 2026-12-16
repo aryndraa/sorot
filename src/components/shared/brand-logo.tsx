@@ -55,10 +55,10 @@ export function BrandLogo({
   return (
     <span className={cn("inline-flex items-center", styles.wrapperGap, className)}>
       <Image
-        src={isDarkBg ? "/assets/images/logo-black-bg.svg" : "/assets/images/Logo-white-bg.svg"}
+        src={isDarkBg ? "/assets/images/logo-sorot-white.svg" : "/assets/images/logo-sorot-black.svg"}
         alt=""
-        width={800}
-        height={isDarkBg ? 440 : 476}
+        width={260}
+        height={256}
         unoptimized
         aria-hidden="true"
         className={cn(styles.logoHeight, "w-auto shrink-0 object-contain")}
