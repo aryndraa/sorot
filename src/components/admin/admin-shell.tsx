@@ -101,7 +101,7 @@ function buildAdminBreadcrumbs(pathname: string): BreadcrumbSegment[] {
 }
 
 export function AdminShell({
-  profile,
+  profile: _profile,
   counts,
   children,
 }: {
@@ -128,7 +128,6 @@ export function AdminShell({
   return (
     <div className="min-h-screen bg-background text-foreground">
       <AdminSidebar
-        profile={profile}
         counts={counts}
         isMobileOpen={isMobileOpen}
         onCloseMobile={() => setIsMobileOpen(false)}
@@ -172,13 +171,6 @@ export function AdminShell({
                 );
               })}
             </nav>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <span className="hidden items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-zinc-700 sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-foreground" aria-hidden="true" />
-              Super Admin
-            </span>
           </div>
         </header>
 

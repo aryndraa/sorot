@@ -19,7 +19,6 @@ import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AgencyStatusBadge } from "@/components/shared/status-badge";
 import { resetGovernmentDemoData } from "@/services/government/government-demo.service";
 import { notifyGovernment } from "@/services/government/government-toast";
 import { useGovernmentData } from "@/services/government/use-government-demo";
@@ -126,13 +125,13 @@ export function GovernmentSidebar({
   const sidebarContent = (
     <div className="flex h-full flex-col bg-card">
       {/* Brand & Mobile Close */}
-      <div className="flex h-14 items-center justify-between border-b border-border px-5">
+      <div className="flex h-14 items-center justify-between border-b border-border px-5 lg:justify-center">
         <Link
           href="/government/dashboard"
           onClick={onCloseMobile}
           className="flex items-center text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <BrandLogo tone="light" size="sm" panelLabel="Instansi" />
+          <BrandLogo tone="light" size="sm" />
         </Link>
 
         <button
@@ -145,30 +144,8 @@ export function GovernmentSidebar({
         </button>
       </div>
 
-      {/* Agency Identity Card */}
-      <div className="border-b border-border p-4">
-        <div className="rounded-2xl border border-border bg-secondary/70 p-3.5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-foreground">
-                {store?.agency.name ?? "Memuat instansi..."}
-              </p>
-              <p className="mt-0.5 truncate text-xs font-medium text-zinc-600">
-                {store?.agency.officerName ?? "Petugas Instansi"}
-              </p>
-            </div>
-          </div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <AgencyStatusBadge
-              status={store?.agency.status ?? "verified"}
-              className="text-[11px]"
-            />
-          </div>
-        </div>
-      </div>
-
       {/* Navigation Links */}
-      <nav aria-label="Menu Panel Instansi" className="flex-1 space-y-1 overflow-y-auto p-3">
+      <nav aria-label="Menu Panel Instansi" className="flex-1 space-y-1 overflow-y-auto p-3 pt-4">
         {navItems.map((item) => {
           const isActive =
             pathname === item.href ||

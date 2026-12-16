@@ -49,9 +49,9 @@ function SidebarNavContent({
         <Link
           href="/"
           onClick={onNavigate}
-          className="flex items-center rounded-full px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex items-center justify-start rounded-full py-1 pr-9 pl-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:justify-center lg:px-2"
         >
-          <BrandLogo tone="light" size="md" panelLabel="Warga" />
+          <BrandLogo tone="light" size="md" />
         </Link>
 
         {/* Primary Navigation */}
@@ -230,10 +230,7 @@ export function UserShell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-[11px] font-medium text-foreground">
-              Warga
-            </span>
+          <div className="flex items-center">
             <Link
               href="/user/profile"
               className="flex items-center gap-2 rounded-full border border-border bg-background py-1 pr-3 pl-1 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

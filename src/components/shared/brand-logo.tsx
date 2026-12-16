@@ -12,8 +12,6 @@ interface BrandLogoProps {
    */
   tone?: BrandTone;
   size?: BrandSize;
-  /** Optional panel role badge (e.g. "Warga", "Instansi") shown after the lockup */
-  panelLabel?: string;
   className?: string;
 }
 
@@ -49,7 +47,6 @@ const SIZE_STYLES: Record<
 export function BrandLogo({
   tone = "light",
   size = "md",
-  panelLabel,
   className,
 }: BrandLogoProps) {
   const styles = SIZE_STYLES[size];
@@ -88,19 +85,6 @@ export function BrandLogo({
           Bali
         </span>
       </span>
-
-      {panelLabel && (
-        <span
-          className={cn(
-            "ml-0.5 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none",
-            isDarkBg
-              ? "border-white/20 bg-white/10 text-zinc-200"
-              : "border-border bg-secondary text-zinc-700"
-          )}
-        >
-          {panelLabel}
-        </span>
-      )}
     </span>
   );
 }

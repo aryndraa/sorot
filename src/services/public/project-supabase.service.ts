@@ -21,12 +21,13 @@ export function getCategoryFallbackImage(categoryName: string): string {
 }
 
 interface JoinedMediaRow {
-  id: string;
   file_path: string;
   file_type: string;
-  caption: string | null;
   created_at: string;
 }
+
+const MAX_LISTING_DESCRIPTION_LENGTH = 240;
+const MAX_CACHE_PAYLOAD_BYTES = 1_800_000; // Safe margin below Next.js 2 MB unstable_cache limit
 
 function isImageMedia(media: JoinedMediaRow): boolean {
   const normalized = media.file_type.toLowerCase();
@@ -52,159 +53,182 @@ export type FetchPublicProjectsOutcome =
       errorMessage: string;
     };
 
-/**
- * Queries live public project records directly from Supabase (public.projects)
- * along with agencies, regions, project_categories, and project_media under RLS.
- */
-const fetchPublicProjectsCached = unstable_cache(
-  async (): Promise<Extract<FetchPublicProjectsOutcome, { ok: true }>> => {
-    const supabase = createSupabasePublicClient();
+function resolveSafeListingImageUrl(
+  supabase: ReturnType<typeof createSupabasePublicClient>,
+  rawCoverUrl: string,
+  primaryImage: JoinedMediaRow | undefined,
+  categoryName: string
+): string {
+  // Never store Base64 `data:` URIs in Next.js Data Cache (can exceed 2 MB limit).
+  if (
+    rawCoverUrl &&
+    !rawCoverUrl.startsWith("data:") &&
+    (rawCoverUrl.startsWith("http://") ||
+      rawCoverUrl.startsWith("https://") ||
+      rawCoverUrl.startsWith("/"))
+  ) {
+    return rawCoverUrl;
+  }
 
-    const [projectsRes, regionsRes, categoriesRes] = await Promise.all([
-      supabase
-        .from("projects")
-        .select(
-          `
-          id,
-          code,
-          name,
-          description,
-          status,
-          progress,
-          budget_ceiling,
-          realization,
-          contractor,
-          start_date,
-          end_date,
-          latitude,
-          longitude,
-          funding_source,
-          is_planned,
-          image_url,
-          created_at,
-          updated_at,
-          agencies!projects_agency_id_fkey ( id, name ),
-          regions!projects_region_id_fkey ( id, name ),
-          project_categories!projects_category_id_fkey ( id, name ),
-          project_media ( id, file_path, file_type, caption, created_at )
-        `
-        )
-        .neq("status", "planned")
-        .eq("is_planned", false)
-        .order("updated_at", { ascending: false }),
-      supabase
-        .from("regions")
-        .select("id, name")
-        .in("type", ["regency", "city"])
-        .order("name", { ascending: true }),
-      supabase
-        .from("project_categories")
-        .select("id, name")
-        .order("name", { ascending: true }),
-    ]);
-
-    if (projectsRes.error) {
-      throw new Error(
-        "Gagal memuat daftar proyek dari database. Pastikan koneksi jaringan dan kebijakan akses publik tersedia."
-      );
-    }
-
-    const rows = projectsRes.data ?? [];
-
-    const projects: PublicProjectSummary[] = rows.map((row) => {
-      const agencyRelation = Array.isArray(row.agencies) ? row.agencies[0] : row.agencies;
-      const regionRelation = Array.isArray(row.regions) ? row.regions[0] : row.regions;
-      const categoryRelation = Array.isArray(row.project_categories)
-        ? row.project_categories[0]
-        : row.project_categories;
-
-      const categoryName = categoryRelation?.name ?? "Lainnya";
-      const regionName = regionRelation?.name ?? "Provinsi Bali";
-      const agencyName = agencyRelation?.name ?? "Instansi Belum Terverifikasi";
-
-      const mediaList: JoinedMediaRow[] = Array.isArray(row.project_media)
-        ? [...row.project_media].sort(
-            (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-          )
-        : [];
-
-      const primaryImage = mediaList.find(isImageMedia);
-      const rawCoverUrl = typeof row.image_url === "string" ? row.image_url.trim() : "";
-      let imageUrl = getCategoryFallbackImage(categoryName);
-
+  if (primaryImage?.file_path) {
+    const rawPath = primaryImage.file_path.trim();
+    if (rawPath && !rawPath.startsWith("data:")) {
       if (
-        rawCoverUrl &&
-        (rawCoverUrl.startsWith("http://") ||
-          rawCoverUrl.startsWith("https://") ||
-          rawCoverUrl.startsWith("/") ||
-          rawCoverUrl.startsWith("data:"))
+        rawPath.startsWith("http://") ||
+        rawPath.startsWith("https://") ||
+        rawPath.startsWith("/")
       ) {
-        imageUrl = rawCoverUrl;
-      } else if (primaryImage?.file_path) {
-        const rawPath = primaryImage.file_path.trim();
-        if (
-          rawPath.startsWith("http://") ||
-          rawPath.startsWith("https://") ||
-          rawPath.startsWith("/")
-        ) {
-          imageUrl = rawPath;
-        } else {
-          const normalizedBucketPath = rawPath.replace(/^project-media\//, "");
-          const { data: publicUrlData } = supabase.storage
-            .from("project-media")
-            .getPublicUrl(normalizedBucketPath);
-          if (publicUrlData?.publicUrl) {
-            imageUrl = publicUrlData.publicUrl;
-          }
-        }
+        return rawPath;
       }
+      const normalizedBucketPath = rawPath.replace(/^project-media\//, "");
+      const { data: publicUrlData } = supabase.storage
+        .from("project-media")
+        .getPublicUrl(normalizedBucketPath);
+      if (publicUrlData?.publicUrl) {
+        return publicUrlData.publicUrl;
+      }
+    }
+  }
 
-      return {
-        id: row.id,
-        code: row.code,
-        name: row.name,
-        category: categoryName,
-        region: regionName,
-        agency: agencyName,
-        budgetCeiling: Number(row.budget_ceiling ?? 0),
-        realization: Number(row.realization ?? 0),
-        progress: Number(row.progress ?? 0),
-        status: row.status,
-        contractor: row.contractor ?? "-",
-        startDate: row.start_date,
-        endDate: row.end_date,
-        latitude: row.latitude ?? 0,
-        longitude: row.longitude ?? 0,
-        fundingSource: row.funding_source ?? "-",
-        description: row.description ?? "",
-        imageUrl,
-        isPlanned: Boolean(row.is_planned),
-        updatedAt: row.updated_at,
-      };
-    });
+  return getCategoryFallbackImage(categoryName);
+}
 
-    const regionOptions =
-      regionsRes.data && regionsRes.data.length > 0
-        ? regionsRes.data.map((r) => r.name)
-        : Array.from(new Set(projects.map((p) => p.region))).sort((a, b) =>
-            a.localeCompare(b, "id")
-          );
+async function queryPublicProjectsListUncached(): Promise<PublicProjectSummary[]> {
+  const supabase = createSupabasePublicClient();
 
-    const categoryOptions =
-      categoriesRes.data && categoriesRes.data.length > 0
-        ? categoriesRes.data.map((c) => c.name)
-        : Array.from(new Set(projects.map((p) => p.category))).sort((a, b) =>
-            a.localeCompare(b, "id")
-          );
+  const projectsRes = await supabase
+    .from("projects")
+    .select(
+      `
+      id,
+      code,
+      name,
+      description,
+      status,
+      progress,
+      budget_ceiling,
+      realization,
+      end_date,
+      is_planned,
+      image_url,
+      updated_at,
+      agencies!projects_agency_id_fkey ( name ),
+      regions!projects_region_id_fkey ( name ),
+      project_categories!projects_category_id_fkey ( name ),
+      project_media ( file_path, file_type, created_at )
+    `
+    )
+    .neq("status", "planned")
+    .eq("is_planned", false)
+    .order("updated_at", { ascending: false });
+
+  if (projectsRes.error) {
+    throw new Error(
+      "Gagal memuat daftar proyek dari database. Pastikan koneksi jaringan dan kebijakan akses publik tersedia."
+    );
+  }
+
+  const rows = projectsRes.data ?? [];
+
+  return rows.map((row) => {
+    const agencyRelation = Array.isArray(row.agencies) ? row.agencies[0] : row.agencies;
+    const regionRelation = Array.isArray(row.regions) ? row.regions[0] : row.regions;
+    const categoryRelation = Array.isArray(row.project_categories)
+      ? row.project_categories[0]
+      : row.project_categories;
+
+    const categoryName = categoryRelation?.name ?? "Lainnya";
+    const regionName = regionRelation?.name ?? "Provinsi Bali";
+    const agencyName = agencyRelation?.name ?? "Instansi Belum Terverifikasi";
+
+    const mediaList: JoinedMediaRow[] = Array.isArray(row.project_media)
+      ? [...row.project_media].sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        )
+      : [];
+
+    const primaryImage = mediaList.find(isImageMedia);
+    const rawCoverUrl = typeof row.image_url === "string" ? row.image_url.trim() : "";
+    const imageUrl = resolveSafeListingImageUrl(supabase, rawCoverUrl, primaryImage, categoryName);
+
+    const rawDesc = typeof row.description === "string" ? row.description.trim() : "";
+    const compactDescription =
+      rawDesc.length > MAX_LISTING_DESCRIPTION_LENGTH
+        ? rawDesc.slice(0, MAX_LISTING_DESCRIPTION_LENGTH)
+        : rawDesc;
 
     return {
-      ok: true,
-      projects,
-      regionOptions,
-      categoryOptions,
+      id: row.id,
+      code: row.code,
+      name: row.name,
+      category: categoryName,
+      region: regionName,
+      agency: agencyName,
+      budgetCeiling: Number(row.budget_ceiling ?? 0),
+      realization: Number(row.realization ?? 0),
+      progress: Number(row.progress ?? 0),
+      status: row.status,
+      contractor: "-",
+      startDate: "",
+      endDate: row.end_date,
+      latitude: 0,
+      longitude: 0,
+      fundingSource: "-",
+      description: compactDescription,
+      imageUrl,
+      isPlanned: Boolean(row.is_planned),
+      updatedAt: row.updated_at,
     };
+  });
+}
+
+const fetchPublicRegionOptionsCached = unstable_cache(
+  async (): Promise<string[]> => {
+    const supabase = createSupabasePublicClient();
+    const { data } = await supabase
+      .from("regions")
+      .select("name")
+      .in("type", ["regency", "city"])
+      .order("name", { ascending: true });
+    return (data ?? []).map((r) => r.name);
   },
-  ["public-projects-list"],
+  ["public-projects-region-options"],
+  {
+    revalidate: SOROT_CACHE_TTL.referenceSeconds,
+    tags: [SOROT_CACHE_TAGS.regions],
+  }
+);
+
+const fetchPublicCategoryOptionsCached = unstable_cache(
+  async (): Promise<string[]> => {
+    const supabase = createSupabasePublicClient();
+    const { data } = await supabase
+      .from("project_categories")
+      .select("name")
+      .order("name", { ascending: true });
+    return (data ?? []).map((c) => c.name);
+  },
+  ["public-projects-category-options"],
+  {
+    revalidate: SOROT_CACHE_TTL.referenceSeconds,
+    tags: [SOROT_CACHE_TAGS.categories],
+  }
+);
+
+/**
+ * Queries live public project summaries from Supabase (`public.projects` + relations)
+ * with a compact payload guaranteed to stay below Next.js 2 MB Data Cache limit.
+ */
+const fetchPublicProjectsListCached = unstable_cache(
+  async (): Promise<PublicProjectSummary[]> => {
+    const projects = await queryPublicProjectsListUncached();
+    const payloadBytes = new TextEncoder().encode(JSON.stringify(projects)).length;
+    if (payloadBytes > MAX_CACHE_PAYLOAD_BYTES) {
+      throw new Error(`CACHE_PAYLOAD_TOO_LARGE:${payloadBytes}`);
+    }
+    return projects;
+  },
+  ["public-projects-list-v2"],
   {
     revalidate: SOROT_CACHE_TTL.projectsSeconds,
     tags: [
@@ -218,7 +242,44 @@ const fetchPublicProjectsCached = unstable_cache(
 
 export async function fetchPublicProjectsFromSupabase(): Promise<FetchPublicProjectsOutcome> {
   try {
-    return await fetchPublicProjectsCached();
+    let projects: PublicProjectSummary[];
+    try {
+      projects = await fetchPublicProjectsListCached();
+    } catch (cacheErr) {
+      const msg = cacheErr instanceof Error ? cacheErr.message : "";
+      if (msg.startsWith("CACHE_PAYLOAD_TOO_LARGE:") || msg.includes("2MB")) {
+        console.warn("[PublicProjects] Bypassing Data Cache due to payload size:", msg);
+        projects = await queryPublicProjectsListUncached();
+      } else {
+        throw cacheErr;
+      }
+    }
+
+    const [cachedRegions, cachedCategories] = await Promise.all([
+      fetchPublicRegionOptionsCached().catch(() => [] as string[]),
+      fetchPublicCategoryOptionsCached().catch(() => [] as string[]),
+    ]);
+
+    const regionOptions =
+      cachedRegions.length > 0
+        ? cachedRegions
+        : Array.from(new Set(projects.map((p) => p.region))).sort((a, b) =>
+            a.localeCompare(b, "id")
+          );
+
+    const categoryOptions =
+      cachedCategories.length > 0
+        ? cachedCategories
+        : Array.from(new Set(projects.map((p) => p.category))).sort((a, b) =>
+            a.localeCompare(b, "id")
+          );
+
+    return {
+      ok: true,
+      projects,
+      regionOptions,
+      categoryOptions,
+    };
   } catch (err) {
     return {
       ok: false,

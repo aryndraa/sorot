@@ -110,7 +110,11 @@ export async function updateSession(request: NextRequest) {
 
     if (profileRow.role !== USER_ROLES.CITIZEN) {
       const destination =
-        profileRow.role === USER_ROLES.GOVERNMENT ? "/government/dashboard" : "/";
+        profileRow.role === USER_ROLES.GOVERNMENT
+          ? "/government/dashboard"
+          : profileRow.role === USER_ROLES.ADMIN
+            ? "/admin/dashboard"
+            : "/";
       return createRedirectWithCookies(request, supabaseResponse, destination);
     }
 

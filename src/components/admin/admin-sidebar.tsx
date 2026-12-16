@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/shared/brand-logo";
-import type { AdminProfile, AdminSidebarCounts } from "@/services/admin/admin-session.service";
+import type { AdminSidebarCounts } from "@/services/admin/admin-session.service";
 
 interface NavItem {
   label: string;
@@ -30,7 +30,6 @@ interface NavItem {
 }
 
 interface AdminSidebarProps {
-  profile: AdminProfile;
   counts: AdminSidebarCounts;
   isMobileOpen: boolean;
   onCloseMobile: () => void;
@@ -42,7 +41,6 @@ interface NavGroup {
 }
 
 export function AdminSidebar({
-  profile,
   counts,
   isMobileOpen,
   onCloseMobile,
@@ -118,13 +116,13 @@ export function AdminSidebar({
   const sidebarContent = (
     <div className="flex h-full flex-col bg-card">
       {/* Brand & Mobile Close */}
-      <div className="flex h-14 items-center justify-between border-b border-border px-5">
+      <div className="flex h-14 items-center justify-between border-b border-border px-5 lg:justify-center">
         <Link
           href="/admin/dashboard"
           onClick={onCloseMobile}
           className="flex items-center text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <BrandLogo tone="light" size="sm" panelLabel="Admin" />
+          <BrandLogo tone="light" size="sm" />
         </Link>
 
         <button
@@ -137,18 +135,8 @@ export function AdminSidebar({
         </button>
       </div>
 
-      {/* Admin Identity Card */}
-      <div className="border-b border-border p-4">
-        <div className="rounded-2xl border border-border bg-secondary/70 p-3.5">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-foreground">{profile.fullName}</p>
-            <p className="mt-0.5 truncate text-xs font-medium text-zinc-600">{profile.email}</p>
-          </div>
-        </div>
-      </div>
-
       {/* Navigation Links (4 Grouped Sections) */}
-      <nav aria-label="Menu Panel Admin" className="flex-1 space-y-4 overflow-y-auto p-3">
+      <nav aria-label="Menu Panel Admin" className="flex-1 space-y-4 overflow-y-auto p-3 pt-4">
         {navGroups.map((group) => (
           <div key={group.label} className="space-y-1">
             <p className="px-3.5 pb-0.5 text-[11px] font-semibold text-zinc-400">

@@ -325,24 +325,10 @@ async function resolveSessionInternal(
     }
   }
 
-  if (!allowDemoAutoSignIn) {
-    return null;
-  }
-
-  const { data: signInData, error: signInError } =
-    await supabase.auth.signInWithPassword({
-      email: DEMO_GOVERNMENT_EMAIL,
-      password: DEMO_GOVERNMENT_PASSWORD,
-    });
-
-  if (signInError || !signInData.user) {
-    return null;
-  }
-
-  return readGovProfile(
-    signInData.user.id,
-    signInData.user.email ?? DEMO_GOVERNMENT_EMAIL
-  );
+  // Never auto-sign-in as demo government account when an unauthenticated visitor
+  // or a non-government user (e.g. citizen/admin) hits a government service.
+  void allowDemoAutoSignIn;
+  return null;
 }
 
 export async function ensureGovernmentSession(

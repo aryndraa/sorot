@@ -162,27 +162,6 @@ export function GovernmentShell({ children }: { children: React.ReactNode }) {
               })}
             </nav>
           </div>
-
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <span className="hidden items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-zinc-700 sm:inline-flex">
-              <span
-                className={cn(
-                  "h-1.5 w-1.5 rounded-full",
-                  isLoading
-                    ? "bg-zinc-400"
-                    : isLiveSupabase
-                      ? "bg-foreground"
-                      : "bg-primary"
-                )}
-                aria-hidden="true"
-              />
-              {isLoading
-                ? "Memuat..."
-                : isLiveSupabase
-                  ? "Petugas Instansi"
-                  : "Mode Lokal"}
-            </span>
-          </div>
         </header>
 
         {/* Agency Suspended / Unverified Banner */}
