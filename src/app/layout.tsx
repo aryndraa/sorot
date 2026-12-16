@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Manrope } from "next/font/google";
+import { IntroSplash } from "@/components/shared/intro-splash";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -32,7 +33,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id" className={`${manrope.variable} ${jetbrainsMono.variable}`}>
-      <body className="min-h-screen bg-background text-foreground">{children}</body>
+      <body className="min-h-screen bg-background text-foreground">
+        <IntroSplash />
+        {children}
+      </body>
     </html>
   );
 }

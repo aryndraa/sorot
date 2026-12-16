@@ -1,0 +1,122 @@
+.sorot-splash {
+  --splash-bg: #F4F3F0;
+  --splash-ink: #151515;
+  --splash-red: #E62E2D;
+  background-color: var(--splash-bg);
+  color: var(--splash-ink);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.sorot-splash-slot {
+  width: min(78vw, 560px);
+}
+
+.sorot-splash-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sorot-splash .ink {
+  fill: var(--splash-ink);
+}
+
+.sorot-splash .red {
+  fill: var(--splash-red);
+}
+
+.sorot-splash .word .red,
+.sorot-splash .word .ink {
+  fill: var(--foreground, #0d0d0f);
+}
+
+.sorot-splash .mark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sorotSplashZoom 2.8s cubic-bezier(0.45, 0, 0.25, 1) both;
+}
+
+@keyframes sorotSplashZoom {
+  0% {
+    transform: scale(0.78);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.sorot-splash .mark path {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: sorotSplashRise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--d);
+}
+
+@keyframes sorotSplashRise {
+  from {
+    clip-path: inset(100% -1px -1px -1px);
+    transform: translateY(22px);
+  }
+  to {
+    clip-path: inset(-1px);
+    transform: none;
+  }
+}
+
+.sorot-splash .mark path.pin {
+  animation: sorotSplashBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: var(--d);
+}
+
+@keyframes sorotSplashBounce {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.sorot-splash .all {
+  animation: sorotSplashShift 0.8s cubic-bezier(0.65, 0, 0.25, 1) 1.9s both;
+}
+
+@keyframes sorotSplashShift {
+  from {
+    transform: translateX(233px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.sorot-splash .word {
+  animation: sorotSplashTxt 0.6s ease-out 2.15s both;
+}
+
+@keyframes sorotSplashTxt {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sorot-splash .mark,
+  .sorot-splash .mark path,
+  .sorot-splash .mark path.pin,
+  .sorot-splash .all,
+  .sorot-splash .word {
+    animation: none;
+  }
+}
