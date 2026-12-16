@@ -197,7 +197,7 @@ export function UserFeedbacksView({
       <header className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6">
         <div className="space-y-1">
           <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            My Feedbacks
+            Masukan Saya
           </h1>
           <p className="text-sm text-muted-foreground">
             Daftar masukan dan pertanyaan yang telah Anda kirim.
@@ -212,7 +212,7 @@ export function UserFeedbacksView({
           className="shrink-0 self-start sm:self-auto"
         >
           <MessageSquarePlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>Give Feedback</span>
+          <span>Berikan Masukan</span>
         </Button>
       </header>
 

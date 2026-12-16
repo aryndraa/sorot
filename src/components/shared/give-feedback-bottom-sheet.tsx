@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import {
   AlertCircle,
   Building2,
@@ -66,6 +67,27 @@ export function GiveFeedbackBottomSheet({
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const projectComboboxRef = React.useRef<HTMLDivElement | null>(null);
+  const projectListboxRef = React.useRef<HTMLDivElement | null>(null);
+  const [dropdownRect, setDropdownRect] = React.useState<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
+
+  const updateDropdownRect = React.useCallback(() => {
+    const el = projectComboboxRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom - 16;
+    const maxHeight = Math.max(120, Math.min(224, spaceBelow));
+    setDropdownRect({
+      top: rect.bottom + 8,
+      left: rect.left,
+      width: rect.width,
+      maxHeight,
+    });
+  }, []);
 
   const filteredProjectOptions = React.useMemo(() => {
     const q = projectSearch.trim().toLowerCase();
@@ -76,20 +98,29 @@ export function GiveFeedbackBottomSheet({
   React.useEffect(() => {
     if (!isProjectDropdownOpen) return;
 
+    const rafId = window.requestAnimationFrame(updateDropdownRect);
+
     const handlePointerDown = (event: MouseEvent) => {
-      if (
-        projectComboboxRef.current &&
-        !projectComboboxRef.current.contains(event.target as Node)
-      ) {
+      const target = event.target as Node;
+      const inCombobox = projectComboboxRef.current?.contains(target) ?? false;
+      const inListbox = projectListboxRef.current?.contains(target) ?? false;
+      if (!inCombobox && !inListbox) {
         setIsProjectDropdownOpen(false);
       }
     };
 
+    const handleReposition = () => updateDropdownRect();
+
     document.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("resize", handleReposition);
+    window.addEventListener("scroll", handleReposition, true);
     return () => {
+      window.cancelAnimationFrame(rafId);
       document.removeEventListener("mousedown", handlePointerDown);
+      window.removeEventListener("resize", handleReposition);
+      window.removeEventListener("scroll", handleReposition, true);
     };
-  }, [isProjectDropdownOpen]);
+  }, [isProjectDropdownOpen, updateDropdownRect]);
 
   const isLockedProject = Boolean(lockedProject);
   const effectiveProjectId = lockedProject ? lockedProject.id : selectedProjectId;
@@ -224,7 +255,7 @@ export function GiveFeedbackBottomSheet({
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-labelledby="give-feedback-sheet-title"
@@ -234,38 +265,41 @@ export function GiveFeedbackBottomSheet({
             initial={{ opacity: prefersReducedMotion ? 1 : 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: prefersReducedMotion ? 1 : 0 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.25 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
             onClick={handleClose}
             className="fixed inset-0 bg-surface-dark/60 backdrop-blur-xs"
             aria-hidden="true"
           />
 
-          {/* Bottom Sheet Panel */}
+          {/* Centered Pop-Up Modal */}
           <motion.div
-            initial={{ y: prefersReducedMotion ? 0 : "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: prefersReducedMotion ? 0 : "100%" }}
+            initial={
+              prefersReducedMotion
+                ? { opacity: 1, scale: 1, y: 0 }
+                : { opacity: 0, scale: 0.96, y: 12 }
+            }
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={
+              prefersReducedMotion
+                ? { opacity: 1, scale: 1, y: 0 }
+                : { opacity: 0, scale: 0.96, y: 8 }
+            }
             transition={
               prefersReducedMotion
                 ? { duration: 0 }
-                : { duration: 0.35, ease: [0.16, 1, 0.3, 1] }
+                : { duration: 0.25, ease: [0.16, 1, 0.3, 1] }
             }
             onClick={(event) => event.stopPropagation()}
-            className="relative z-10 flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl border-t border-x border-border bg-card shadow-2xl"
+            className="relative z-10 flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
           >
-            {/* Top Drag Handle */}
-            <div className="flex justify-center pt-3 pb-1">
-              <span className="h-1 w-10 rounded-full bg-border" aria-hidden="true" />
-            </div>
-
             {/* Header */}
-            <div className="flex items-start justify-between gap-4 border-b border-border px-5 pt-2 pb-4 sm:px-7">
+            <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
               <div className="space-y-1">
                 <h2
                   id="give-feedback-sheet-title"
                   className="font-heading text-lg font-bold tracking-tight text-foreground sm:text-xl"
                 >
-                  Give Feedback
+                  Berikan Masukan
                 </h2>
                 <p className="text-xs text-muted-foreground sm:text-sm">
                   Bagikan pertanyaan, saran, atau pendapat Anda mengenai proyek pembangunan.
@@ -276,7 +310,7 @@ export function GiveFeedbackBottomSheet({
                 type="button"
                 onClick={handleClose}
                 disabled={isSubmitting}
-                aria-label="Tutup panel Give Feedback"
+                aria-label="Tutup panel Berikan Masukan"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -384,53 +418,66 @@ export function GiveFeedbackBottomSheet({
                         </button>
                       </div>
 
-                      {isProjectDropdownOpen && (
-                        <div
-                          id="feedback-project-listbox"
-                          role="listbox"
-                          aria-label="Daftar proyek pembangunan"
-                          className="absolute top-full right-0 left-0 z-30 mt-2 max-h-56 overflow-y-auto rounded-2xl border border-border bg-card p-1.5 shadow-lg"
-                        >
-                          {filteredProjectOptions.length === 0 ? (
-                            <p className="px-3 py-3 text-center text-xs text-muted-foreground">
-                              Tidak ada proyek yang cocok dengan pencarian Anda.
-                            </p>
-                          ) : (
-                            filteredProjectOptions.map((project, index) => {
-                              const isSelected = project.id === selectedProjectId;
-                              const isHighlighted = index === highlightedProjectIndex;
-                              return (
-                                <button
-                                  key={project.id}
-                                  type="button"
-                                  role="option"
-                                  aria-selected={isSelected}
-                                  onMouseDown={(event) => event.preventDefault()}
-                                  onMouseEnter={() => setHighlightedProjectIndex(index)}
-                                  onClick={() => handleSelectProjectOption(project)}
-                                  className={cn(
-                                    "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-xs transition-colors",
-                                    isSelected
-                                      ? "bg-primary/10 font-semibold text-primary"
-                                      : isHighlighted
-                                        ? "bg-muted font-medium text-foreground"
-                                        : "font-medium text-foreground hover:bg-muted/70"
-                                  )}
-                                >
-                                  <span className="leading-snug">{project.label}</span>
-                                  {isSelected && (
-                                    <Check
-                                      className="h-3.5 w-3.5 shrink-0 text-primary"
-                                      strokeWidth={2}
-                                      aria-hidden="true"
-                                    />
-                                  )}
-                                </button>
-                              );
-                            })
-                          )}
-                        </div>
-                      )}
+                      {isProjectDropdownOpen &&
+                        dropdownRect &&
+                        typeof document !== "undefined" &&
+                        createPortal(
+                          <div
+                            ref={projectListboxRef}
+                            id="feedback-project-listbox"
+                            role="listbox"
+                            aria-label="Daftar proyek pembangunan"
+                            onClick={(event) => event.stopPropagation()}
+                            style={{
+                              position: "fixed",
+                              top: dropdownRect.top,
+                              left: dropdownRect.left,
+                              width: dropdownRect.width,
+                              maxHeight: dropdownRect.maxHeight,
+                            }}
+                            className="z-[60] overflow-y-auto rounded-2xl border border-border bg-card p-1.5 shadow-xl"
+                          >
+                            {filteredProjectOptions.length === 0 ? (
+                              <p className="px-3 py-3 text-center text-xs text-muted-foreground">
+                                Tidak ada proyek yang cocok dengan pencarian Anda.
+                              </p>
+                            ) : (
+                              filteredProjectOptions.map((project, index) => {
+                                const isSelected = project.id === selectedProjectId;
+                                const isHighlighted = index === highlightedProjectIndex;
+                                return (
+                                  <button
+                                    key={project.id}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={isSelected}
+                                    onMouseDown={(event) => event.preventDefault()}
+                                    onMouseEnter={() => setHighlightedProjectIndex(index)}
+                                    onClick={() => handleSelectProjectOption(project)}
+                                    className={cn(
+                                      "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-xs transition-colors",
+                                      isSelected
+                                        ? "bg-primary/10 font-semibold text-primary"
+                                        : isHighlighted
+                                          ? "bg-muted font-medium text-foreground"
+                                          : "font-medium text-foreground hover:bg-muted/70"
+                                    )}
+                                  >
+                                    <span className="leading-snug">{project.label}</span>
+                                    {isSelected && (
+                                      <Check
+                                        className="h-3.5 w-3.5 shrink-0 text-primary"
+                                        strokeWidth={2}
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                  </button>
+                                );
+                              })
+                            )}
+                          </div>,
+                          document.body
+                        )}
                     </div>
                   )}
                 </div>
