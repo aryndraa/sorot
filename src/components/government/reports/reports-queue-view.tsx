@@ -298,7 +298,7 @@ export function ReportsQueueView() {
                   <th className="px-4 py-3.5">Pelapor &amp; Lokasi</th>
                   <th className="px-4 py-3.5">Prioritas</th>
                   <th className="px-4 py-3.5">Status</th>
-                  <th className="px-4 py-3.5 text-right">Aksi</th>
+                  <th className="px-4 py-3.5 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border text-sm">
@@ -360,7 +360,7 @@ export function ReportsQueueView() {
                       )}
                     </td>
 
-                    <td className="px-4 py-4 align-top text-right">
+                    <td className="px-4 py-4 align-top text-center">
                       <Link
                         href={`/government/reports/${report.id}`}
                         className={buttonVariants({ variant: "dark", size: "sm" })}

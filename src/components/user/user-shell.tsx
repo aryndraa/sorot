@@ -4,8 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ArrowLeft,
-  FilePlus2,
+  ArrowUpRight,
   FileText,
   LayoutDashboard,
   Menu,
@@ -85,14 +84,14 @@ function SidebarNavContent({
       </div>
 
       {/* Footer Back to Public */}
-      <div className="border-t border-border pt-4">
+      <div className="border-t border-border pt-3.5">
         <Link
           href="/"
           onClick={onNavigate}
-          className="flex items-center gap-2.5 rounded-full px-3.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium text-zinc-700 transition-colors duration-150 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           <span>Kembali ke Website Publik</span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-zinc-500" strokeWidth={1.75} aria-hidden="true" />
         </Link>
       </div>
     </div>

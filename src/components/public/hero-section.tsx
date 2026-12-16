@@ -25,7 +25,15 @@ export function HeroSection() {
                 className="inline-flex flex-wrap items-center gap-x-3 gap-y-2 will-change-transform"
               >
                 <span>Pantau</span>
-                <span className="relative hidden h-9 w-20 overflow-hidden rounded-full bg-muted align-middle sm:inline-block lg:h-11 lg:w-24">
+                <motion.span
+                  animate={prefersReducedMotion ? undefined : { y: [0, -3, 0] }}
+                  transition={
+                    prefersReducedMotion
+                      ? undefined
+                      : { duration: 6, repeat: Infinity, ease: "easeInOut" }
+                  }
+                  className="relative hidden h-9 w-20 overflow-hidden rounded-full bg-muted align-middle will-change-transform sm:inline-block lg:h-11 lg:w-24"
+                >
                   <motion.span
                     initial={prefersReducedMotion ? false : { scale: 1.16 }}
                     animate={{ scale: 1 }}
@@ -40,7 +48,7 @@ export function HeroSection() {
                       className="object-cover"
                     />
                   </motion.span>
-                </span>
+                </motion.span>
                 <span>Proyek</span>
               </motion.span>
             </span>
@@ -54,7 +62,15 @@ export function HeroSection() {
                 className="inline-flex flex-wrap items-center gap-x-3 gap-y-2 will-change-transform"
               >
                 <span>Publik Bali.</span>
-                <span className="relative hidden h-9 w-20 overflow-hidden rounded-full bg-muted align-middle sm:inline-block lg:h-11 lg:w-24">
+                <motion.span
+                  animate={prefersReducedMotion ? undefined : { y: [0, 3, 0] }}
+                  transition={
+                    prefersReducedMotion
+                      ? undefined
+                      : { duration: 6.5, repeat: Infinity, ease: "easeInOut", delay: 0.5 }
+                  }
+                  className="relative hidden h-9 w-20 overflow-hidden rounded-full bg-muted align-middle will-change-transform sm:inline-block lg:h-11 lg:w-24"
+                >
                   <motion.span
                     initial={prefersReducedMotion ? false : { scale: 1.16 }}
                     animate={{ scale: 1 }}
@@ -69,24 +85,29 @@ export function HeroSection() {
                       className="object-cover"
                     />
                   </motion.span>
-                </span>
+                </motion.span>
               </motion.span>
             </span>
           </h1>
         </div>
 
-        <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1.0, delay: 0.24, ease: EDITORIAL_EASE }}
-          className="space-y-5 will-change-transform lg:col-span-4"
-        >
-          <p className="text-sm leading-relaxed text-muted-foreground">
+        <div className="space-y-5 lg:col-span-4">
+          <motion.p
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.85, delay: 0.22, ease: EDITORIAL_EASE }}
+            className="text-sm leading-relaxed text-muted-foreground will-change-transform"
+          >
             SOROT membuka data progres fisik, jadwal pengerjaan, dan alokasi dana proyek publik di 9
             kabupaten dan kota di Bali agar dapat diawasi langsung oleh warga tanpa wajib login.
-          </p>
+          </motion.p>
 
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.85, delay: 0.34, ease: EDITORIAL_EASE }}
+            className="flex flex-wrap items-center justify-between gap-4 will-change-transform"
+          >
             <div className="flex items-center gap-2.5">
               <CountUpNumber
                 value={128}
@@ -111,8 +132,8 @@ export function HeroSection() {
                 aria-hidden="true"
               />
             </Link>
-          </div>
-        </motion.div>
+          </motion.div>
+        </div>
       </div>
 
       {/* Bottom Asymmetric 2-Image Showcase: Outer Frame Glides Up + Inner Image Slow Settle */}

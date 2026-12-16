@@ -2,18 +2,14 @@
 
 import * as React from "react";
 import { motion, useInView, useReducedMotion } from "motion/react";
+import { SOROT_EASE, SOROT_SPRING_PILL } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 /** Ultra-smooth editorial Quint/Expo-Out curve */
-export const EDITORIAL_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+export const EDITORIAL_EASE = SOROT_EASE;
 
 /** Damped spring transition for sliding filter pills */
-export const SPRING_PILL_TRANSITION = {
-  type: "spring" as const,
-  stiffness: 220,
-  damping: 30,
-  mass: 0.95,
-};
+export const SPRING_PILL_TRANSITION = SOROT_SPRING_PILL;
 
 interface RevealProps {
   children: React.ReactNode;
