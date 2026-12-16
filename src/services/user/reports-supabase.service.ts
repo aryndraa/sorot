@@ -192,7 +192,7 @@ export async function fetchUserReportDetailFromSupabase(
         .maybeSingle(),
       supabase
         .from("report_media")
-        .select("id, file_path, created_at")
+        .select("id, file_path, uploaded_by_role, caption, created_at")
         .eq("report_id", reportId)
         .order("created_at", { ascending: true }),
       supabase
@@ -224,13 +224,26 @@ export async function fetchUserReportDetailFromSupabase(
 
     const agencyName = agencyRel?.name ?? "Instansi Pelaksana";
 
-    const citizenPhotos: UserReportMediaItem[] = (mediaRes.data ?? []).map((media, idx) => ({
-      id: media.id,
-      url: resolveReportMediaUrl(supabase, media.file_path),
-      caption: `Foto bukti laporan #${idx + 1}`,
-      uploadedAt: media.created_at,
-      kind: "citizen_initial",
-    }));
+    const mediaRows = mediaRes.data ?? [];
+    const citizenPhotos: UserReportMediaItem[] = mediaRows
+      .filter((media) => media.uploaded_by_role !== "government")
+      .map((media, idx) => ({
+        id: media.id,
+        url: resolveReportMediaUrl(supabase, media.file_path),
+        caption: media.caption || `Foto bukti laporan #${idx + 1}`,
+        uploadedAt: media.created_at,
+        kind: "citizen_initial",
+      }));
+
+    const followUpPhotos: UserReportMediaItem[] = mediaRows
+      .filter((media) => media.uploaded_by_role === "government")
+      .map((media, idx) => ({
+        id: media.id,
+        url: resolveReportMediaUrl(supabase, media.file_path),
+        caption: media.caption || `Foto tindak lanjut instansi #${idx + 1}`,
+        uploadedAt: media.created_at,
+        kind: "agency_followup",
+      }));
 
     const timeline: UserReportTimelineEntry[] = (historyRes.data ?? []).map((entry) => {
       const nextStatus = entry.new_status as ReportStatus;
@@ -314,7 +327,7 @@ export async function fetchUserReportDetailFromSupabase(
       timeline,
       agencyResponse,
       citizenPhotos,
-      followUpPhotos: [],
+      followUpPhotos,
     };
 
     return { status: "ok", report: detail };

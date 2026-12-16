@@ -197,3 +197,112 @@ export async function deleteGovernmentProjectFiles(
   }
   return {};
 }
+
+/**
+ * Mengunggah foto bukti tindak lanjut laporan oleh instansi ke bucket `report-media`
+ * dengan prefix `${agencyId}/responses/...` sesuai policy RLS `report_media_storage_gov_insert`.
+ */
+export async function uploadGovernmentReportResponseImage(
+  file: File
+): Promise<{ data?: UploadedProjectFileResult; error?: string }> {
+  if (file.size <= 0) {
+    return { error: "Berkas gambar kosong dan tidak dapat diunggah." };
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return { error: "Ukuran gambar melebihi batas maksimal 5 MB." };
+  }
+
+  const validatedMime = resolveValidatedMimeType(file, "covers");
+  if (validatedMime.error || !validatedMime.mimeType) {
+    return { error: "Foto tanggapan wajib berformat JPG, PNG, atau WebP." };
+  }
+
+  const supabase = createSupabaseBrowserClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return { error: "Sesi petugas instansi tidak aktif. Silakan masuk kembali." };
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("agency_id, role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (profileError || !profile || profile.role !== "government" || !profile.agency_id) {
+    return { error: "Akun tidak terhubung ke instansi pemerintah yang terverifikasi." };
+  }
+
+  const safeName = sanitizeFileName(file.name);
+  const storagePath = `${profile.agency_id}/responses/${Date.now()}-${safeName}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from("report-media")
+    .upload(storagePath, file, {
+      cacheControl: "3600",
+      upsert: false,
+      contentType: validatedMime.mimeType,
+    });
+
+  if (uploadError) {
+    return { error: `Gagal mengunggah foto tanggapan: ${uploadError.message}` };
+  }
+
+  const { data: publicUrlData } = supabase.storage
+    .from("report-media")
+    .getPublicUrl(storagePath);
+
+  if (!publicUrlData?.publicUrl) {
+    await supabase.storage.from("report-media").remove([storagePath]);
+    return { error: "Foto terunggah, namun gagal membentuk URL publik." };
+  }
+
+  return {
+    data: {
+      storagePath,
+      publicUrl: publicUrlData.publicUrl,
+      fileName: file.name,
+      fileSizeLabel: formatFileSizeLabel(file.size),
+      mimeType: validatedMime.mimeType,
+    },
+  };
+}
+
+export async function deleteGovernmentReportMediaFiles(
+  storagePaths: string[]
+): Promise<{ error?: string }> {
+  const uniquePaths = Array.from(
+    new Set(storagePaths.map((p) => p.trim()).filter(Boolean))
+  );
+  if (uniquePaths.length === 0) return {};
+
+  const supabase = createSupabaseBrowserClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Sesi petugas instansi tidak aktif." };
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("agency_id, role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (!profile?.agency_id || profile.role !== "government") {
+    return { error: "Akun instansi tidak terverifikasi." };
+  }
+
+  const allowedPrefix = `${profile.agency_id}/`;
+  const scopedPaths = uniquePaths.filter((path) => path.startsWith(allowedPrefix));
+  if (scopedPaths.length === 0) return {};
+
+  const { error } = await supabase.storage.from("report-media").remove(scopedPaths);
+  if (error) {
+    return { error: `Gagal menghapus foto tanggapan: ${error.message}` };
+  }
+  return {};
+}

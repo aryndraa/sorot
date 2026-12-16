@@ -9,12 +9,15 @@ import {
   AlertTriangle,
   ArrowLeft,
   Calendar,
+  Camera,
   CheckCircle2,
   Clock,
   FolderKanban,
   Loader2,
   MapPin,
   Send,
+  Trash2,
+  Upload,
   User,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -34,6 +37,10 @@ import {
 import { GovernmentSelect } from "@/components/government/government-select";
 import { PRIORITY_LABELS } from "@/services/government/government-demo.service";
 import { updateGovernmentReportStatusAsync } from "@/services/government/government.service";
+import {
+  deleteGovernmentReportMediaFiles,
+  uploadGovernmentReportResponseImage,
+} from "@/services/government/government-storage.service";
 import { notifyGovernment } from "@/services/government/government-toast";
 import {
   refreshGovernmentStore,
@@ -63,9 +70,21 @@ const ALLOWED_NEXT_STATUSES: Record<ReportStatus, ReportStatus[]> = {
   rejected: [],
 };
 
+interface PendingResponseImage {
+  id: string;
+  storagePath: string;
+  publicUrl: string;
+  caption: string;
+  fileName: string;
+  fileSizeLabel: string;
+}
+
 function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [responseImages, setResponseImages] = useState<PendingResponseImage[]>([]);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [uploadPhotoError, setUploadPhotoError] = useState<string | null>(null);
 
   const allowedNextStatuses = ALLOWED_NEXT_STATUSES[report.status] ?? [];
   const isVerificationStage = report.status === "received";
@@ -91,9 +110,63 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
   const watchedStatus = useWatch({ control, name: "status" }) ?? nextRecommendedStatus;
   const watchedPriority = useWatch({ control, name: "priority" }) ?? report.priority;
 
+  const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    setUploadPhotoError(null);
+    const files = Array.from(event.target.files ?? []);
+    if (files.length === 0) return;
+
+    setIsUploadingPhoto(true);
+    try {
+      for (const file of files) {
+        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+          setUploadPhotoError(`Foto "${file.name}" wajib berformat JPG, PNG, atau WebP.`);
+          continue;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+          setUploadPhotoError(`Foto "${file.name}" melebihi batas maksimal 5 MB.`);
+          continue;
+        }
+
+        const uploaded = await uploadGovernmentReportResponseImage(file);
+        if (uploaded.error || !uploaded.data) {
+          setUploadPhotoError(uploaded.error ?? `Gagal mengunggah foto "${file.name}".`);
+          continue;
+        }
+
+        setResponseImages((prev) => [
+          ...prev,
+          {
+            id: `resp-img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            storagePath: uploaded.data!.storagePath,
+            publicUrl: uploaded.data!.publicUrl,
+            caption: file.name.replace(/\.[^.]+$/, ""),
+            fileName: uploaded.data!.fileName,
+            fileSizeLabel: uploaded.data!.fileSizeLabel,
+          },
+        ]);
+      }
+    } finally {
+      setIsUploadingPhoto(false);
+      event.target.value = "";
+    }
+  };
+
+  const handleRemovePhoto = (photoId: string) => {
+    const target = responseImages.find((img) => img.id === photoId);
+    setResponseImages((prev) => prev.filter((img) => img.id !== photoId));
+    if (target?.storagePath) {
+      void deleteGovernmentReportMediaFiles([target.storagePath]);
+    }
+  };
+
   const onSubmit = async (values: ReportActionValues) => {
     setErrorMessage(null);
     setSuccessMessage(null);
+
+    if (isUploadingPhoto) {
+      setErrorMessage("Tunggu hingga proses unggah foto tanggapan selesai.");
+      return;
+    }
 
     const effectiveValues: ReportActionValues = isVerificationStage
       ? values
@@ -114,8 +187,18 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
       return;
     }
 
-    const result = await updateGovernmentReportStatusAsync(report.id, effectiveValues);
+    const result = await updateGovernmentReportStatusAsync(report.id, effectiveValues, {
+      responseImages: responseImages.map((img) => ({
+        storagePath: img.storagePath,
+        publicUrl: img.publicUrl,
+        caption: img.caption,
+      })),
+    });
     if (result.error || !result.data) {
+      if (responseImages.length > 0) {
+        void deleteGovernmentReportMediaFiles(responseImages.map((img) => img.storagePath));
+        setResponseImages([]);
+      }
       const message = result.error ?? "Gagal menyimpan tindak lanjut laporan.";
       setErrorMessage(message);
       notifyGovernment({
@@ -127,6 +210,7 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
     }
 
     await refreshGovernmentStore();
+    setResponseImages([]);
     setSuccessMessage(
       `Status laporan diperbarui menjadi "${REPORT_STATUS_LABELS[effectiveValues.status]}" dan dicatat di timeline tindak lanjut.`
     );
@@ -251,10 +335,107 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
         )}
       </div>
 
+      {!isFinalStatus && (
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <label className="block text-xs font-bold text-foreground">
+              Foto Bukti Tindak Lanjut (Opsional)
+            </label>
+            {responseImages.length > 0 && (
+              <span className="text-[11px] font-medium text-zinc-600 tabular-nums">
+                {responseImages.length} foto
+              </span>
+            )}
+          </div>
+
+          <label
+            className={cn(
+              "flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border bg-secondary/30 px-4 py-3.5 text-center transition-colors",
+              isUploadingPhoto
+                ? "cursor-wait opacity-70"
+                : "cursor-pointer hover:border-zinc-400 hover:bg-secondary/50"
+            )}
+          >
+            <div className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground">
+              {isUploadingPhoto ? (
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+              ) : (
+                <Upload className="h-4 w-4" strokeWidth={1.75} />
+              )}
+            </div>
+            <span className="text-xs font-bold text-foreground">
+              {isUploadingPhoto ? "Mengunggah foto..." : "Unggah Foto Tanggapan"}
+            </span>
+            <span className="text-[11px] font-medium text-zinc-500">
+              JPG, PNG, atau WebP (maks. 5 MB)
+            </span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              disabled={isUploadingPhoto || isSubmitting}
+              onChange={handlePhotoUpload}
+              className="sr-only"
+            />
+          </label>
+
+          {uploadPhotoError && (
+            <p className="text-xs font-medium text-primary">{uploadPhotoError}</p>
+          )}
+
+          {responseImages.length > 0 && (
+            <div className="space-y-2">
+              {responseImages.map((img) => (
+                <div
+                  key={img.id}
+                  className="flex items-center gap-3 rounded-xl border border-border bg-background p-2.5"
+                >
+                  <div className="relative h-12 w-16 shrink-0 overflow-hidden rounded-lg bg-secondary">
+                    <Image
+                      src={img.publicUrl}
+                      alt={img.caption || img.fileName}
+                      fill
+                      className="object-cover"
+                      sizes="64px"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <input
+                      type="text"
+                      value={img.caption}
+                      onChange={(e) =>
+                        setResponseImages((prev) =>
+                          prev.map((item) =>
+                            item.id === img.id ? { ...item, caption: e.target.value } : item
+                          )
+                        )
+                      }
+                      placeholder="Keterangan foto tanggapan..."
+                      className="w-full rounded-lg border border-input bg-card px-2.5 py-1 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    />
+                    <p className="mt-0.5 truncate text-[11px] text-zinc-500">
+                      {img.fileName} · {img.fileSizeLabel}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemovePhoto(img.id)}
+                    aria-label={`Hapus foto ${img.fileName}`}
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-red-50 hover:text-primary"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       <Button
         type="submit"
         variant="dark"
-        disabled={isSubmitting || isFinalStatus}
+        disabled={isSubmitting || isUploadingPhoto || isFinalStatus}
         className="w-full"
       >
         {isSubmitting ? (
@@ -486,6 +667,46 @@ export function ReportDetailView({ reportId }: { reportId: string }) {
               ))}
             </ol>
           </section>
+
+          {report.followUpPhotos && report.followUpPhotos.length > 0 && (
+            <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Camera className="h-4 w-4 text-primary" strokeWidth={1.75} />
+                  <h2 className="text-base font-bold text-foreground">
+                    Dokumentasi Foto Tindak Lanjut Instansi
+                  </h2>
+                </div>
+                <span className="rounded-full border border-border bg-secondary px-2.5 py-0.5 text-xs font-medium text-zinc-700 tabular-nums">
+                  {report.followUpPhotos.length} foto
+                </span>
+              </div>
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {report.followUpPhotos.map((photo) => (
+                  <div
+                    key={photo.id}
+                    className="overflow-hidden rounded-xl border border-border bg-background"
+                  >
+                    <div className="relative aspect-[16/10] w-full bg-secondary">
+                      <Image
+                        src={photo.url}
+                        alt={photo.caption}
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                      />
+                    </div>
+                    <div className="p-3 text-xs">
+                      <p className="font-bold text-foreground">{photo.caption}</p>
+                      <p className="mt-0.5 font-medium text-zinc-500">
+                        {formatDateId(photo.uploadedAt)}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
 
         {/* Right Column: Follow-up Form */}

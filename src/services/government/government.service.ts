@@ -693,16 +693,31 @@ export async function fetchGovernmentStoreData(): Promise<GovernmentFetchResult>
     });
 
     const mediaByReport = new Map<string, string>();
+    const followUpPhotosByReport = new Map<
+      string,
+      Array<{ id: string; url: string; caption: string; uploadedAt: string }>
+    >();
+
     for (const m of reportMediaRows) {
-      if (!mediaByReport.has(m.report_id)) {
-        const raw = m.file_path.trim();
-        const resolvedUrl =
-          raw.startsWith("http://") || raw.startsWith("https://") || raw.startsWith("/")
-            ? raw
-            : ctx.supabase.storage
-                .from("report-media")
-                .getPublicUrl(raw.replace(/^report-media\//, "").replace(/^\/+/, "")).data
-                .publicUrl;
+      const raw = m.file_path.trim();
+      const resolvedUrl =
+        raw.startsWith("http://") || raw.startsWith("https://") || raw.startsWith("/")
+          ? raw
+          : ctx.supabase.storage
+              .from("report-media")
+              .getPublicUrl(raw.replace(/^report-media\//, "").replace(/^\/+/, "")).data
+              .publicUrl;
+
+      if (m.uploaded_by_role === "government") {
+        const list = followUpPhotosByReport.get(m.report_id) ?? [];
+        list.push({
+          id: m.id,
+          url: resolvedUrl,
+          caption: m.caption || "Foto tindak lanjut instansi",
+          uploadedAt: m.created_at,
+        });
+        followUpPhotosByReport.set(m.report_id, list);
+      } else if (!mediaByReport.has(m.report_id)) {
         mediaByReport.set(m.report_id, resolvedUrl);
       }
     }
@@ -744,6 +759,7 @@ export async function fetchGovernmentStoreData(): Promise<GovernmentFetchResult>
         moderationStatus: r.moderation_status,
         photoUrl:
           mediaByReport.get(r.id) ?? "/assets/images/project-drainage-bali.jpg",
+        followUpPhotos: followUpPhotosByReport.get(r.id) ?? [],
         createdAt: r.created_at,
         updatedAt: r.updated_at,
         histories: historiesByReport.get(r.id) ?? [],
@@ -1947,7 +1963,14 @@ export async function removeGovernmentBudgetDocumentAsync(
 
 export async function updateGovernmentReportStatusAsync(
   id: string,
-  values: ReportActionValues
+  values: ReportActionValues,
+  extras?: {
+    responseImages?: Array<{
+      storagePath: string;
+      publicUrl: string;
+      caption?: string;
+    }>;
+  }
 ): Promise<GovernmentMutationResult<{ status: string }>> {
   const ctx = await ensureGovernmentSession(true);
   if (!ctx) {
@@ -2013,6 +2036,27 @@ export async function updateGovernmentReportStatusAsync(
 
   if (histErr) {
     return { data: null, error: histErr.message, isLiveSupabase: true };
+  }
+
+  const responseImages = extras?.responseImages ?? [];
+  if (responseImages.length > 0) {
+    const { error: mediaErr } = await ctx.supabase.from("report_media").insert(
+      responseImages.map((img) => ({
+        report_id: id,
+        file_path: img.storagePath,
+        uploaded_by_role: "government",
+        uploaded_by: ctx.userId,
+        caption: img.caption?.trim() || "Foto bukti tindak lanjut instansi",
+      }))
+    );
+
+    if (mediaErr) {
+      return {
+        data: null,
+        error: `Status tersimpan, namun gagal mencatat foto tanggapan: ${mediaErr.message}`,
+        isLiveSupabase: true,
+      };
+    }
   }
 
   await logGovernmentActivity(ctx, "update_report_status", "report", id, {

@@ -90,6 +90,13 @@ export interface GovernmentReportHistory {
   createdAt: string;
 }
 
+export interface GovernmentReportFollowUpPhoto {
+  id: string;
+  url: string;
+  caption: string;
+  uploadedAt: string;
+}
+
 export interface GovernmentReport {
   id: string;
   projectId: string;
@@ -105,6 +112,7 @@ export interface GovernmentReport {
   status: ReportStatus;
   moderationStatus: ReportModerationStatus;
   photoUrl: string;
+  followUpPhotos?: GovernmentReportFollowUpPhoto[];
   createdAt: string;
   updatedAt: string;
   histories: GovernmentReportHistory[];
