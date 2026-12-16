@@ -333,6 +333,45 @@ async function queryPublicProjectDetailUncached(
         ? (row.budget_data as Record<string, unknown>)
         : {};
 
+    const rawSupportingDocs = Array.isArray(row.supporting_documents)
+      ? (row.supporting_documents as unknown as Partial<LiveProjectSupportingDocument>[])
+      : [];
+    const supportingDocuments: LiveProjectSupportingDocument[] = rawSupportingDocs
+      .filter((doc) => Boolean(doc && typeof doc === "object" && (doc.title || doc.fileName)))
+      .map((doc, idx) => {
+        const rawUrl = typeof doc.fileUrl === "string" ? doc.fileUrl.trim() : "";
+        const rawStoragePath = typeof doc.storagePath === "string" ? doc.storagePath.trim() : "";
+        const resolvedUrl = rawUrl
+          ? resolveProjectMediaUrl(supabase, rawUrl)
+          : rawStoragePath
+            ? resolveProjectMediaUrl(supabase, rawStoragePath)
+            : undefined;
+
+        return {
+          id: typeof doc.id === "string" && doc.id.trim() ? doc.id : `sdoc-${idx}`,
+          title:
+            typeof doc.title === "string" && doc.title.trim()
+              ? doc.title.trim()
+              : doc.fileName || "Dokumen Pendukung",
+          docType:
+            typeof doc.docType === "string" && doc.docType.trim()
+              ? doc.docType.trim()
+              : "Lainnya",
+          fileName: typeof doc.fileName === "string" ? doc.fileName : "",
+          fileSizeLabel:
+            typeof doc.fileSizeLabel === "string" && doc.fileSizeLabel.trim()
+              ? doc.fileSizeLabel
+              : "-",
+          publishedAt:
+            typeof doc.publishedAt === "string" && doc.publishedAt.trim()
+              ? doc.publishedAt
+              : row.updated_at,
+          summary: typeof doc.summary === "string" ? doc.summary : "",
+          fileUrl: resolvedUrl,
+          storagePath: rawStoragePath || undefined,
+        };
+      });
+
     const richMetadata: LiveProjectRichMetadata = {
       scopeOfWork: Array.isArray(row.scope_of_work)
         ? row.scope_of_work.filter((s): s is string => typeof s === "string")
@@ -348,9 +387,7 @@ async function queryPublicProjectDetailUncached(
         row.location_detail && typeof row.location_detail === "object" && !Array.isArray(row.location_detail)
           ? (row.location_detail as Partial<ProjectLocationDetail>)
           : null,
-      supportingDocuments: Array.isArray(row.supporting_documents)
-        ? (row.supporting_documents as unknown as LiveProjectSupportingDocument[])
-        : [],
+      supportingDocuments,
       budgetData: {
         categories: Array.isArray(rawBudget.categories)
           ? (rawBudget.categories as BudgetAllocationCategory[])
@@ -368,29 +405,75 @@ async function queryPublicProjectDetailUncached(
     };
 
     const updates: LiveProjectUpdate[] = (updatesRes.data ?? []).map((item) => {
-      const rawPhotos: unknown[] = Array.isArray(item.photos) ? item.photos : [];
+      let rawPhotos: unknown[] = [];
+      if (Array.isArray(item.photos)) {
+        rawPhotos = item.photos;
+      } else if (typeof item.photos === "string" && item.photos.trim().startsWith("[")) {
+        try {
+          const parsed = JSON.parse(item.photos);
+          if (Array.isArray(parsed)) rawPhotos = parsed;
+        } catch {
+          rawPhotos = [];
+        }
+      }
+
       const photos: TimelinePhoto[] = rawPhotos
-        .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === "object" && !Array.isArray(p)))
-        .map((p, idx) => ({
-          id: typeof p.id === "string" ? p.id : `${item.id}-photo-${idx}`,
-          url: resolveProjectMediaUrl(
-            supabase,
-            typeof p.url === "string" ? p.url : "/assets/images/hero-bali-infra.jpg"
-          ),
-          caption: typeof p.caption === "string" ? p.caption : item.title || "Foto lapangan",
-          date: typeof p.date === "string" ? p.date : item.created_at,
-        }));
+        .map((entry, idx): TimelinePhoto | null => {
+          if (typeof entry === "string") {
+            const trimmed = entry.trim();
+            if (!trimmed) return null;
+            return {
+              id: `${item.id}-photo-${idx}`,
+              url: resolveProjectMediaUrl(supabase, trimmed),
+              caption: item.title || "Foto lapangan",
+              date: item.created_at,
+            };
+          }
+
+          if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+            return null;
+          }
+
+          const p = entry as Record<string, unknown>;
+          const rawUrl = [p.url, p.publicUrl, p.fileUrl, p.storagePath, p.filePath, p.file_path]
+            .find((val): val is string => typeof val === "string" && val.trim().length > 0)
+            ?.trim();
+
+          if (!rawUrl) return null;
+
+          return {
+            id: typeof p.id === "string" && p.id.trim() ? p.id : `${item.id}-photo-${idx}`,
+            url: resolveProjectMediaUrl(supabase, rawUrl),
+            caption:
+              typeof p.caption === "string" && p.caption.trim()
+                ? p.caption.trim()
+                : item.title || "Foto lapangan",
+            date:
+              typeof p.date === "string" && p.date.trim() ? p.date.trim() : item.created_at,
+            phaseLabel:
+              typeof p.phaseLabel === "string" && p.phaseLabel.trim()
+                ? p.phaseLabel.trim()
+                : undefined,
+          };
+        })
+        .filter((photo): photo is TimelinePhoto => photo !== null);
 
       const rawDocs: unknown[] = Array.isArray(item.documents) ? item.documents : [];
       const documents: TimelineDocument[] = rawDocs
         .filter((d): d is Record<string, unknown> => Boolean(d && typeof d === "object" && !Array.isArray(d)))
-        .map((d, idx) => ({
-          id: typeof d.id === "string" ? d.id : `${item.id}-doc-${idx}`,
-          title: typeof d.title === "string" ? d.title : "Dokumen Pendukung",
-          fileType: typeof d.fileType === "string" ? d.fileType : typeof d.type === "string" ? d.type : "PDF",
-          sizeLabel: typeof d.sizeLabel === "string" ? d.sizeLabel : typeof d.size === "string" ? d.size : "-",
-          url: typeof d.url === "string" ? d.url : undefined,
-        }));
+        .map((d, idx) => {
+          const rawDocUrl = [d.url, d.fileUrl, d.publicUrl, d.storagePath]
+            .find((val): val is string => typeof val === "string" && val.trim().length > 0)
+            ?.trim();
+
+          return {
+            id: typeof d.id === "string" ? d.id : `${item.id}-doc-${idx}`,
+            title: typeof d.title === "string" ? d.title : "Dokumen Pendukung",
+            fileType: typeof d.fileType === "string" ? d.fileType : typeof d.type === "string" ? d.type : "PDF",
+            sizeLabel: typeof d.sizeLabel === "string" ? d.sizeLabel : typeof d.size === "string" ? d.size : "-",
+            url: rawDocUrl ? resolveProjectMediaUrl(supabase, rawDocUrl) : undefined,
+          };
+        });
 
       return {
         id: item.id,

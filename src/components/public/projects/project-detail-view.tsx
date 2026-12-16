@@ -30,6 +30,8 @@ import { formatDateId } from "@/lib/helpers/format-date";
 import { calculateProjectRisk } from "@/lib/helpers/project-risk";
 import type { LiveProjectDetailData } from "@/services/public/project-detail-supabase.service";
 import { ProjectBudgetSection } from "@/components/public/projects/budget/project-budget-section";
+import { partitionProjectDocuments } from "@/components/public/projects/documents/project-documents-helper";
+import { ProjectDocumentsSection } from "@/components/public/projects/documents/project-documents-section";
 import { ProjectOverviewSection } from "@/components/public/projects/overview/project-overview-section";
 import { PublicProjectCard } from "@/components/public/projects/public-project-card";
 import { ProjectChatbot } from "@/components/public/projects/project-chatbot";
@@ -42,12 +44,13 @@ import {
 import { ProjectStatusBadge, RiskLevelBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 
-type DetailTab = "overview" | "budget" | "timeline" | "feedback";
+type DetailTab = "overview" | "budget" | "timeline" | "documents" | "feedback";
 
 const DETAIL_TABS: { id: DetailTab; label: string }[] = [
   { id: "overview", label: "Ringkasan" },
   { id: "budget", label: "Anggaran" },
   { id: "timeline", label: "Linimasa" },
+  { id: "documents", label: "Dokumen Pendukung" },
   { id: "feedback", label: "Masukan" },
 ];
 
@@ -239,6 +242,11 @@ export function ProjectDetailView({
       };
     }
   };
+
+  const { supportingDocuments } = React.useMemo(
+    () => partitionProjectDocuments(richMetadata, media),
+    [richMetadata, media]
+  );
 
   const computedRiskLevel = React.useMemo(() => {
     if (isPlannedProject || !project.startDate || !project.endDate) return null;
@@ -543,6 +551,11 @@ export function ProjectDetailView({
                   ({updates.length})
                 </span>
               )}
+              {tab.id === "documents" && (
+                <span className="ml-1.5 font-mono text-[11px] tabular-nums">
+                  ({supportingDocuments.length})
+                </span>
+              )}
               {tab.id === "feedback" && (
                 <span className="ml-1.5 font-mono text-[11px] tabular-nums">
                   ({feedbacks.length})
@@ -585,6 +598,16 @@ export function ProjectDetailView({
           updates={updates}
           isPlannedProject={isPlannedProject}
           partialError={partialErrors.updates}
+          onRetry={() => router.refresh()}
+        />
+      )}
+
+      {/* Tab 4: Supporting Documents (excluding Proposal) */}
+      {activeTab === "documents" && (
+        <ProjectDocumentsSection
+          projectCode={project.code}
+          documents={supportingDocuments}
+          partialMediaError={partialErrors.media}
           onRetry={() => router.refresh()}
         />
       )}

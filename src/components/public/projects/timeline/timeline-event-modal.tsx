@@ -10,12 +10,14 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Download,
   FileText,
   TrendingUp,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { downloadProjectDocument } from "@/components/public/projects/documents/project-documents-helper";
 import type { MilestoneStatus, ProjectTimelineMilestone } from "@/types/project.types";
 
 interface TimelineEventModalProps {
@@ -319,32 +321,51 @@ export function TimelineEventModal({
             <div className="space-y-2.5">
               <p className="text-xs font-bold text-foreground">Dokumen Pendukung</p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {event.documents.map((doc) => (
-                  <button
-                    key={doc.id}
-                    type="button"
-                    onClick={() =>
-                      setSelectedDocNotice(
-                        `Pratinjau "${doc.title}" (${doc.fileType} · ${doc.sizeLabel}) menggunakan data simulasi; berkas resmi akan tersedia setelah integrasi penyimpanan instansi.`
-                      )
-                    }
-                    className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <FileText
-                        className="h-4 w-4 shrink-0 text-primary"
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate text-xs font-medium text-foreground">
-                        {doc.title}
+                {event.documents.map((doc) => {
+                  const docUrl = doc.url || doc.fileUrl;
+                  return (
+                    <button
+                      key={doc.id}
+                      type="button"
+                      onClick={() => {
+                        if (docUrl) {
+                          setSelectedDocNotice(null);
+                          void downloadProjectDocument(docUrl, doc.title).catch((err) => {
+                            setSelectedDocNotice(
+                              err instanceof Error
+                                ? err.message
+                                : "Gagal mengunduh dokumen pendukung."
+                            );
+                          });
+                        } else {
+                          setSelectedDocNotice(
+                            `Berkas "${doc.title}" (${doc.fileType} · ${doc.sizeLabel}) belum memiliki tautan unduhan di penyimpanan.`
+                          );
+                        }
+                      }}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <FileText
+                          className="h-4 w-4 shrink-0 text-primary"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate text-xs font-medium text-foreground">
+                          {doc.title}
+                        </span>
                       </span>
-                    </span>
-                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
-                      {doc.fileType} · {doc.sizeLabel}
-                    </span>
-                  </button>
-                ))}
+                      <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                        <span>
+                          {doc.fileType} · {doc.sizeLabel}
+                        </span>
+                        {docUrl && (
+                          <Download className="h-3.5 w-3.5 text-foreground" strokeWidth={1.75} aria-hidden="true" />
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
               {selectedDocNotice && (
                 <p className="rounded-xl bg-muted px-3 py-2 text-[11px] text-muted-foreground">

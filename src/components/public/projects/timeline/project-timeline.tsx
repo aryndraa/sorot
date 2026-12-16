@@ -100,6 +100,7 @@ export function ProjectTimeline({
   onRetry,
 }: ProjectTimelineProps) {
   const [selectedEventId, setSelectedEventId] = React.useState<string | null>(null);
+  const [failedPhotoIds, setFailedPhotoIds] = React.useState<Record<string, boolean>>({});
   const trackRef = React.useRef<HTMLDivElement | null>(null);
 
   const milestones = React.useMemo(() => mapUpdatesToMilestones(updates), [updates]);
@@ -251,13 +252,16 @@ export function ProjectTimeline({
                     >
                       {/* Thumbnail / Status Header */}
                       <div className="relative aspect-[16/9] w-full overflow-hidden bg-muted">
-                        {coverPhoto ? (
+                        {coverPhoto && !failedPhotoIds[coverPhoto.id] ? (
                           <>
                             <Image
                               src={coverPhoto.url}
                               alt={coverPhoto.caption}
                               fill
                               sizes="260px"
+                              onError={() =>
+                                setFailedPhotoIds((prev) => ({ ...prev, [coverPhoto.id]: true }))
+                              }
                               className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
                             />
                             {milestone.photos.length > 1 && (

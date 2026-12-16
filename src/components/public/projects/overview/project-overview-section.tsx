@@ -9,9 +9,11 @@ import {
   ArrowUpRight,
   Building2,
   Camera,
+  Download,
   FileText,
   FolderOpen,
   Layers,
+  Loader2,
   MapPin,
   RotateCcw,
 } from "lucide-react";
@@ -26,6 +28,11 @@ import type {
   LiveProjectRichMetadata,
 } from "@/services/public/project-detail-supabase.service";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  downloadProjectDocument,
+  partitionProjectDocuments,
+  type ResolvedProjectDocument,
+} from "@/components/public/projects/documents/project-documents-helper";
 import type { AnomalyIndicator, PublicProjectSummary } from "@/types/project.types";
 
 interface ProjectOverviewSectionProps {
@@ -103,10 +110,38 @@ export function ProjectOverviewSection({
         caption: project.name,
       }
     : firstMediaImage;
-  const proposalDoc = media.find(
-    (item) =>
-      !item.isImage && /proposal/i.test(`${item.caption ?? ""} ${item.filePath}`.toLowerCase())
+  const { proposalDocuments } = React.useMemo(
+    () => partitionProjectDocuments(richMetadata, media),
+    [richMetadata, media]
   );
+  const photoMedia = React.useMemo(() => media.filter((item) => item.isImage), [media]);
+  const supervisingConsultant = React.useMemo(() => {
+    const stakeholders = richMetadata?.stakeholders ?? [];
+    const matched = stakeholders.find((s) =>
+      /konsultan\s*pengawas|pengawas/i.test(s.role ?? "")
+    );
+    return matched?.name?.trim() || "";
+  }, [richMetadata?.stakeholders]);
+
+  const [downloadingProposalId, setDownloadingProposalId] = React.useState<string | null>(null);
+  const [proposalDownloadError, setProposalDownloadError] = React.useState<string | null>(null);
+
+  const handleDownloadProposal = async (doc: ResolvedProjectDocument) => {
+    if (!doc.fileUrl || downloadingProposalId) return;
+    setProposalDownloadError(null);
+    setDownloadingProposalId(doc.id);
+    try {
+      await downloadProjectDocument(doc.fileUrl, doc.fileName || doc.title);
+    } catch (err) {
+      setProposalDownloadError(
+        err instanceof Error
+          ? err.message
+          : "Gagal mengunduh dokumen proposal proyek. Silakan coba kembali."
+      );
+    } finally {
+      setDownloadingProposalId(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -141,15 +176,26 @@ export function ProjectOverviewSection({
             )}
           </div>
 
-          {/* 2. Scope of Work (Preserved slot with explicit empty state) */}
+          {/* 2. Scope of Work */}
           <div className="space-y-2.5 border-t border-border/70 pt-5">
             <div className="flex items-center gap-1.5">
               <Layers className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
               <h3 className="text-xs font-bold text-foreground">Lingkup Pekerjaan</h3>
             </div>
-            <div className="rounded-xl border border-dashed border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
-              Informasi rincian lingkup pekerjaan belum tersedia di database.
-            </div>
+            {richMetadata && richMetadata.scopeOfWork.length > 0 ? (
+              <ul className="space-y-2 rounded-xl border border-border/80 bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
+                {richMetadata.scopeOfWork.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-foreground" />
+                    <span className="leading-relaxed text-foreground">{item}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="rounded-xl border border-dashed border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
+                Informasi rincian lingkup pekerjaan belum tersedia di database.
+              </div>
+            )}
           </div>
 
           {/* 3. Project Stakeholders & Accountability */}
@@ -183,13 +229,27 @@ export function ProjectOverviewSection({
                 </dd>
               </div>
 
-              <div className="rounded-xl border border-dashed border-border/80 bg-muted/25 px-3.5 py-2.5 sm:col-span-2">
+              <div
+                className={cn(
+                  "rounded-xl px-3.5 py-2.5 sm:col-span-2",
+                  supervisingConsultant
+                    ? "border border-border/80 bg-muted/40"
+                    : "border border-dashed border-border/80 bg-muted/25"
+                )}
+              >
                 <dt className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
                   <Building2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>Konsultan Pengawas</span>
                 </dt>
-                <dd className="mt-1 text-xs font-medium text-muted-foreground">
-                  Belum tersedia
+                <dd
+                  className={cn(
+                    "mt-1 text-xs leading-snug",
+                    supervisingConsultant
+                      ? "font-bold text-foreground"
+                      : "font-medium text-muted-foreground"
+                  )}
+                >
+                  {supervisingConsultant || "Belum tersedia"}
                 </dd>
               </div>
             </dl>
@@ -203,12 +263,30 @@ export function ProjectOverviewSection({
             <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2">
               <div>
                 <dt className="text-muted-foreground">Nomor Kontrak</dt>
-                <dd className="mt-0.5 font-medium text-muted-foreground">Belum tersedia</dd>
+                <dd
+                  className={cn(
+                    "mt-0.5",
+                    richMetadata?.contractInfo?.contractNumber
+                      ? "font-mono font-semibold text-foreground tabular-nums"
+                      : "font-medium text-muted-foreground"
+                  )}
+                >
+                  {richMetadata?.contractInfo?.contractNumber || "Belum tersedia"}
+                </dd>
               </div>
 
               <div>
                 <dt className="text-muted-foreground">Metode Pengadaan</dt>
-                <dd className="mt-0.5 font-medium text-muted-foreground">Belum tersedia</dd>
+                <dd
+                  className={cn(
+                    "mt-0.5",
+                    richMetadata?.contractInfo?.procurementMethod
+                      ? "font-semibold text-foreground"
+                      : "font-medium text-muted-foreground"
+                  )}
+                >
+                  {richMetadata?.contractInfo?.procurementMethod || "Belum tersedia"}
+                </dd>
               </div>
 
               <div>
@@ -280,9 +358,19 @@ export function ProjectOverviewSection({
 
           {/* 5. Supporting Document: Project Proposal */}
           <div className="space-y-2.5 border-t border-border/70 pt-5">
-            <h3 className="text-xs font-bold text-foreground">Dokumen Pendukung</h3>
+            <h3 className="text-xs font-bold text-foreground">Proposal Proyek</h3>
 
-            {partialMediaError ? (
+            {proposalDownloadError && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50/70 px-3.5 py-2.5 text-xs text-red-800"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                <span className="font-medium">{proposalDownloadError}</span>
+              </div>
+            )}
+
+            {partialMediaError && proposalDocuments.length === 0 ? (
               <div
                 role="alert"
                 className="flex flex-col items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50/70 px-4 py-3 sm:flex-row sm:items-center"
@@ -296,33 +384,57 @@ export function ProjectOverviewSection({
                   <span>Coba Muat Ulang</span>
                 </Button>
               </div>
-            ) : proposalDoc ? (
-              <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <FileText
-                    className="h-4 w-4 shrink-0 text-primary"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-foreground">
-                      {proposalDoc.caption || `Proposal Proyek — ${project.code}`}
-                    </p>
-                    <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                      {proposalDoc.fileType} · {formatDateId(proposalDoc.createdAt)}
-                    </p>
-                  </div>
-                </div>
+            ) : proposalDocuments.length > 0 ? (
+              <div className="space-y-2.5">
+                {proposalDocuments.map((proposalDoc) => (
+                  <div
+                    key={proposalDoc.id}
+                    className="flex flex-col gap-2 rounded-xl border border-border bg-muted/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <FileText
+                        className="h-4 w-4 shrink-0 text-primary"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-foreground">
+                          {proposalDoc.title || `Proposal Proyek — ${project.code}`}
+                        </p>
+                        <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                          {proposalDoc.docType}
+                          {proposalDoc.publishedAt ? ` · ${formatDateId(proposalDoc.publishedAt)}` : ""}
+                        </p>
+                      </div>
+                    </div>
 
-                <a
-                  href={proposalDoc.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={buttonVariants({ variant: "outline", size: "sm", className: "shrink-0" })}
-                >
-                  <span>Buka Dokumen</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                </a>
+                    {proposalDoc.fileUrl ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={downloadingProposalId === proposalDoc.id}
+                        onClick={() => void handleDownloadProposal(proposalDoc)}
+                        className="shrink-0"
+                      >
+                        {downloadingProposalId === proposalDoc.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                        ) : (
+                          <Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        )}
+                        <span>
+                          {downloadingProposalId === proposalDoc.id
+                            ? "Mengunduh..."
+                            : "Unduh Dokumen"}
+                        </span>
+                      </Button>
+                    ) : (
+                      <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
+                        Tautan berkas belum tersedia
+                      </span>
+                    )}
+                  </div>
+                ))}
               </div>
             ) : (
               <div className="flex items-center gap-3 rounded-xl border border-dashed border-border bg-muted/40 px-4 py-3.5">
@@ -420,10 +532,10 @@ export function ProjectOverviewSection({
         </div>
       </section>
 
-      {/* Media Gallery Section from public.project_media */}
-      <section aria-label="Media dan dokumentasi proyek" className="space-y-3">
+      {/* Media Gallery Section (Photos Only from public.project_media) */}
+      <section aria-label="Dokumentasi foto proyek" className="space-y-3">
         <h2 className="font-heading text-lg font-bold text-foreground">
-          Dokumentasi &amp; Media Proyek
+          Dokumentasi Proyek
         </h2>
 
         {partialMediaError ? (
@@ -434,7 +546,7 @@ export function ProjectOverviewSection({
             <div className="flex items-center gap-2.5 text-xs text-red-800">
               <AlertCircle className="h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} aria-hidden="true" />
               <span className="font-medium">
-                Gagal memuat data media proyek dari database.
+                Gagal memuat data dokumentasi foto proyek dari database.
               </span>
             </div>
             <Button type="button" variant="outline" size="sm" onClick={onRetry} className="shrink-0">
@@ -442,24 +554,24 @@ export function ProjectOverviewSection({
               <span>Coba Muat Ulang</span>
             </Button>
           </div>
-        ) : media.length === 0 ? (
+        ) : photoMedia.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-muted/40 px-6 py-10 text-center">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-card text-muted-foreground shadow-xs">
               <FolderOpen className="h-5 w-5" strokeWidth={1.6} aria-hidden="true" />
             </span>
             <p className="text-sm font-semibold text-foreground">
-              Belum ada dokumentasi media yang diunggah
+              Belum ada dokumentasi foto yang diunggah
             </p>
             <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-              Foto lapangan atau dokumen resmi proyek belum tersedia di database untuk saat ini.
+              Foto dokumentasi lapangan proyek belum tersedia di database untuk saat ini.
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {media.map((item) => {
+            {photoMedia.map((item) => {
               const isBrokenImage = Boolean(failedMediaIds[item.id]);
 
-              if (item.isImage && !isBrokenImage) {
+              if (!isBrokenImage) {
                 return (
                   <div
                     key={item.id}
@@ -490,120 +602,21 @@ export function ProjectOverviewSection({
               }
 
               return (
-                <a
+                <div
                   key={item.id}
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:bg-muted/40"
+                  className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border bg-muted/40 p-6 text-center text-muted-foreground"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <FileText
-                      className="h-5 w-5 shrink-0 text-primary"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-foreground">
-                        {item.caption || item.filePath}
-                      </p>
-                      <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                        {item.fileType} · {formatDateId(item.createdAt)}
-                      </p>
-                    </div>
-                  </div>
-                  <ArrowUpRight
-                    className="h-4 w-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </a>
+                  <Camera className="h-5 w-5 opacity-60" strokeWidth={1.5} aria-hidden="true" />
+                  <p className="text-xs font-medium text-foreground">
+                    {item.caption || "Foto dokumentasi"}
+                  </p>
+                  <p className="text-[11px]">Gambar tidak dapat dimuat</p>
+                </div>
               );
             })}
           </div>
         )}
       </section>
-
-      {/* Rich Metadata from Migration 0004 (Scope, Stakeholders, Contract, Supporting Docs) */}
-      {richMetadata &&
-        (richMetadata.scopeOfWork.length > 0 ||
-          richMetadata.stakeholders.length > 0 ||
-          richMetadata.supportingDocuments.length > 0 ||
-          richMetadata.contractInfo?.contractNumber) && (
-          <section aria-label="Detail teknis dan pemangku kepentingan" className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            {richMetadata.scopeOfWork.length > 0 && (
-              <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
-                <h3 className="font-heading text-sm font-bold text-foreground">
-                  Lingkup Pekerjaan Utama
-                </h3>
-                <ul className="space-y-2 text-xs text-muted-foreground">
-                  {richMetadata.scopeOfWork.map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-foreground" />
-                      <span className="leading-relaxed text-foreground">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-                {richMetadata.contractInfo?.contractNumber && (
-                  <div className="mt-3 rounded-xl bg-muted/60 p-3 text-xs">
-                    <p className="text-[11px] text-muted-foreground">Nomor Kontrak Resmi</p>
-                    <p className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
-                      {richMetadata.contractInfo.contractNumber}
-                    </p>
-                    {richMetadata.locationDetail?.addressOrArea && (
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        Lokasi: {richMetadata.locationDetail.addressOrArea}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="space-y-4">
-              {richMetadata.stakeholders.length > 0 && (
-                <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
-                  <h3 className="font-heading text-sm font-bold text-foreground">
-                    Pemangku Kepentingan Proyek
-                  </h3>
-                  <div className="divide-y divide-border text-xs">
-                    {richMetadata.stakeholders.map((s, idx) => (
-                      <div key={idx} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                        <div>
-                          <p className="font-semibold text-foreground">{s.name}</p>
-                          <p className="text-[11px] text-muted-foreground">{s.role}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {richMetadata.supportingDocuments.length > 0 && (
-                <div className="space-y-2.5 rounded-2xl border border-border bg-card p-5">
-                  <h3 className="font-heading text-sm font-bold text-foreground">
-                    Dokumen Pendukung Resmi
-                  </h3>
-                  <div className="space-y-2">
-                    {richMetadata.supportingDocuments.map((doc) => (
-                      <div
-                        key={doc.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold text-foreground">{doc.title}</p>
-                          <p className="text-[11px] text-muted-foreground">
-                            {doc.docType} · {doc.fileSizeLabel}
-                          </p>
-                        </div>
-                        <FileText className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </section>
-        )}
     </div>
   );
 }
