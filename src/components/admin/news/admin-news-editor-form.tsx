@@ -199,7 +199,10 @@ export function AdminNewsEditorForm({
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          data-tutorial-target="admin-news-publish"
+          className="flex flex-wrap items-center gap-2"
+        >
           <Button
             type="button"
             variant="outline"
@@ -238,7 +241,7 @@ export function AdminNewsEditorForm({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Main Editor Workspace */}
         <div className="space-y-4 lg:col-span-8">
-          <Card className="border-border bg-card">
+          <Card data-tutorial-target="admin-news-content" className="border-border bg-card">
             <CardContent className="space-y-4 p-5 md:p-6">
               <div>
                 <label className="mb-1.5 block text-xs font-bold text-foreground">Judul Berita</label>
@@ -371,7 +374,7 @@ export function AdminNewsEditorForm({
 
         {/* Metadata Sidebar */}
         <div className="space-y-4 lg:col-span-4">
-          <Card className="border-border bg-card">
+          <Card data-tutorial-target="admin-news-cover" className="border-border bg-card">
             <CardContent className="space-y-4 p-5 md:p-5">
               <p className="text-sm font-bold text-foreground">Gambar Sampul Utama</p>
               {imageUrl && (

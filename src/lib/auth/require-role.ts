@@ -138,6 +138,7 @@ export interface ActiveNonGovernmentUser {
 
 export interface GovernmentGateState {
   isAuthorized: boolean;
+  userId?: string;
   currentUser: ActiveNonGovernmentUser | null;
 }
 
@@ -174,7 +175,7 @@ export async function getGovernmentGateState(): Promise<GovernmentGateState> {
       };
     }
 
-    return { isAuthorized: true, currentUser: null };
+    return { isAuthorized: true, userId: profile.id, currentUser: null };
   } catch {
     return { isAuthorized: false, currentUser: null };
   }

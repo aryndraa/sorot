@@ -16,11 +16,11 @@ export default async function GovernmentLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { isAuthorized, currentUser } = await getGovernmentGateState();
+  const { isAuthorized, userId, currentUser } = await getGovernmentGateState();
 
   if (!isAuthorized) {
     return <GovernmentAccessGate currentUser={currentUser} />;
   }
 
-  return <GovernmentShell>{children}</GovernmentShell>;
+  return <GovernmentShell userId={userId}>{children}</GovernmentShell>;
 }

@@ -291,7 +291,7 @@ export function DashboardOverview() {
       </div>
 
       {/* 4 Project KPI Cards */}
-      <section aria-label="Ringkasan Proyek Instansi">
+      <section aria-label="Ringkasan Proyek Instansi" data-tutorial-target="gov-kpi-grid">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {projectKpis.map((item) => {
             const Icon = item.icon;
@@ -324,7 +324,10 @@ export function DashboardOverview() {
       </section>
 
       {/* Recharts: Progres Aktual vs Target Jadwal & Serapan Anggaran (Grouped Prev/Next) */}
-      <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <section
+        data-tutorial-target="gov-progress-chart"
+        className="rounded-2xl border border-border bg-card p-5 sm:p-6"
+      >
         <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-lg font-bold text-foreground">
@@ -446,7 +449,10 @@ export function DashboardOverview() {
       {/* Two-Column Operational Watchlists */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         {/* Sorotan Proyek Berisiko */}
-        <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <section
+          data-tutorial-target="gov-risky-projects"
+          className="rounded-2xl border border-border bg-card p-5 sm:p-6"
+        >
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-bold text-foreground">Sorotan Proyek Berisiko</h2>
@@ -542,7 +548,10 @@ export function DashboardOverview() {
         </section>
 
         {/* Antrean Laporan Prioritas */}
-        <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <section
+          data-tutorial-target="gov-priority-reports"
+          className="rounded-2xl border border-border bg-card p-5 sm:p-6"
+        >
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-bold text-foreground">Antrean Laporan Prioritas</h2>

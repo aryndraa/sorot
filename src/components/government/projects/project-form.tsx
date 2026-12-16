@@ -548,7 +548,10 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
       )}
 
       {/* 1. Informasi Utama & Foto Sampul */}
-      <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <section
+        data-tutorial-target="gov-project-basic"
+        className="rounded-2xl border border-border bg-card p-5 sm:p-6"
+      >
         <h2 className="text-base font-bold text-foreground">Informasi Utama &amp; Foto Proyek</h2>
         <p className="mt-1 text-xs font-medium text-zinc-600">
           Identitas resmi paket pekerjaan dan foto sampul yang tampil di portal transparansi publik.
@@ -860,7 +863,10 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
             )}
           </div>
 
-          <div className="sm:col-span-2 space-y-3 rounded-2xl border border-border bg-secondary/30 p-4">
+          <div
+            data-tutorial-target="gov-project-location"
+            className="sm:col-span-2 space-y-3 rounded-2xl border border-border bg-secondary/30 p-4"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                 <MapPin className="h-4 w-4 text-primary" strokeWidth={1.75} />
@@ -959,7 +965,10 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
       </section>
 
       {/* 3. Dokumen Pendukung (Proposal Proyek, Kontrak, DED) */}
-      <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <section
+        data-tutorial-target="gov-project-docs"
+        className="rounded-2xl border border-border bg-card p-5 sm:p-6"
+      >
         <h2 className="text-base font-bold text-foreground">
           Dokumen Pendukung Proyek (Proposal, Kontrak, DED)
         </h2>

@@ -229,6 +229,7 @@ function ReportFollowUpForm({ report }: { report: GovernmentReport }) {
 
   return (
     <form
+      data-tutorial-target="gov-report-followup-form"
       onSubmit={handleSubmit(onSubmit)}
       className="space-y-4 rounded-2xl border border-border bg-card p-5"
       noValidate
@@ -525,7 +526,10 @@ export function ReportDetailView({ reportId }: { reportId: string }) {
       </div>
 
       {/* Progress Stepper */}
-      <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+      <div
+        data-tutorial-target="gov-report-stepper"
+        className="rounded-2xl border border-border bg-card p-4 sm:p-5"
+      >
         <p className="mb-3 text-xs font-bold text-zinc-600">Alur Penanganan Laporan</p>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {WORKFLOW_STEPS.map((step, index) => {
@@ -561,7 +565,10 @@ export function ReportDetailView({ reportId }: { reportId: string }) {
         {/* Left 2 Columns: Detail, Photo & Timeline */}
         <div className="space-y-6 lg:col-span-2">
           {/* Detail & Photo */}
-          <section className="overflow-hidden rounded-2xl border border-border bg-card">
+          <section
+            data-tutorial-target="gov-report-detail"
+            className="overflow-hidden rounded-2xl border border-border bg-card"
+          >
             <div className="relative aspect-[16/9] w-full bg-secondary">
               <Image
                 src={report.photoUrl}
@@ -640,7 +647,10 @@ export function ReportDetailView({ reportId }: { reportId: string }) {
           </section>
 
           {/* Timeline Riwayat Perubahan Status */}
-          <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+          <section
+            data-tutorial-target="gov-report-history"
+            className="rounded-2xl border border-border bg-card p-5 sm:p-6"
+          >
             <h2 className="text-base font-bold text-foreground">
               Riwayat Perubahan Status &amp; Tanggapan
             </h2>

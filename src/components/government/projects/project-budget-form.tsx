@@ -457,6 +457,7 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
 
         {/* 1. Pagu, Realisasi & Alokasi Kategori */}
         <form
+          data-tutorial-target="gov-budget-summary"
           onSubmit={handleSubmit(onSubmitBudget)}
           className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-6"
           noValidate
@@ -544,7 +545,10 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
           </div>
 
           {/* Editor Rincian Kategori */}
-          <div className="space-y-3 rounded-xl border border-border bg-secondary/40 p-4">
+          <div
+            data-tutorial-target="gov-budget-categories"
+            className="space-y-3 rounded-xl border border-border bg-secondary/40 p-4"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold text-foreground">
@@ -850,7 +854,10 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
         </section>
 
         {/* 3. Dokumen Anggaran (DPA, Laporan Realisasi, Adendum) */}
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <section
+          data-tutorial-target="gov-budget-docs"
+          className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6"
+        >
           <div>
             <h2 className="text-base font-bold text-foreground">
               Dokumen Anggaran (DPA, Laporan Realisasi, Adendum)

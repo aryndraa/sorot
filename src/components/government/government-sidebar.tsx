@@ -145,7 +145,11 @@ export function GovernmentSidebar({
       </div>
 
       {/* Navigation Links */}
-      <nav aria-label="Menu Panel Instansi" className="flex-1 space-y-1 overflow-y-auto p-3 pt-4">
+      <nav
+        aria-label="Menu Panel Instansi"
+        data-tutorial-target="gov-sidebar-nav"
+        className="flex-1 space-y-1 overflow-y-auto p-3 pt-4"
+      >
         {navItems.map((item) => {
           const isActive =
             pathname === item.href ||

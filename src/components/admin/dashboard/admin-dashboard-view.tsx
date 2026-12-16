@@ -124,7 +124,10 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
       </div>
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div
+        data-tutorial-target="admin-kpi-grid"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
         <Card className="border-border bg-card">
           <CardContent className="p-5 md:p-5">
             <div className="flex items-center justify-between">
@@ -200,8 +203,11 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
       </div>
 
       {/* Charts */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Card className="border-border bg-card lg:col-span-5">
+      <div
+        data-tutorial-target="admin-charts"
+        className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+      >
+        <Card data-tutorial-target="admin-action-queue" className="border-border bg-card lg:col-span-5">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-bold text-foreground">
               Proyek per Status
@@ -245,7 +251,7 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
           </CardContent>
         </Card>
 
-        <Card className="border-border bg-card lg:col-span-7">
+        <Card data-tutorial-target="admin-recent-activity" className="border-border bg-card lg:col-span-7">
           <CardHeader className="flex flex-col justify-between gap-3 pb-2 sm:flex-row sm:items-center">
             <div>
               <CardTitle className="text-base font-bold text-foreground">
@@ -334,7 +340,7 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
 
       {/* Action Queue + Recent Activity */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Card className="border-border bg-card lg:col-span-5">
+        <Card data-tutorial-target="admin-action-queue" className="border-border bg-card lg:col-span-5">
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-bold text-foreground">Perlu Tindakan</CardTitle>
             <p className="text-xs font-medium text-zinc-600">
@@ -373,7 +379,7 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
           </CardContent>
         </Card>
 
-        <Card className="border-border bg-card lg:col-span-7">
+        <Card data-tutorial-target="admin-recent-activity" className="border-border bg-card lg:col-span-7">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
               <CardTitle className="text-base font-bold text-foreground">Aktivitas Terbaru</CardTitle>

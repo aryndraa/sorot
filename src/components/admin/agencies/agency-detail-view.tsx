@@ -143,7 +143,10 @@ export function AgencyDetailView({ agency }: { agency: AdminAgencyDetail }) {
         </div>
 
         {/* Status Transition Actions */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          data-tutorial-target="admin-agency-actions"
+          className="flex flex-wrap items-center gap-2"
+        >
           {agency.status === "pending" && (
             <>
               <Button type="button" variant="dark" size="sm" onClick={() => openDialog("verified")}>
@@ -187,7 +190,7 @@ export function AgencyDetailView({ agency }: { agency: AdminAgencyDetail }) {
 
       {/* Profile & Verification Document */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Card className="border-border bg-card lg:col-span-7">
+        <Card data-tutorial-target="admin-agency-info" className="border-border bg-card lg:col-span-7">
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-bold text-foreground">
               Informasi & Kontak Instansi
@@ -355,7 +358,7 @@ export function AgencyDetailView({ agency }: { agency: AdminAgencyDetail }) {
           </CardContent>
         </Card>
 
-        <Card className="border-border bg-card lg:col-span-7">
+        <Card data-tutorial-target="admin-agency-projects" className="border-border bg-card lg:col-span-7">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base font-bold text-foreground">
               <FolderKanban className="h-4 w-4 text-zinc-600" strokeWidth={1.75} />

@@ -5,7 +5,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AlertTriangle, ChevronRight, Database, Menu, RefreshCw } from "lucide-react";
 import { GovernmentSidebar } from "@/components/government/government-sidebar";
+import {
+  GOVERNMENT_ALL_PAGE_KEYS,
+  getGovernmentTutorialConfig,
+} from "@/components/government/government-tutorial-steps";
 import { GovernmentToastViewport } from "@/components/government/government-toast";
+import {
+  clearAllPanelTutorials,
+  clearTutorialPageCompleted,
+  isTutorialPageCompleted,
+  markTutorialPageCompleted,
+  OnboardingTutorial,
+} from "@/components/shared/onboarding-tutorial";
+import { TutorialHelpMenu } from "@/components/shared/tutorial-help-menu";
 import { notifyGovernment } from "@/services/government/government-toast";
 import { useGovernmentData } from "@/services/government/use-government-demo";
 import { Button } from "@/components/ui/button";
@@ -88,9 +100,16 @@ function buildBreadcrumbs(pathname: string): BreadcrumbSegment[] {
   return segments;
 }
 
-export function GovernmentShell({ children }: { children: React.ReactNode }) {
+export function GovernmentShell({
+  userId,
+  children,
+}: {
+  userId?: string;
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [isTutorialOpen, setIsTutorialOpen] = useState(false);
   const {
     store,
     isLoading,
@@ -101,6 +120,43 @@ export function GovernmentShell({ children }: { children: React.ReactNode }) {
     refresh,
     activateDemoSession,
   } = useGovernmentData();
+
+  const resolvedUserId = userId || store?.agency.email || "government-user";
+  const tutorialConfig = getGovernmentTutorialConfig(pathname);
+
+  useEffect(() => {
+    if (!tutorialConfig || isLoading) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (!isTutorialPageCompleted("government", tutorialConfig.pageKey, resolvedUserId)) {
+        setIsTutorialOpen(true);
+      } else {
+        setIsTutorialOpen(false);
+      }
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [pathname, tutorialConfig, isLoading, resolvedUserId]);
+
+  const handleCompleteTutorial = () => {
+    if (tutorialConfig) {
+      markTutorialPageCompleted("government", tutorialConfig.pageKey, resolvedUserId);
+    }
+    setIsTutorialOpen(false);
+  };
+
+  const handleReplayCurrentPage = () => {
+    if (!tutorialConfig) return;
+    clearTutorialPageCompleted("government", tutorialConfig.pageKey, resolvedUserId);
+    setIsTutorialOpen(true);
+  };
+
+  const handleResetAllPages = () => {
+    clearAllPanelTutorials("government", GOVERNMENT_ALL_PAGE_KEYS, resolvedUserId);
+    if (tutorialConfig) {
+      setIsTutorialOpen(true);
+    }
+  };
 
   useEffect(() => {
     if (!isMobileOpen) return;
@@ -129,6 +185,7 @@ export function GovernmentShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setIsMobileOpen(true)}
+              data-tutorial-target="gov-mobile-menu"
               className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors duration-150 hover:bg-secondary lg:hidden"
               aria-label="Buka menu navigasi instansi"
             >
@@ -161,6 +218,14 @@ export function GovernmentShell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </nav>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <TutorialHelpMenu
+              hasCurrentPageTutorial={Boolean(tutorialConfig)}
+              onReplayCurrentPage={handleReplayCurrentPage}
+              onResetAllPages={handleResetAllPages}
+            />
           </div>
         </header>
 
@@ -233,10 +298,20 @@ export function GovernmentShell({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Main Content */}
-        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 lg:py-8">
+        <main
+          data-tutorial-target="gov-main-content"
+          className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 lg:py-8"
+        >
           {children}
         </main>
       </div>
+
+      <OnboardingTutorial
+        key={tutorialConfig?.pageKey ?? "none"}
+        isOpen={isTutorialOpen && Boolean(tutorialConfig) && !isLoading}
+        steps={tutorialConfig?.steps ?? []}
+        onComplete={handleCompleteTutorial}
+      />
 
       <GovernmentToastViewport />
     </div>

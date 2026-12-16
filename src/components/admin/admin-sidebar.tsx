@@ -136,7 +136,11 @@ export function AdminSidebar({
       </div>
 
       {/* Navigation Links (4 Grouped Sections) */}
-      <nav aria-label="Menu Panel Admin" className="flex-1 space-y-4 overflow-y-auto p-3 pt-4">
+      <nav
+        aria-label="Menu Panel Admin"
+        data-tutorial-target="admin-sidebar-nav"
+        className="flex-1 space-y-4 overflow-y-auto p-3 pt-4"
+      >
         {navGroups.map((group) => (
           <div key={group.label} className="space-y-1">
             <p className="px-3.5 pb-0.5 text-[11px] font-semibold text-zinc-400">

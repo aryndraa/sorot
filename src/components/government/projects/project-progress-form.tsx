@@ -281,7 +281,10 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div
+            data-tutorial-target="gov-progress-inputs"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+          >
             <div className="sm:col-span-2">
               <label htmlFor="title" className="mb-1.5 block text-xs font-bold text-foreground">
                 Judul Tahapan / Pembaruan Progres
@@ -367,7 +370,10 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
           </div>
 
           {/* Upload Multi-Foto Dokumentasi Lapangan */}
-          <div className="space-y-3 rounded-xl border border-border bg-secondary/30 p-4">
+          <div
+            data-tutorial-target="gov-progress-photos"
+            className="space-y-3 rounded-xl border border-border bg-secondary/30 p-4"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold text-foreground">
@@ -443,7 +449,10 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
           </div>
 
           {/* Upload Dokumen Pendukung Tahapan */}
-          <div className="space-y-3 rounded-xl border border-border bg-secondary/30 p-4">
+          <div
+            data-tutorial-target="gov-progress-docs"
+            className="space-y-3 rounded-xl border border-border bg-secondary/30 p-4"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold text-foreground">

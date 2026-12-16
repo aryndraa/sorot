@@ -15,6 +15,7 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PortalSelect } from "@/components/shared/portal-select";
 
 export interface AgencyRegionOption {
   id: string;
@@ -395,29 +396,27 @@ export function AgencyApplicationForm({
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold text-foreground">Tingkat Instansi</label>
-              <select
+              <PortalSelect
+                ariaLabel="Tingkat Instansi"
                 value={agencyLevel}
-                onChange={(e) => setAgencyLevel(e.target.value as "provinsi" | "kabupaten" | "kota")}
-                className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"
-              >
-                <option value="provinsi">Provinsi</option>
-                <option value="kabupaten">Kabupaten</option>
-                <option value="kota">Kota</option>
-              </select>
+                onChange={(val) => setAgencyLevel(val as "provinsi" | "kabupaten" | "kota")}
+                className="h-10 w-full text-sm"
+                options={[
+                  { value: "provinsi", label: "Provinsi" },
+                  { value: "kabupaten", label: "Kabupaten" },
+                  { value: "kota", label: "Kota" },
+                ]}
+              />
             </div>
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-bold text-foreground">Wilayah Kerja</label>
-              <select
+              <PortalSelect
+                ariaLabel="Wilayah Kerja"
                 value={regionId}
-                onChange={(e) => setRegionId(e.target.value)}
-                className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"
-              >
-                {regions.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setRegionId}
+                className="h-10 w-full text-sm"
+                options={regions.map((r) => ({ value: r.id, label: r.name }))}
+              />
             </div>
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-bold text-foreground">

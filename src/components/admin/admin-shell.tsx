@@ -5,7 +5,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight, Menu } from "lucide-react";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
+import {
+  ADMIN_ALL_PAGE_KEYS,
+  getAdminTutorialConfig,
+} from "@/components/admin/admin-tutorial-steps";
+import {
+  clearAllPanelTutorials,
+  clearTutorialPageCompleted,
+  isTutorialPageCompleted,
+  markTutorialPageCompleted,
+  OnboardingTutorial,
+} from "@/components/shared/onboarding-tutorial";
 import { PanelToaster } from "@/components/shared/panel-toaster";
+import { TutorialHelpMenu } from "@/components/shared/tutorial-help-menu";
 import type { AdminProfile, AdminSidebarCounts } from "@/services/admin/admin-session.service";
 
 interface BreadcrumbSegment {
@@ -101,7 +113,7 @@ function buildAdminBreadcrumbs(pathname: string): BreadcrumbSegment[] {
 }
 
 export function AdminShell({
-  profile: _profile,
+  profile,
   counts,
   children,
 }: {
@@ -111,6 +123,43 @@ export function AdminShell({
 }) {
   const pathname = usePathname();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [isTutorialOpen, setIsTutorialOpen] = useState(false);
+
+  const tutorialConfig = getAdminTutorialConfig(pathname);
+
+  useEffect(() => {
+    if (!tutorialConfig) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (!isTutorialPageCompleted("admin", tutorialConfig.pageKey, profile.id)) {
+        setIsTutorialOpen(true);
+      } else {
+        setIsTutorialOpen(false);
+      }
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [pathname, tutorialConfig, profile.id]);
+
+  const handleCompleteTutorial = () => {
+    if (tutorialConfig) {
+      markTutorialPageCompleted("admin", tutorialConfig.pageKey, profile.id);
+    }
+    setIsTutorialOpen(false);
+  };
+
+  const handleReplayCurrentPage = () => {
+    if (!tutorialConfig) return;
+    clearTutorialPageCompleted("admin", tutorialConfig.pageKey, profile.id);
+    setIsTutorialOpen(true);
+  };
+
+  const handleResetAllPages = () => {
+    clearAllPanelTutorials("admin", ADMIN_ALL_PAGE_KEYS, profile.id);
+    if (tutorialConfig) {
+      setIsTutorialOpen(true);
+    }
+  };
 
   useEffect(() => {
     if (!isMobileOpen) return;
@@ -139,6 +188,7 @@ export function AdminShell({
             <button
               type="button"
               onClick={() => setIsMobileOpen(true)}
+              data-tutorial-target="admin-mobile-menu"
               className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors duration-150 hover:bg-secondary lg:hidden"
               aria-label="Buka menu navigasi admin"
             >
@@ -172,12 +222,30 @@ export function AdminShell({
               })}
             </nav>
           </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <TutorialHelpMenu
+              hasCurrentPageTutorial={Boolean(tutorialConfig)}
+              onReplayCurrentPage={handleReplayCurrentPage}
+              onResetAllPages={handleResetAllPages}
+            />
+          </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
+        <main
+          data-tutorial-target="admin-main-content"
+          className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8"
+        >
           {children}
         </main>
       </div>
+
+      <OnboardingTutorial
+        key={tutorialConfig?.pageKey ?? "none"}
+        isOpen={isTutorialOpen && Boolean(tutorialConfig)}
+        steps={tutorialConfig?.steps ?? []}
+        onComplete={handleCompleteTutorial}
+      />
 
       <PanelToaster ariaLabel="Notifikasi aksi panel admin" />
     </div>
