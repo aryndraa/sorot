@@ -8,6 +8,7 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Download,
   FileText,
   MapPin,
   Pencil,
@@ -321,23 +322,42 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
                 {project.supportingDocuments.map((doc) => (
                   <li
                     key={doc.id}
-                    className="flex items-start gap-3 rounded-xl border border-border bg-background p-3.5"
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-background p-3.5 sm:flex-row sm:items-center"
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-50 text-primary">
-                      <FileText className="h-4 w-4" strokeWidth={1.75} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-bold text-foreground">{doc.title}</p>
-                        <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[11px] font-medium text-zinc-700">
-                          {doc.docType}
-                        </span>
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-50 text-primary">
+                        <FileText className="h-4 w-4" strokeWidth={1.75} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-bold text-foreground">{doc.title}</p>
+                          <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[11px] font-medium text-zinc-700">
+                            {doc.docType}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs font-medium text-zinc-600">
+                          {doc.fileName} · {doc.fileSizeLabel} · {formatDateId(doc.publishedAt)}
+                        </p>
+                        <p className="mt-1 text-xs font-medium text-zinc-700">{doc.summary}</p>
                       </div>
-                      <p className="mt-0.5 text-xs font-medium text-zinc-600">
-                        {doc.fileName} · {doc.fileSizeLabel} · {formatDateId(doc.publishedAt)}
-                      </p>
-                      <p className="mt-1 text-xs font-medium text-zinc-700">{doc.summary}</p>
                     </div>
+
+                    {doc.fileUrl ? (
+                      <a
+                        href={doc.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={doc.fileName || undefined}
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 self-end rounded-full border border-border bg-card px-3 text-xs font-bold text-foreground transition-colors hover:bg-secondary sm:self-center"
+                      >
+                        <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        <span>Unduh</span>
+                      </a>
+                    ) : (
+                      <span className="shrink-0 self-end text-[11px] font-medium text-zinc-500 sm:self-center">
+                        Berkas belum tersedia
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

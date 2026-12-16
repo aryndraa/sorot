@@ -682,7 +682,16 @@ export async function fetchGovernmentStoreData(): Promise<GovernmentFetchResult>
         ),
         supportingDocuments: safeArray<GovernmentProjectDocument>(
           p.supporting_documents
-        ),
+        ).map((doc) => {
+          if (doc.fileUrl?.trim() || !doc.storagePath?.trim()) return doc;
+          const { data: urlData } = ctx.supabase.storage
+            .from("project-media")
+            .getPublicUrl(doc.storagePath.trim().replace(/^project-media\//, ""));
+          return {
+            ...doc,
+            fileUrl: urlData?.publicUrl || doc.fileUrl,
+          };
+        }),
         budgetData: parseBudgetData(
           p.budget_data,
           p.code,
@@ -833,6 +842,100 @@ async function resolveRegionAndCategoryIds(
   return { regionId, categoryId };
 }
 
+async function syncSupportingDocumentsMediaAndStorage(
+  ctx: GovernmentSessionContext,
+  projectId: string,
+  nextDocs: GovernmentProjectDocument[],
+  previousDocs: GovernmentProjectDocument[]
+): Promise<{ error?: string }> {
+  const nextPaths = new Set(
+    nextDocs
+      .map((doc) => (doc.storagePath || doc.fileUrl || "").trim())
+      .filter(Boolean)
+  );
+
+  const { data: existingMediaRows, error: mediaFetchErr } = await ctx.supabase
+    .from("project_media")
+    .select("id, file_path, file_type")
+    .eq("project_id", projectId)
+    .eq("file_type", "application/pdf");
+
+  if (mediaFetchErr) {
+    return { error: `Gagal memeriksa referensi dokumen: ${mediaFetchErr.message}` };
+  }
+
+  const existingMedia = existingMediaRows ?? [];
+  const existingMediaPaths = new Set(existingMedia.map((m) => m.file_path.trim()));
+
+  const staleMediaIds = existingMedia
+    .filter((m) => !nextPaths.has(m.file_path.trim()))
+    .map((m) => m.id);
+
+  if (staleMediaIds.length > 0) {
+    const { error: deleteMediaErr } = await ctx.supabase
+      .from("project_media")
+      .delete()
+      .in("id", staleMediaIds);
+    if (deleteMediaErr) {
+      return { error: `Gagal menghapus referensi dokumen lama: ${deleteMediaErr.message}` };
+    }
+  }
+
+  const docsToInsert = nextDocs
+    .map((doc) => ({
+      doc,
+      filePath: (doc.storagePath || doc.fileUrl || "").trim(),
+    }))
+    .filter((item) => item.filePath.length > 0 && !existingMediaPaths.has(item.filePath));
+
+  if (docsToInsert.length > 0) {
+    const { error: insertMediaErr } = await ctx.supabase.from("project_media").insert(
+      docsToInsert.map(({ doc, filePath }) => ({
+        project_id: projectId,
+        file_path: filePath,
+        file_type: "application/pdf",
+        caption: doc.title,
+      }))
+    );
+    if (insertMediaErr) {
+      return { error: `Gagal menyimpan referensi dokumen baru: ${insertMediaErr.message}` };
+    }
+  }
+
+  const removedStoragePaths = Array.from(
+    new Set(
+      previousDocs
+        .map((doc) => doc.storagePath?.trim() || "")
+        .filter(
+          (path) =>
+            path.length > 0 &&
+            path.startsWith(`${ctx.agencyId}/`) &&
+            !nextPaths.has(path)
+        )
+    )
+  );
+
+  if (removedStoragePaths.length > 0) {
+    const safeToDelete: string[] = [];
+    for (const path of removedStoragePaths) {
+      const { data: otherRefs } = await ctx.supabase
+        .from("project_media")
+        .select("id")
+        .neq("project_id", projectId)
+        .eq("file_path", path)
+        .limit(1);
+      if (!otherRefs || otherRefs.length === 0) {
+        safeToDelete.push(path);
+      }
+    }
+    if (safeToDelete.length > 0) {
+      await ctx.supabase.storage.from("project-media").remove(safeToDelete);
+    }
+  }
+
+  return {};
+}
+
 export async function createGovernmentProjectAsync(
   values: ProjectFormValues,
   extras?: {
@@ -959,15 +1062,35 @@ export async function createGovernmentProjectAsync(
       };
     }
 
-    if (supportingDocuments.length > 0) {
-      await ctx.supabase.from("project_media").insert(
-        supportingDocuments.map((doc) => ({
+    const docsWithFile = supportingDocuments
+      .map((doc) => ({
+        doc,
+        filePath: (doc.storagePath || doc.fileUrl || "").trim(),
+      }))
+      .filter((item) => item.filePath.length > 0);
+
+    if (docsWithFile.length > 0) {
+      const { error: mediaErr } = await ctx.supabase.from("project_media").insert(
+        docsWithFile.map(({ doc, filePath }) => ({
           project_id: inserted.id,
-          file_path: `project-media/${doc.fileName}`,
+          file_path: filePath,
           file_type: "application/pdf",
           caption: doc.title,
         }))
       );
+
+      if (mediaErr) {
+        await ctx.supabase
+          .from("projects")
+          .delete()
+          .eq("id", inserted.id)
+          .eq("agency_id", ctx.agencyId);
+        return {
+          data: null,
+          error: `Gagal menyimpan referensi dokumen ke project_media: ${mediaErr.message}`,
+          isLiveSupabase: true,
+        };
+      }
     }
 
     await logGovernmentActivity(ctx, "create_project", "project", inserted.id, {
@@ -1075,7 +1198,15 @@ export async function updateGovernmentProjectAsync(
     if (extras?.imageUrl) {
       updatePayload.image_url = extras.imageUrl;
     }
+    let previousDocs: GovernmentProjectDocument[] = [];
     if (extras?.supportingDocuments) {
+      const { data: existingRow } = await ctx.supabase
+        .from("projects")
+        .select("supporting_documents")
+        .eq("id", id)
+        .eq("agency_id", ctx.agencyId)
+        .maybeSingle();
+      previousDocs = safeArray<GovernmentProjectDocument>(existingRow?.supporting_documents);
       updatePayload.supporting_documents =
         extras.supportingDocuments as unknown as Json;
     }
@@ -1088,6 +1219,23 @@ export async function updateGovernmentProjectAsync(
 
     if (error) {
       return { data: null, error: error.message, isLiveSupabase: true };
+    }
+
+    if (extras?.supportingDocuments) {
+      const syncResult = await syncSupportingDocumentsMediaAndStorage(
+        ctx,
+        id,
+        extras.supportingDocuments,
+        previousDocs
+      );
+      if (syncResult.error) {
+        await ctx.supabase
+          .from("projects")
+          .update({ supporting_documents: previousDocs as unknown as Json })
+          .eq("id", id)
+          .eq("agency_id", ctx.agencyId);
+        return { data: null, error: syncResult.error, isLiveSupabase: true };
+      }
     }
 
     await logGovernmentActivity(ctx, "update_project", "project", id, {
@@ -1138,6 +1286,15 @@ export async function addGovernmentProjectDocumentAsync(
     };
   }
 
+  const resolvedFilePath = (document.storagePath || document.fileUrl || "").trim();
+  if (!resolvedFilePath) {
+    return {
+      data: null,
+      error: "Berkas dokumen wajib diunggah ke Storage terlebih dahulu.",
+      isLiveSupabase: true,
+    };
+  }
+
   const existingDocs = safeArray<GovernmentProjectDocument>(
     project.supporting_documents
   );
@@ -1159,12 +1316,25 @@ export async function addGovernmentProjectDocumentAsync(
     return { data: null, error: updateErr.message, isLiveSupabase: true };
   }
 
-  await ctx.supabase.from("project_media").insert({
+  const { error: mediaErr } = await ctx.supabase.from("project_media").insert({
     project_id: projectId,
-    file_path: `project-media/${nextDoc.fileName}`,
+    file_path: resolvedFilePath,
     file_type: "application/pdf",
     caption: nextDoc.title,
   });
+
+  if (mediaErr) {
+    await ctx.supabase
+      .from("projects")
+      .update({ supporting_documents: existingDocs as unknown as Json })
+      .eq("id", projectId)
+      .eq("agency_id", ctx.agencyId);
+    return {
+      data: null,
+      error: `Gagal mencatat dokumen ke project_media: ${mediaErr.message}`,
+      isLiveSupabase: true,
+    };
+  }
 
   await logGovernmentActivity(ctx, "add_project_document", "project", projectId, {
     title: nextDoc.title,
@@ -1218,6 +1388,8 @@ export async function removeGovernmentProjectDocumentAsync(
   if (updateErr) {
     return { data: null, error: updateErr.message, isLiveSupabase: true };
   }
+
+  await syncSupportingDocumentsMediaAndStorage(ctx, projectId, filtered, existingDocs);
 
   await logGovernmentActivity(
     ctx,

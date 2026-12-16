@@ -29,7 +29,10 @@ import {
   type ProjectProgressValues,
 } from "@/lib/validations/project.schema";
 import { updateGovernmentProjectProgressAsync } from "@/services/government/government.service";
-import { uploadGovernmentProjectFile } from "@/services/government/government-storage.service";
+import {
+  deleteGovernmentProjectFiles,
+  uploadGovernmentProjectFile,
+} from "@/services/government/government-storage.service";
 import { notifyGovernment } from "@/services/government/government-toast";
 import {
   refreshGovernmentStore,
@@ -131,6 +134,16 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
 
     const added: TimelineDocument[] = [];
     for (const file of files) {
+      const isPdf =
+        file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+      if (!isPdf) {
+        setUploadError(`Dokumen "${file.name}" wajib berformat PDF.`);
+        continue;
+      }
+      if (file.size <= 0) {
+        setUploadError(`Dokumen "${file.name}" kosong dan tidak dapat diunggah.`);
+        continue;
+      }
       if (file.size > MAX_UPLOAD_BYTES) {
         setUploadError(`Dokumen "${file.name}" melebihi batas 5 MB.`);
         continue;
@@ -140,11 +153,10 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
         setUploadError(uploaded.error ?? `Gagal mengunggah dokumen "${file.name}".`);
         continue;
       }
-      const ext = file.name.split(".").pop()?.toUpperCase() || "PDF";
       added.push({
         id: `tdoc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title: file.name.replace(/\.[^.]+$/, ""),
-        fileType: ext,
+        fileType: "PDF",
         sizeLabel: uploaded.data.fileSizeLabel,
         fileUrl: uploaded.data.publicUrl,
         storagePath: uploaded.data.storagePath,
@@ -158,7 +170,11 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
   };
 
   const handleRemoveDoc = (docId: string) => {
+    const target = uploadedDocs.find((doc) => doc.id === docId);
     setUploadedDocs((prev) => prev.filter((doc) => doc.id !== docId));
+    if (target?.storagePath) {
+      void deleteGovernmentProjectFiles([target.storagePath]);
+    }
   };
 
   const onSubmit = async (values: ProjectProgressValues) => {
@@ -187,6 +203,12 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
     });
 
     if (result.error || !result.data) {
+      const docPaths = uploadedDocs
+        .map((d) => d.storagePath)
+        .filter((p): p is string => Boolean(p));
+      if (docPaths.length > 0) {
+        void deleteGovernmentProjectFiles(docPaths);
+      }
       const message = result.error ?? "Gagal memperbarui progres proyek.";
       setServerError(message);
       notifyGovernment({
@@ -446,11 +468,11 @@ function ProgressFormInner({ project }: { project: GovernmentProject }) {
                 Klik untuk mengunggah berkas dokumen
               </span>
               <span className="text-[11px] font-medium text-zinc-500">
-                PDF, DOC/DOCX, atau XLS/XLSX (maks. 5 MB)
+                PDF (maks. 5 MB)
               </span>
               <input
                 type="file"
-                accept=".pdf,.doc,.docx,.xls,.xlsx"
+                accept=".pdf,application/pdf"
                 multiple
                 onChange={handleDocumentUpload}
                 className="sr-only"

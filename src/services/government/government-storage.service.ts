@@ -13,6 +13,57 @@ export interface UploadedProjectFileResult {
 }
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const ALLOWED_DOCUMENT_MIME_TYPES = new Set(["application/pdf"]);
+
+function resolveValidatedMimeType(
+  file: File,
+  subfolder: GovernmentStorageSubfolder
+): { mimeType?: string; error?: string } {
+  const rawType = file.type.trim().toLowerCase();
+  const lowerName = file.name.trim().toLowerCase();
+
+  if (subfolder === "covers") {
+    if (ALLOWED_IMAGE_MIME_TYPES.has(rawType)) return { mimeType: rawType };
+    if (!rawType && /\.(jpe?g|png|webp)$/i.test(lowerName)) {
+      const inferred = lowerName.endsWith(".png")
+        ? "image/png"
+        : lowerName.endsWith(".webp")
+          ? "image/webp"
+          : "image/jpeg";
+      return { mimeType: inferred };
+    }
+    return { error: "Foto sampul wajib berformat JPG, PNG, atau WebP." };
+  }
+
+  if (subfolder === "documents" || subfolder === "budget") {
+    if (ALLOWED_DOCUMENT_MIME_TYPES.has(rawType) || (!rawType && lowerName.endsWith(".pdf"))) {
+      return { mimeType: "application/pdf" };
+    }
+    return {
+      error: "Dokumen wajib berformat PDF sesuai kebijakan bucket penyimpanan proyek.",
+    };
+  }
+
+  // subfolder === "progress" (supports both images and PDF documents)
+  if (ALLOWED_IMAGE_MIME_TYPES.has(rawType) || ALLOWED_DOCUMENT_MIME_TYPES.has(rawType)) {
+    return { mimeType: rawType };
+  }
+  if (!rawType && lowerName.endsWith(".pdf")) {
+    return { mimeType: "application/pdf" };
+  }
+  if (!rawType && /\.(jpe?g|png|webp)$/i.test(lowerName)) {
+    const inferred = lowerName.endsWith(".png")
+      ? "image/png"
+      : lowerName.endsWith(".webp")
+        ? "image/webp"
+        : "image/jpeg";
+    return { mimeType: inferred };
+  }
+  return {
+    error: "Berkas progres hanya mendukung gambar (JPG, PNG, WebP) atau dokumen PDF.",
+  };
+}
 
 function formatFileSizeLabel(bytes: number): string {
   if (bytes < 1024 * 1024) {
@@ -39,8 +90,16 @@ export async function uploadGovernmentProjectFile(
   file: File,
   subfolder: GovernmentStorageSubfolder
 ): Promise<{ data?: UploadedProjectFileResult; error?: string }> {
+  if (file.size <= 0) {
+    return { error: "Berkas kosong dan tidak dapat diunggah." };
+  }
   if (file.size > MAX_UPLOAD_BYTES) {
     return { error: "Ukuran berkas melebihi batas maksimal 5 MB." };
+  }
+
+  const validatedMime = resolveValidatedMimeType(file, subfolder);
+  if (validatedMime.error || !validatedMime.mimeType) {
+    return { error: validatedMime.error ?? "Format berkas tidak didukung." };
   }
 
   const supabase = createSupabaseBrowserClient();
@@ -71,7 +130,7 @@ export async function uploadGovernmentProjectFile(
     .upload(storagePath, file, {
       cacheControl: "3600",
       upsert: false,
-      contentType: file.type || undefined,
+      contentType: validatedMime.mimeType,
     });
 
   if (uploadError) {
@@ -83,6 +142,7 @@ export async function uploadGovernmentProjectFile(
     .getPublicUrl(storagePath);
 
   if (!publicUrlData?.publicUrl) {
+    await supabase.storage.from("project-media").remove([storagePath]);
     return { error: "Berkas terunggah, namun gagal membentuk URL publik." };
   }
 
@@ -92,7 +152,48 @@ export async function uploadGovernmentProjectFile(
       publicUrl: publicUrlData.publicUrl,
       fileName: file.name,
       fileSizeLabel: formatFileSizeLabel(file.size),
-      mimeType: file.type || "application/octet-stream",
+      mimeType: validatedMime.mimeType,
     },
   };
+}
+
+/**
+ * Menghapus berkas di bucket `project-media` milik instansi aktif (misal saat
+ * membatalkan unggahan atau membersihkan berkas yatim ketika simpan DB gagal).
+ */
+export async function deleteGovernmentProjectFiles(
+  storagePaths: string[]
+): Promise<{ error?: string }> {
+  const uniquePaths = Array.from(
+    new Set(storagePaths.map((p) => p.trim()).filter(Boolean))
+  );
+  if (uniquePaths.length === 0) return {};
+
+  const supabase = createSupabaseBrowserClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "Sesi petugas instansi tidak aktif." };
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("agency_id, role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (!profile?.agency_id || profile.role !== "government") {
+    return { error: "Akun instansi tidak terverifikasi." };
+  }
+
+  const allowedPrefix = `${profile.agency_id}/`;
+  const scopedPaths = uniquePaths.filter((path) => path.startsWith(allowedPrefix));
+  if (scopedPaths.length === 0) return {};
+
+  const { error } = await supabase.storage.from("project-media").remove(scopedPaths);
+  if (error) {
+    return { error: `Gagal menghapus berkas dari penyimpanan: ${error.message}` };
+  }
+  return {};
 }

@@ -41,7 +41,10 @@ import {
   createGovernmentProjectAsync,
   updateGovernmentProjectAsync,
 } from "@/services/government/government.service";
-import { uploadGovernmentProjectFile } from "@/services/government/government-storage.service";
+import {
+  deleteGovernmentProjectFiles,
+  uploadGovernmentProjectFile,
+} from "@/services/government/government-storage.service";
 import { notifyGovernment } from "@/services/government/government-toast";
 import {
   refreshGovernmentStore,
@@ -93,11 +96,11 @@ const DOC_TYPES: GovernmentProjectDocument["docType"][] = [
   "Lainnya",
 ];
 
-function formatFileSize(bytes: number): string {
-  if (bytes >= 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+function createDocumentId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `doc-${crypto.randomUUID()}`;
   }
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `doc-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 interface ProjectFormInnerProps {
@@ -144,6 +147,7 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
     storagePath?: string;
   } | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
+  const [sessionUploadedDocPaths, setSessionUploadedDocPaths] = useState<string[]>([]);
 
   const existingSupervisor =
     initialProject?.stakeholders.find((s) =>
@@ -301,11 +305,25 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    const isPdf =
+      file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    if (!isPdf) {
+      setDocError("Dokumen proyek wajib berformat PDF (maks. 5 MB).");
+      event.target.value = "";
+      return;
+    }
+    if (file.size <= 0) {
+      setDocError("Berkas PDF kosong dan tidak dapat diunggah.");
+      event.target.value = "";
+      return;
+    }
     if (file.size > MAX_UPLOAD_BYTES) {
       setDocError("Ukuran dokumen maksimal 5 MB.");
+      event.target.value = "";
       return;
     }
 
+    const previousPendingPath = docFileMeta?.storagePath;
     setIsUploadingDoc(true);
     try {
       const uploaded = await uploadGovernmentProjectFile(file, "documents");
@@ -314,6 +332,14 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
         return;
       }
 
+      if (previousPendingPath && sessionUploadedDocPaths.includes(previousPendingPath)) {
+        setSessionUploadedDocPaths((prev) => prev.filter((p) => p !== previousPendingPath));
+        void deleteGovernmentProjectFiles([previousPendingPath]);
+      }
+
+      setSessionUploadedDocPaths((prev) =>
+        prev.includes(uploaded.data!.storagePath) ? prev : [...prev, uploaded.data!.storagePath]
+      );
       setDocFileMeta({
         name: uploaded.data.fileName,
         sizeLabel: uploaded.data.fileSizeLabel,
@@ -337,21 +363,27 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
 
   const handleAddDocument = () => {
     setDocError(null);
+    if (isUploadingDoc) {
+      setDocError("Tunggu hingga proses unggah berkas selesai.");
+      return;
+    }
+    if (!docFileMeta?.fileUrl || !docFileMeta?.storagePath) {
+      setDocError("Pilih dan unggah berkas PDF terlebih dahulu sebelum menambahkan dokumen.");
+      return;
+    }
     if (docTitle.trim().length < 4) {
       setDocError("Judul dokumen minimal 4 karakter.");
       return;
     }
 
     const newDoc: GovernmentProjectDocument = {
-      id: `doc-${Date.now()}`,
+      id: createDocumentId(),
       title: docTitle.trim(),
       docType,
-      fileName:
-        docFileMeta?.name ??
-        `${docTitle.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pdf`,
-      fileSizeLabel: docFileMeta?.sizeLabel ?? formatFileSize(1_200_000),
-      fileUrl: docFileMeta?.fileUrl,
-      storagePath: docFileMeta?.storagePath,
+      fileName: docFileMeta.name,
+      fileSizeLabel: docFileMeta.sizeLabel,
+      fileUrl: docFileMeta.fileUrl,
+      storagePath: docFileMeta.storagePath,
       publishedAt: new Date().toISOString().slice(0, 10),
       summary:
         docSummary.trim() ||
@@ -372,6 +404,11 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
   const handleRemoveDocument = (docId: string) => {
     const target = supportingDocs.find((item) => item.id === docId);
     setSupportingDocs((prev) => prev.filter((item) => item.id !== docId));
+    if (target?.storagePath && sessionUploadedDocPaths.includes(target.storagePath)) {
+      const targetPath = target.storagePath;
+      setSessionUploadedDocPaths((prev) => prev.filter((p) => p !== targetPath));
+      void deleteGovernmentProjectFiles([targetPath]);
+    }
     if (target) {
       notifyGovernment({
         type: "info",
@@ -385,6 +422,37 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
     setSubmitError(null);
     setSubmitMessage(null);
 
+    if (isUploadingCover || isUploadingDoc) {
+      setSubmitError("Tunggu hingga seluruh proses unggah berkas selesai sebelum menyimpan.");
+      return;
+    }
+
+    let docsToSave = supportingDocs;
+    if (docFileMeta?.fileUrl && docFileMeta?.storagePath) {
+      const pendingTitle =
+        docTitle.trim().length >= 4
+          ? docTitle.trim()
+          : docFileMeta.name.replace(/\.[^.]+$/, "");
+      const pendingDoc: GovernmentProjectDocument = {
+        id: createDocumentId(),
+        title: pendingTitle,
+        docType,
+        fileName: docFileMeta.name,
+        fileSizeLabel: docFileMeta.sizeLabel,
+        fileUrl: docFileMeta.fileUrl,
+        storagePath: docFileMeta.storagePath,
+        publishedAt: new Date().toISOString().slice(0, 10),
+        summary:
+          docSummary.trim() ||
+          `Dokumen ${docType.toLowerCase()} resmi yang diunggah instansi untuk transparansi publik.`,
+      };
+      docsToSave = [pendingDoc, ...supportingDocs];
+      setSupportingDocs(docsToSave);
+      setDocTitle("");
+      setDocSummary("");
+      setDocFileMeta(null);
+    }
+
     const values: ProjectFormValues = {
       ...rawValues,
       isPlanned: rawValues.status === "planned",
@@ -392,12 +460,17 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
 
     const extras = {
       imageUrl: coverImageUrl,
-      supportingDocuments: supportingDocs,
+      supportingDocuments: docsToSave,
     };
 
     if (mode === "create") {
       const result = await createGovernmentProjectAsync(values, extras);
       if (result.error || !result.data) {
+        if (sessionUploadedDocPaths.length > 0) {
+          const orphanPaths = [...sessionUploadedDocPaths];
+          setSessionUploadedDocPaths([]);
+          void deleteGovernmentProjectFiles(orphanPaths);
+        }
         const message = result.error ?? "Gagal menambahkan proyek baru.";
         setSubmitError(message);
         notifyGovernment({
@@ -407,6 +480,7 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
         });
         return;
       }
+      setSessionUploadedDocPaths([]);
       await refreshGovernmentStore();
       setSubmitMessage("Proyek baru berhasil ditambahkan ke database instansi.");
       notifyGovernment({
@@ -425,6 +499,11 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
         extras
       );
       if (result.error || !result.data) {
+        if (sessionUploadedDocPaths.length > 0) {
+          const orphanPaths = [...sessionUploadedDocPaths];
+          setSessionUploadedDocPaths([]);
+          void deleteGovernmentProjectFiles(orphanPaths);
+        }
         const message = result.error ?? "Gagal menyimpan perubahan data proyek.";
         setSubmitError(message);
         notifyGovernment({
@@ -434,6 +513,7 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
         });
         return;
       }
+      setSessionUploadedDocPaths([]);
       await refreshGovernmentStore();
       setSubmitMessage("Perubahan data proyek berhasil disimpan.");
       notifyGovernment({
@@ -934,12 +1014,19 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary">
+              <label
+                className={`inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors duration-150 ${
+                  isUploadingDoc ? "cursor-wait opacity-70" : "cursor-pointer hover:bg-secondary"
+                }`}
+              >
                 <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
-                <span>Pilih Berkas (PDF/DOCX/XLSX, maks 5 MB)</span>
+                <span>
+                  {isUploadingDoc ? "Mengunggah PDF..." : "Pilih Berkas (PDF, maks 5 MB)"}
+                </span>
                 <input
                   type="file"
-                  accept=".pdf,.doc,.docx,.xls,.xlsx"
+                  accept=".pdf,application/pdf"
+                  disabled={isUploadingDoc}
                   onChange={handleDocFileChange}
                   className="sr-only"
                 />
@@ -951,7 +1038,13 @@ function ProjectFormInner({ mode, initialProject }: ProjectFormInnerProps) {
               )}
             </div>
 
-            <Button type="button" variant="dark" size="sm" onClick={handleAddDocument}>
+            <Button
+              type="button"
+              variant="dark"
+              size="sm"
+              disabled={isUploadingDoc || !docFileMeta?.fileUrl}
+              onClick={handleAddDocument}
+            >
               <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
               Tambahkan Dokumen
             </Button>
