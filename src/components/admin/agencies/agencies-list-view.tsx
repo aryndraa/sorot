@@ -200,10 +200,12 @@ export function AgenciesListView({
         <>
           <Card className="hidden overflow-hidden border-border bg-card md:block">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[820px] text-left text-sm">
                 <thead className="border-b border-border bg-secondary/60 text-left text-xs font-bold text-zinc-700">
                   <tr>
-                    <th className="px-5 py-3.5 text-left">Instansi & Wilayah</th>
+                    <th className="sticky left-0 z-20 min-w-[220px] max-w-[280px] border-r border-border bg-secondary px-5 py-3.5 text-left">
+                      Instansi & Wilayah
+                    </th>
                     <th className="px-5 py-3.5 text-left">Proyek & Risiko</th>
                     <th className="px-5 py-3.5 text-left">Pagu & Serapan</th>
                     <th className="px-5 py-3.5 text-left">Laporan</th>
@@ -213,8 +215,8 @@ export function AgenciesListView({
                 </thead>
                 <tbody className="divide-y divide-border">
                   {paginated.map((agency) => (
-                    <tr key={agency.id} className="align-middle transition-colors hover:bg-secondary/40">
-                      <td className="px-5 py-3.5">
+                    <tr key={agency.id} className="group align-middle transition-colors hover:bg-secondary/40">
+                      <td className="sticky left-0 z-10 min-w-[220px] max-w-[280px] border-r border-border bg-card px-5 py-3.5 shadow-[4px_0_10px_-6px_rgba(0,0,0,0.08)] transition-colors group-hover:bg-zinc-50">
                         <p className="font-bold text-foreground">{agency.name}</p>
                         <p className="mt-0.5 text-xs font-medium capitalize text-zinc-600">
                           {agency.agencyLevel}

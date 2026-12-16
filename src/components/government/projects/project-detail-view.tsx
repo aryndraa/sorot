@@ -114,7 +114,7 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 self-end lg:self-auto">
           <GovernmentActionMenu
             triggerLabel="Aksi pengelolaan proyek"
             triggerVariant="dark"

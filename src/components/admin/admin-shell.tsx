@@ -182,7 +182,7 @@ export function AdminShell({
         onCloseMobile={() => setIsMobileOpen(false)}
       />
 
-      <div className="flex min-h-screen flex-col lg:pl-64">
+      <div className="flex min-h-screen min-w-0 flex-col lg:pl-64">
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur-sm sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
@@ -234,7 +234,7 @@ export function AdminShell({
 
         <main
           data-tutorial-target="admin-main-content"
-          className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8"
+          className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8"
         >
           {children}
         </main>

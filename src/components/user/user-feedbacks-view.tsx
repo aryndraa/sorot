@@ -195,7 +195,7 @@ export function UserFeedbacksView({
     <div className="space-y-6">
       {/* A. Page Header */}
       <header className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6">
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Masukan Saya
           </h1>
@@ -209,7 +209,7 @@ export function UserFeedbacksView({
           variant="default"
           size="default"
           onClick={() => setIsGiveFeedbackOpen(true)}
-          className="shrink-0 self-start sm:self-auto"
+          className="w-full shrink-0 sm:w-auto"
         >
           <MessageSquarePlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           <span>Berikan Masukan</span>
@@ -426,7 +426,7 @@ export function UserFeedbacksView({
                   </div>
 
                   {/* Citizen Feedback Content */}
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-1">
                     <p className="text-[11px] font-semibold text-muted-foreground">
                       Masukan / Pertanyaan Anda
                     </p>

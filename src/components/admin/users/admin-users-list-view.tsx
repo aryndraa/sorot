@@ -116,10 +116,12 @@ export function AdminUsersListView({
         <>
           <Card className="hidden overflow-hidden border-border bg-card md:block">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="border-b border-border bg-secondary/60 text-left text-xs font-bold text-zinc-700">
                   <tr>
-                    <th className="px-4 py-3 text-left">Pengguna</th>
+                    <th className="sticky left-0 z-20 min-w-[200px] max-w-[260px] border-r border-border bg-secondary px-4 py-3 text-left">
+                      Pengguna
+                    </th>
                     <th className="px-4 py-3 text-left">Peran & Instansi</th>
                     <th className="px-4 py-3 text-left">Kontribusi</th>
                     <th className="px-4 py-3 text-left">Status</th>
@@ -128,8 +130,8 @@ export function AdminUsersListView({
                 </thead>
                 <tbody className="divide-y divide-border">
                   {paginated.map((u) => (
-                    <tr key={u.id} className="align-middle transition-colors hover:bg-secondary/40">
-                      <td className="px-4 py-3.5">
+                    <tr key={u.id} className="group align-middle transition-colors hover:bg-secondary/40">
+                      <td className="sticky left-0 z-10 min-w-[200px] max-w-[260px] border-r border-border bg-card px-4 py-3.5 shadow-[4px_0_10px_-6px_rgba(0,0,0,0.08)] transition-colors group-hover:bg-zinc-50">
                         <p className="font-bold text-foreground">{u.fullName}</p>
                         <p className="text-xs font-medium text-zinc-600">{u.email}</p>
                       </td>

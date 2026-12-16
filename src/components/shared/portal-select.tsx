@@ -126,7 +126,7 @@ export function PortalSelect({
         aria-expanded={isOpen}
         onClick={() => !disabled && setIsOpen((prev) => !prev)}
         className={cn(
-          "inline-flex h-9 items-center justify-between gap-2 rounded-xl border border-input bg-card px-3 text-left text-xs font-medium text-foreground transition-colors duration-150 hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50",
+          "inline-flex h-9 max-w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-input bg-card px-3 text-left text-xs font-medium text-foreground transition-colors duration-150 hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50",
           isOpen && "border-foreground/40 ring-2 ring-ring/20",
           className
         )}

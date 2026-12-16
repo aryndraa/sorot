@@ -362,8 +362,8 @@ export function OversightView({
   return (
     <div className="space-y-6">
       {/* Page Header & Two-Mode Navigation */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Pengawasan Proyek Berisiko
           </h1>
@@ -375,7 +375,7 @@ export function OversightView({
         <div
           role="tablist"
           aria-label="Mode pengawasan proyek"
-          className="inline-flex w-full rounded-full border border-border bg-card p-1 sm:w-auto"
+          className="flex w-full flex-col gap-1 rounded-2xl border border-border bg-card p-1 sm:inline-flex sm:w-auto sm:flex-row sm:items-center sm:rounded-full lg:shrink-0"
         >
           <button
             type="button"
@@ -383,13 +383,13 @@ export function OversightView({
             aria-selected={activeMode === "results"}
             onClick={() => setActiveMode("results")}
             className={cn(
-              "inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
+              "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-semibold transition-colors sm:rounded-full sm:py-1.5",
               activeMode === "results"
                 ? "bg-foreground text-background"
                 : "text-zinc-600 hover:text-foreground"
             )}
           >
-            <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <ShieldAlert className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
             <span>Hasil Analisis ({analyses.length})</span>
           </button>
           <button
@@ -398,13 +398,13 @@ export function OversightView({
             aria-selected={activeMode === "queue"}
             onClick={() => setActiveMode("queue")}
             className={cn(
-              "inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
+              "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-semibold transition-colors sm:rounded-full sm:py-1.5",
               activeMode === "queue"
                 ? "bg-foreground text-background"
                 : "text-zinc-600 hover:text-foreground"
             )}
           >
-            <FolderKanban className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <FolderKanban className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
             <span>Proyek untuk Dianalisis ({projects.length})</span>
           </button>
         </div>
@@ -521,7 +521,7 @@ export function OversightView({
                 setResultsRiskFilter(val as "all" | AiRiskLevel);
                 setResultsPage(1);
               }}
-              className="w-full sm:w-auto sm:min-w-[155px]"
+              className="w-full sm:w-auto sm:min-w-[155px] sm:max-w-[200px]"
               options={[
                 { value: "all", label: "Semua Tingkat Risiko" },
                 { value: "critical", label: "Kritis" },
@@ -537,7 +537,7 @@ export function OversightView({
                 setResultsRegionFilter(val);
                 setResultsPage(1);
               }}
-              className="w-full sm:w-auto sm:min-w-[155px]"
+              className="w-full sm:w-auto sm:min-w-[155px] sm:max-w-[200px]"
               options={[
                 { value: "all", label: "Semua Wilayah" },
                 ...regions.map((r) => ({ value: r.id, label: r.name })),
@@ -550,7 +550,7 @@ export function OversightView({
                 setResultsAgencyFilter(val);
                 setResultsPage(1);
               }}
-              className="w-full sm:w-auto sm:min-w-[175px]"
+              className="w-full sm:w-auto sm:min-w-[175px] sm:max-w-[220px]"
               options={[
                 { value: "all", label: "Semua Instansi" },
                 ...agencies.map((a) => ({ value: a.id, label: a.name })),
@@ -563,7 +563,7 @@ export function OversightView({
                 setResultsSort(val as ResultsSortOption);
                 setResultsPage(1);
               }}
-              className="w-full sm:w-auto sm:min-w-[155px]"
+              className="w-full sm:w-auto sm:min-w-[155px] sm:max-w-[200px]"
               options={[
                 { value: "risk_desc", label: "Risiko Tertinggi" },
                 { value: "date_desc", label: "Analisis Terbaru" },
@@ -587,12 +587,14 @@ export function OversightView({
             <>
               <Card className="hidden overflow-hidden border-border bg-card md:block">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
+                  <table className="w-full min-w-[960px] text-left text-sm">
                     <thead className="border-b border-border bg-secondary/60 text-left text-xs font-bold text-zinc-700">
                       <tr>
+                        <th className="sticky left-0 z-20 min-w-[220px] max-w-[280px] border-r border-border bg-secondary px-4 py-3 text-left">
+                          Nama Proyek
+                        </th>
                         <th className="w-12 px-4 py-3 text-left">No.</th>
                         <th className="px-4 py-3 text-left">Kode Proyek</th>
-                        <th className="px-4 py-3 text-left">Nama Proyek</th>
                         <th className="px-4 py-3 text-left">Wilayah</th>
                         <th className="px-4 py-3 text-left">Instansi</th>
                         <th className="px-4 py-3 text-left">Tingkat Risiko</th>
@@ -627,14 +629,8 @@ export function OversightView({
                         ];
 
                         return (
-                          <tr key={item.id} className="transition-colors hover:bg-secondary/40">
-                            <td className="px-4 py-3.5 font-mono text-xs font-medium text-zinc-500 tabular-nums">
-                              {rowNum}
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-xs font-semibold text-foreground tabular-nums whitespace-nowrap">
-                              {item.projectCode}
-                            </td>
-                            <td className="px-4 py-3.5">
+                          <tr key={item.id} className="group transition-colors hover:bg-secondary/40">
+                            <td className="sticky left-0 z-10 min-w-[220px] max-w-[280px] border-r border-border bg-card px-4 py-3.5 shadow-[4px_0_10px_-6px_rgba(0,0,0,0.08)] transition-colors group-hover:bg-zinc-50">
                               <button
                                 type="button"
                                 onClick={() => setSelectedAnalysisId(item.projectId)}
@@ -647,6 +643,12 @@ export function OversightView({
                                   Data berubah — disarankan analisis ulang
                                 </p>
                               )}
+                            </td>
+                            <td className="px-4 py-3.5 font-mono text-xs font-medium text-zinc-500 tabular-nums">
+                              {rowNum}
+                            </td>
+                            <td className="px-4 py-3.5 font-mono text-xs font-semibold text-foreground tabular-nums whitespace-nowrap">
+                              {item.projectCode}
                             </td>
                             <td className="px-4 py-3.5 text-xs font-medium text-zinc-700">
                               {item.regionName}
@@ -792,7 +794,7 @@ export function OversightView({
                 setQueueRegionFilter(val);
                 setQueuePage(1);
               }}
-              className="w-full sm:w-auto sm:min-w-[150px]"
+              className="w-full sm:w-auto sm:min-w-[150px] sm:max-w-[200px]"
               options={[
                 { value: "all", label: "Semua Wilayah" },
                 ...regions.map((r) => ({ value: r.id, label: r.name })),
@@ -805,7 +807,7 @@ export function OversightView({
                 setQueueAgencyFilter(val);
                 setQueuePage(1);
               }}
-              className="w-full sm:w-auto sm:min-w-[165px]"
+              className="w-full sm:w-auto sm:min-w-[165px] sm:max-w-[220px]"
               options={[
                 { value: "all", label: "Semua Instansi" },
                 ...agencies.map((a) => ({ value: a.id, label: a.name })),
@@ -818,7 +820,7 @@ export function OversightView({
                 setQueueStatusFilter(val as "all" | ProjectAnalysisStatusKey);
                 setQueuePage(1);
               }}
-              className="w-full sm:w-auto sm:min-w-[165px]"
+              className="w-full sm:w-auto sm:min-w-[165px] sm:max-w-[220px]"
               options={[
                 { value: "all", label: "Semua Status" },
                 { value: "unanalyzed", label: "Belum dianalisis" },
@@ -836,7 +838,7 @@ export function OversightView({
                 setQueueRiskFilter(val as "all" | AiRiskLevel);
                 setQueuePage(1);
               }}
-              className="w-full sm:w-auto sm:min-w-[155px]"
+              className="w-full sm:w-auto sm:min-w-[155px] sm:max-w-[200px]"
               options={[
                 { value: "all", label: "Semua Risiko" },
                 { value: "critical", label: "Kritis" },
@@ -861,12 +863,14 @@ export function OversightView({
             <>
               <Card className="hidden overflow-hidden border-border bg-card md:block">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
+                  <table className="w-full min-w-[980px] text-left text-sm">
                     <thead className="border-b border-border bg-secondary/60 text-left text-xs font-bold text-zinc-700">
                       <tr>
+                        <th className="sticky left-0 z-20 min-w-[220px] max-w-[280px] border-r border-border bg-secondary px-4 py-3 text-left">
+                          Nama Proyek
+                        </th>
                         <th className="w-12 px-4 py-3 text-left">No.</th>
                         <th className="px-4 py-3 text-left">Kode Proyek</th>
-                        <th className="px-4 py-3 text-left">Nama Proyek</th>
                         <th className="px-4 py-3 text-left">Wilayah</th>
                         <th className="px-4 py-3 text-left">Instansi</th>
                         <th className="px-4 py-3 text-left">Status Analisis</th>
@@ -882,15 +886,9 @@ export function OversightView({
                         return (
                           <tr
                             key={project.id}
-                            className="transition-colors hover:bg-secondary/40"
+                            className="group transition-colors hover:bg-secondary/40"
                           >
-                            <td className="px-4 py-3.5 font-mono text-xs font-medium text-zinc-500 tabular-nums">
-                              {rowNum}
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-xs font-semibold text-foreground tabular-nums whitespace-nowrap">
-                              {project.code}
-                            </td>
-                            <td className="px-4 py-3.5">
+                            <td className="sticky left-0 z-10 min-w-[220px] max-w-[280px] border-r border-border bg-card px-4 py-3.5 shadow-[4px_0_10px_-6px_rgba(0,0,0,0.08)] transition-colors group-hover:bg-zinc-50">
                               <Link
                                 href={`/admin/projects/${project.id}`}
                                 className="font-bold text-foreground transition-colors hover:text-primary"
@@ -902,6 +900,12 @@ export function OversightView({
                                   {analysis.jobLastError}
                                 </p>
                               )}
+                            </td>
+                            <td className="px-4 py-3.5 font-mono text-xs font-medium text-zinc-500 tabular-nums">
+                              {rowNum}
+                            </td>
+                            <td className="px-4 py-3.5 font-mono text-xs font-semibold text-foreground tabular-nums whitespace-nowrap">
+                              {project.code}
                             </td>
                             <td className="px-4 py-3.5 text-xs font-medium text-zinc-700">
                               {project.regionName}

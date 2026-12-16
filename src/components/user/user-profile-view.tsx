@@ -658,7 +658,7 @@ export function UserProfileView({
           size="default"
           disabled={isSigningOut}
           onClick={handleLogoutClick}
-          className="shrink-0 self-start text-destructive hover:border-destructive/40 hover:bg-red-50 hover:text-destructive sm:self-auto"
+          className="shrink-0 self-end text-destructive hover:border-destructive/40 hover:bg-red-50 hover:text-destructive sm:self-auto"
         >
           {isSigningOut ? (
             <>

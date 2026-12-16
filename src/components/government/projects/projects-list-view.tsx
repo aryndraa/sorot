@@ -125,7 +125,7 @@ export function ProjectsListView() {
 
       {/* Filter Bar */}
       <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 lg:flex-row lg:items-center">
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500"
             strokeWidth={1.75}
@@ -148,6 +148,7 @@ export function ProjectsListView() {
           <GovernmentSelect
             value={statusFilter}
             ariaLabel="Filter status proyek"
+            className="w-full sm:w-auto sm:max-w-[200px]"
             onChange={(val) => {
               setStatusFilter(val as "all" | ProjectStatus);
               setCurrentPage(1);
@@ -164,6 +165,7 @@ export function ProjectsListView() {
           <GovernmentSelect
             value={yearFilter}
             ariaLabel="Filter tahun proyek"
+            className="w-full sm:w-auto sm:max-w-[180px]"
             onChange={(val) => {
               setYearFilter(val);
               setCurrentPage(1);
@@ -241,7 +243,9 @@ export function ProjectsListView() {
             <table className="w-full min-w-[920px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-border bg-secondary/60 text-left text-xs font-bold text-zinc-700">
-                  <th className="px-4 py-3.5 text-left">Proyek &amp; Kode</th>
+                  <th className="sticky left-0 z-20 min-w-[190px] max-w-[220px] border-r border-border bg-secondary px-4 py-3.5 text-left sm:min-w-[240px] sm:max-w-[300px]">
+                    Proyek &amp; Kode
+                  </th>
                   <th className="px-4 py-3.5 text-left">Wilayah</th>
                   <th className="px-4 py-3.5 text-left">Pagu &amp; Serapan</th>
                   <th className="px-4 py-3.5 text-left">Progres vs Target</th>
@@ -264,9 +268,9 @@ export function ProjectsListView() {
                   return (
                       <tr
                         key={project.id}
-                        className="transition-colors duration-150 hover:bg-secondary/35"
+                        className="group transition-colors duration-150 hover:bg-secondary/35"
                       >
-                        <td className="max-w-[300px] px-4 py-4 align-top">
+                        <td className="sticky left-0 z-10 min-w-[190px] max-w-[220px] border-r border-border bg-card px-4 py-4 align-top shadow-[4px_0_10px_-6px_rgba(0,0,0,0.08)] transition-colors duration-150 group-hover:bg-zinc-50 sm:min-w-[240px] sm:max-w-[300px]">
                           <Link
                             href={`/government/projects/${project.id}`}
                             className="font-bold text-foreground transition-colors duration-150 hover:text-primary"

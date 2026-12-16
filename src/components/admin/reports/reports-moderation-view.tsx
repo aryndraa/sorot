@@ -137,37 +137,37 @@ export function ReportsModerationView({
       </div>
 
       {/* Main Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-3 border-b border-border pb-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveTab("reports")}
             className={cn(
-              "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition-colors",
+              "inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-xs font-bold transition-colors",
               activeTab === "reports"
                 ? "border-foreground bg-foreground text-background"
                 : "border-border bg-card text-zinc-700 hover:bg-secondary"
             )}
           >
-            <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
             Laporan Warga ({reports.length})
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("feedbacks")}
             className={cn(
-              "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition-colors",
+              "inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-xs font-bold transition-colors",
               activeTab === "feedbacks"
                 ? "border-foreground bg-foreground text-background"
                 : "border-border bg-card text-zinc-700 hover:bg-secondary"
             )}
           >
-            <MessageSquareText className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <MessageSquareText className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
             Masukan Warga ({feedbacks.length})
           </button>
         </div>
 
-        <div className="relative min-w-0 flex-1 lg:ml-auto lg:max-w-xs">
+        <div className="relative w-full min-w-0 lg:ml-auto lg:max-w-xs">
           <Search
             className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500"
             strokeWidth={1.75}
@@ -246,10 +246,12 @@ export function ReportsModerationView({
             <>
               <Card className="hidden overflow-hidden border-border bg-card md:block">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
+                  <table className="w-full min-w-[820px] text-left text-sm">
                     <thead className="border-b border-border bg-secondary/60 text-left text-xs font-bold text-zinc-700">
                       <tr>
-                        <th className="px-4 py-3 text-left">Laporan & Proyek</th>
+                        <th className="sticky left-0 z-20 min-w-[220px] max-w-[280px] border-r border-border bg-secondary px-4 py-3 text-left">
+                          Laporan & Proyek
+                        </th>
                         <th className="px-4 py-3 text-left">Pelapor</th>
                         <th className="px-4 py-3 text-left">Prioritas</th>
                         <th className="px-4 py-3 text-left">Moderasi Admin</th>
@@ -259,8 +261,8 @@ export function ReportsModerationView({
                     </thead>
                     <tbody className="divide-y divide-border">
                       {paginatedReports.map((report) => (
-                        <tr key={report.id} className="align-middle transition-colors hover:bg-secondary/40">
-                          <td className="px-4 py-3.5">
+                        <tr key={report.id} className="group align-middle transition-colors hover:bg-secondary/40">
+                          <td className="sticky left-0 z-10 min-w-[220px] max-w-[280px] border-r border-border bg-card px-4 py-3.5 shadow-[4px_0_10px_-6px_rgba(0,0,0,0.08)] transition-colors group-hover:bg-zinc-50">
                             <p className="font-bold text-foreground">{report.title}</p>
                             <p className="mt-0.5 text-xs font-medium text-zinc-600">
                               {report.projectName} · {report.agencyName}

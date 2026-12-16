@@ -155,11 +155,13 @@ export function AdminRegionsView({ regions }: { regions: AdminRegionItem[] }) {
       ) : (
         <Card className="overflow-hidden border-border bg-card">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[660px] text-left text-sm">
               <thead className="border-b border-border bg-secondary/60 text-left text-xs font-bold text-zinc-700">
                 <tr>
+                  <th className="sticky left-0 z-20 min-w-[150px] max-w-[180px] border-r border-border bg-secondary px-4 py-3 text-left sm:min-w-[200px] sm:max-w-[260px]">
+                    Nama Wilayah
+                  </th>
                   <th className="px-4 py-3 text-left">Kode</th>
-                  <th className="px-4 py-3 text-left">Nama Wilayah</th>
                   <th className="px-4 py-3 text-left">Tingkat</th>
                   <th className="px-4 py-3 text-left">Induk</th>
                   <th className="px-4 py-3 text-left">Proyek</th>
@@ -168,9 +170,11 @@ export function AdminRegionsView({ regions }: { regions: AdminRegionItem[] }) {
               </thead>
               <tbody className="divide-y divide-border">
                 {paginatedRegions.map((r) => (
-                  <tr key={r.id} className="align-middle transition-colors hover:bg-secondary/40">
+                  <tr key={r.id} className="group align-middle transition-colors hover:bg-secondary/40">
+                    <td className="sticky left-0 z-10 min-w-[150px] max-w-[180px] border-r border-border bg-card px-4 py-3 font-bold text-foreground shadow-[4px_0_10px_-6px_rgba(0,0,0,0.08)] transition-colors group-hover:bg-zinc-50 sm:min-w-[200px] sm:max-w-[260px]">
+                      {r.name}
+                    </td>
                     <td className="px-4 py-3 font-medium tabular-nums text-zinc-600">{r.code}</td>
-                    <td className="px-4 py-3 font-bold text-foreground">{r.name}</td>
                     <td className="px-4 py-3 text-xs font-medium text-zinc-700">
                       {REGION_TYPE_LABELS[r.type]}
                     </td>

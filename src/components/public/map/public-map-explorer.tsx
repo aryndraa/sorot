@@ -164,7 +164,7 @@ export function PublicMapExplorer({
       <div
         role="tablist"
         aria-label="Mode peta pembangunan"
-        className="pointer-events-auto inline-flex items-center gap-1 rounded-2xl border border-border bg-card/95 p-1.5 shadow-md backdrop-blur-md"
+        className="pointer-events-auto inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-border bg-card/95 p-1.5 shadow-md backdrop-blur-md"
       >
         <button
           type="button"
@@ -172,13 +172,13 @@ export function PublicMapExplorer({
           aria-selected={mapMode === "projects"}
           onClick={() => handleSwitchMode("projects")}
           className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             mapMode === "projects"
               ? "bg-foreground text-background shadow-xs"
               : "text-muted-foreground hover:bg-muted hover:text-foreground"
           )}
         >
-          <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>Sebaran Proyek</span>
         </button>
 
@@ -188,13 +188,13 @@ export function PublicMapExplorer({
           aria-selected={mapMode === "budget"}
           onClick={() => handleSwitchMode("budget")}
           className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             mapMode === "budget"
               ? "bg-foreground text-background shadow-xs"
               : "text-muted-foreground hover:bg-muted hover:text-foreground"
           )}
         >
-          <Wallet className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <Wallet className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>Sebaran Anggaran</span>
         </button>
       </div>

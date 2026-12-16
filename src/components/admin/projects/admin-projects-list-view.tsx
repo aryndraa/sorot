@@ -136,10 +136,12 @@ export function AdminProjectsListView({
         <>
           <Card className="hidden overflow-hidden border-border bg-card md:block">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[780px] text-left text-sm">
                 <thead className="border-b border-border bg-secondary/60 text-left text-xs font-bold text-zinc-700">
                   <tr>
-                    <th className="px-4 py-3 text-left">Proyek</th>
+                    <th className="sticky left-0 z-20 min-w-[220px] max-w-[280px] border-r border-border bg-secondary px-4 py-3 text-left">
+                      Proyek
+                    </th>
                     <th className="px-4 py-3 text-left">Instansi & Wilayah</th>
                     <th className="px-4 py-3 text-left">Pagu & Progres</th>
                     <th className="px-4 py-3 text-left">Status & Risiko</th>
@@ -148,8 +150,8 @@ export function AdminProjectsListView({
                 </thead>
                 <tbody className="divide-y divide-border">
                   {paginated.map((p) => (
-                    <tr key={p.id} className="transition-colors hover:bg-secondary/40">
-                      <td className="px-4 py-3.5">
+                    <tr key={p.id} className="group transition-colors hover:bg-secondary/40">
+                      <td className="sticky left-0 z-10 min-w-[220px] max-w-[280px] border-r border-border bg-card px-4 py-3.5 shadow-[4px_0_10px_-6px_rgba(0,0,0,0.08)] transition-colors group-hover:bg-zinc-50">
                         <p className="font-bold text-foreground">{p.name}</p>
                         <p className="text-xs font-medium tabular-nums text-zinc-500">
                           {p.code} · {p.categoryName}

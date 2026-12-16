@@ -162,7 +162,7 @@ export function UserDashboardView({
               strokeWidth={1.75}
               aria-hidden="true"
             />
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <p className="text-sm font-bold text-red-900">
                 Gagal memuat data Dashboard dari database
               </p>
@@ -183,7 +183,7 @@ export function UserDashboardView({
       ) : null}
 
       <header className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6">
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Selamat datang kembali, {user.name}
           </h1>
@@ -198,7 +198,7 @@ export function UserDashboardView({
           className={buttonVariants({
             variant: "default",
             size: "default",
-            className: "shrink-0 self-start sm:self-auto group",
+            className: "w-full shrink-0 sm:w-auto group",
           })}
         >
           <FilePlus2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -242,7 +242,7 @@ export function UserDashboardView({
       >
         {/* Section Header */}
         <div className="flex flex-col justify-between gap-3 border-b border-border pb-4 sm:flex-row sm:items-end">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <h2 className="font-heading text-lg font-bold text-foreground sm:text-xl">
               Aktivitas Terbaru
             </h2>

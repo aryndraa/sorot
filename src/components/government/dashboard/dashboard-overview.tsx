@@ -339,7 +339,7 @@ export function DashboardOverview() {
           </div>
 
           {chartData.length > 0 && (
-            <div className="flex items-center gap-2 self-start sm:self-center">
+            <div className="flex items-center gap-2 self-end sm:self-center">
               <span className="text-xs font-medium text-zinc-600 tabular-nums">
                 {chartRangeLabel}
               </span>

@@ -143,7 +143,7 @@ export function UserReportsList({
     <div className="space-y-6">
       {/* 1. Page Header */}
       <header className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6">
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Laporan Saya
           </h1>
@@ -158,7 +158,7 @@ export function UserReportsList({
           className={buttonVariants({
             variant: "default",
             size: "default",
-            className: "shrink-0 self-start sm:self-auto group",
+            className: "w-full shrink-0 sm:w-auto group",
           })}
         >
           <FilePlus2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

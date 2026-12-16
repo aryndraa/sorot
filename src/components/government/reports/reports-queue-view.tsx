@@ -172,7 +172,7 @@ export function ReportsQueueView() {
 
       {/* Filter & Sort Bar */}
       <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 lg:flex-row lg:items-center">
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500"
             strokeWidth={1.75}
@@ -194,6 +194,7 @@ export function ReportsQueueView() {
         <div className="flex flex-wrap items-center gap-2.5">
           <GovernmentSelect
             value={categoryFilter}
+            className="w-full sm:w-auto sm:max-w-[200px]"
             onChange={(value) => {
               setCategoryFilter(value);
               setCurrentPage(1);
@@ -210,6 +211,7 @@ export function ReportsQueueView() {
 
           <GovernmentSelect
             value={statusFilter}
+            className="w-full sm:w-auto sm:max-w-[200px]"
             onChange={(value) => {
               setStatusFilter(value as "all" | ReportStatus);
               setCurrentPage(1);
@@ -229,6 +231,7 @@ export function ReportsQueueView() {
 
           <GovernmentSelect
             value={sortBy}
+            className="w-full sm:w-auto sm:max-w-[190px]"
             onChange={(value) => {
               setSortBy(value as "newest" | "oldest" | "priority");
               setCurrentPage(1);
@@ -293,7 +296,9 @@ export function ReportsQueueView() {
             <table className="w-full min-w-[880px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-border bg-secondary/60 text-xs font-bold text-zinc-700">
-                  <th className="px-4 py-3.5">Laporan &amp; Kategori</th>
+                  <th className="sticky left-0 z-20 min-w-[190px] max-w-[220px] border-r border-border bg-secondary px-4 py-3.5 sm:min-w-[240px] sm:max-w-[290px]">
+                    Laporan &amp; Kategori
+                  </th>
                   <th className="px-4 py-3.5">Proyek Terkait</th>
                   <th className="px-4 py-3.5">Pelapor &amp; Lokasi</th>
                   <th className="px-4 py-3.5">Prioritas</th>
@@ -305,9 +310,9 @@ export function ReportsQueueView() {
                 {paginatedReports.map((report) => (
                   <tr
                     key={report.id}
-                    className="transition-colors duration-150 hover:bg-secondary/35"
+                    className="group transition-colors duration-150 hover:bg-secondary/35"
                   >
-                    <td className="max-w-[290px] px-4 py-4 align-top">
+                    <td className="sticky left-0 z-10 min-w-[190px] max-w-[220px] border-r border-border bg-card px-4 py-4 align-top shadow-[4px_0_10px_-6px_rgba(0,0,0,0.08)] transition-colors duration-150 group-hover:bg-zinc-50 sm:min-w-[240px] sm:max-w-[290px]">
                       <Link
                         href={`/government/reports/${report.id}`}
                         className="font-bold text-foreground transition-colors duration-150 hover:text-primary"

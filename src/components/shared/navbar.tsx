@@ -178,7 +178,7 @@ export function Navbar() {
         {/* Clean borderless desktop links (centered in header) */}
         <nav
           aria-label="Navigasi publik utama"
-          className="hidden items-center md:absolute md:left-1/2 md:flex md:-translate-x-1/2 md:gap-5 lg:gap-7"
+          className="hidden items-center lg:absolute lg:left-1/2 lg:flex lg:-translate-x-1/2 lg:gap-7"
         >
           {PUBLIC_NAV_ITEMS.map((item) => {
             const isActive =
@@ -191,7 +191,7 @@ export function Navbar() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "whitespace-nowrap text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isActive
                     ? "font-medium text-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -204,7 +204,7 @@ export function Navbar() {
         </nav>
 
         {/* Right actions: Profile Dropdown / Masuk + Signal Red Pill CTA */}
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2 lg:flex">
           {isLoadingProfile ? (
             <div
               aria-label="Memuat status akun"
@@ -334,7 +334,7 @@ export function Navbar() {
         </div>
 
         {/* Mobile controls */}
-        <div className="flex items-center md:hidden">
+        <div className="flex items-center lg:hidden">
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen((prev) => !prev)}
@@ -356,7 +356,7 @@ export function Navbar() {
       {isMobileMenuOpen && (
         <div
           id="mobile-public-nav"
-          className="border-b border-border bg-card px-4 py-5 shadow-md md:hidden"
+          className="border-b border-border bg-card px-4 py-5 shadow-md lg:hidden"
         >
           <nav aria-label="Navigasi mobile" className="flex flex-col space-y-1">
             {PUBLIC_NAV_ITEMS.map((item) => {

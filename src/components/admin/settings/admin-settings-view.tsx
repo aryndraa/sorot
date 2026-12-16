@@ -148,7 +148,7 @@ export function AdminSettingsView({ initial }: { initial: AdminSystemSettings })
               setIsSigningOut(false);
             }
           }}
-          className="shrink-0 self-start text-primary hover:border-primary/40 hover:bg-red-50 hover:text-primary sm:self-auto"
+          className="shrink-0 self-end text-primary hover:border-primary/40 hover:bg-red-50 hover:text-primary sm:self-auto"
         >
           {isSigningOut ? (
             <>
