@@ -1,63 +1,24 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, LogOut, Save, Wrench } from "lucide-react";
+import { Loader2, LogOut, Mail, ShieldCheck, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { notifyAdmin } from "@/lib/toast/panel-toast";
-import { updateSystemSettingsAction } from "@/app/admin/settings/actions";
 import { signOutUser } from "@/services/auth/auth.service";
-import type { AdminSystemSettings } from "@/services/admin/admin-settings.service";
+import type { AdminProfile } from "@/services/admin/admin-session.service";
 
-function ToggleSwitch({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: (next: boolean) => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-150 ${
-        checked ? "border-foreground bg-foreground" : "border-border bg-secondary"
-      }`}
-    >
-      <span
-        className={`inline-block h-4 w-4 rounded-full bg-card shadow-sm transition-transform duration-150 ${
-          checked ? "translate-x-5" : "translate-x-1"
-        }`}
-      />
-    </button>
-  );
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "A";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
 }
 
-export function AdminSettingsView({ initial }: { initial: AdminSystemSettings }) {
+export function AdminSettingsView({ profile }: { profile: AdminProfile }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-  const [form, setForm] = useState<AdminSystemSettings>(initial);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
-
-  const handleSave = () => {
-    startTransition(async () => {
-      const res = await updateSystemSettingsAction(form);
-      if (!res.success) {
-        notifyAdmin({ type: "error", title: "Gagal menyimpan", description: res.message });
-        return;
-      }
-      notifyAdmin({ type: "success", title: "Pengaturan disimpan", description: res.message });
-      router.refresh();
-    });
-  };
 
   return (
     <div className="space-y-6">
@@ -66,56 +27,56 @@ export function AdminSettingsView({ initial }: { initial: AdminSystemSettings })
           Pengaturan Sistem
         </h1>
         <p className="mt-1 text-sm font-medium text-zinc-600">
-          Konfigurasi mode pemeliharaan dan manajemen sesi akun.
+          Informasi profil akun dan pengelolaan sesi login.
         </p>
       </div>
 
-      <Card className="border-border bg-card">
-        <CardHeader className="pb-3">
+      {/* Profil Akun (Read-Only) */}
+      <Card data-tutorial-target="admin-settings-profile" className="border-border bg-card">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
           <CardTitle className="flex items-center gap-2 text-base font-bold text-foreground">
-            <Wrench className="h-4 w-4 text-zinc-600" strokeWidth={1.75} />
-            Mode Pemeliharaan
+            <User className="h-4 w-4 text-zinc-600" strokeWidth={1.75} />
+            Profil Akun
           </CardTitle>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+            <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            Aktif
+          </span>
         </CardHeader>
-        <CardContent>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSave();
-            }}
-            className="space-y-4"
-          >
-            <div className="flex items-center justify-between gap-4">
-              <p className="text-xs font-medium leading-relaxed text-zinc-600">
-                Tampilkan pemberitahuan pemeliharaan sementara pada halaman publik.
+        <CardContent className="space-y-5">
+          <div className="flex items-center gap-3.5">
+            <span
+              aria-hidden="true"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-foreground font-mono text-sm font-bold text-background"
+            >
+              {getInitials(profile.fullName)}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-base font-bold text-foreground">{profile.fullName}</p>
+              <p className="truncate text-xs font-medium text-zinc-600">{profile.email}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 text-sm sm:grid-cols-2">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-zinc-500">Nama Lengkap</p>
+              <p className="mt-1 font-bold text-foreground">{profile.fullName}</p>
+            </div>
+
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-zinc-500">Email Terdaftar</p>
+              <p className="mt-1 flex items-center gap-1.5 truncate font-medium text-foreground">
+                <Mail className="h-3.5 w-3.5 shrink-0 text-zinc-500" strokeWidth={1.75} />
+                <span className="truncate">{profile.email}</span>
               </p>
-              <ToggleSwitch
-                checked={form.maintenanceModeEnabled}
-                onChange={(v) => setForm((f) => ({ ...f, maintenanceModeEnabled: v }))}
-                label="Aktifkan mode pemeliharaan"
-              />
             </div>
-            <Input
-              value={form.maintenanceMessage}
-              onChange={(e) => setForm((f) => ({ ...f, maintenanceMessage: e.target.value }))}
-              placeholder="Pesan pemeliharaan opsional..."
-            />
-            <div className="flex justify-end pt-1">
-              <Button type="submit" variant="dark" size="sm" disabled={isPending}>
-                {isPending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
-                ) : (
-                  <Save className="h-3.5 w-3.5" strokeWidth={1.75} />
-                )}
-                <span>{isPending ? "Menyimpan..." : "Simpan Mode Pemeliharaan"}</span>
-              </Button>
-            </div>
-          </form>
+          </div>
         </CardContent>
       </Card>
 
       {/* Aksi Akun (Logout) */}
       <section
+        data-tutorial-target="admin-settings-logout"
         aria-label="Aksi akun"
         className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6"
       >

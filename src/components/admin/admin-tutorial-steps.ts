@@ -186,12 +186,20 @@ export const ADMIN_TUTORIAL_CONFIGS: Record<string, PanelPageTutorialConfig> = {
     pageKey: "settings",
     steps: [
       {
-        id: "admin-settings-intro",
-        title: "Pengaturan Sistem & Akun",
+        id: "admin-settings-profile",
+        title: "Profil Akun Admin",
         description:
-          "Atur mode pemeliharaan sistem saat dibutuhkan dan kelola sesi akun admin Anda dari halaman ini.",
-        targetSelector: '[data-tutorial-target="admin-main-content"]',
+          "Bagian ini menampilkan identitas akun admin aktif (nama lengkap, email terdaftar, dan status akun) secara read-only.",
+        targetSelector: '[data-tutorial-target="admin-settings-profile"]',
         preferredPlacement: "bottom",
+      },
+      {
+        id: "admin-settings-logout",
+        title: "Keluar dari Sesi",
+        description:
+          "Gunakan tombol Keluar di bagian Aksi Akun untuk mengakhiri sesi Panel Admin pada perangkat ini dengan aman.",
+        targetSelector: '[data-tutorial-target="admin-settings-logout"]',
+        preferredPlacement: "top",
       },
     ],
   },

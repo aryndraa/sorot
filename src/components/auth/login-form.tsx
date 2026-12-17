@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, ArrowUpRight, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Building2, CheckCircle2, Loader2 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useForm, useWatch } from "react-hook-form";
 import { DEMO_ACCOUNTS, type DemoAccount } from "@/lib/constants/demo-accounts";
@@ -265,8 +265,8 @@ export function LoginForm() {
       </form>
 
       {/* Link to Register */}
-      <div className="space-y-1.5 text-center text-sm font-medium text-muted-foreground">
-        <p>
+      <div className="space-y-4">
+        <p className="text-center text-sm font-medium text-muted-foreground">
           Belum memiliki akun warga?{" "}
           <Link
             href="/register"
@@ -275,15 +275,34 @@ export function LoginForm() {
             Daftar akun baru
           </Link>
         </p>
-        <p className="text-xs">
-          Mewakili OPD / Dinas Pemerintah?{" "}
-          <Link
-            href="/register/agency"
-            className="font-bold text-foreground underline underline-offset-4 transition-colors hover:text-primary"
-          >
-            Ajukan Verifikasi Instansi
-          </Link>
-        </p>
+
+        <Link
+          href="/register/agency"
+          className="group flex flex-col gap-3 rounded-2xl border border-border bg-secondary/50 p-3.5 transition-colors duration-200 hover:border-foreground/30 hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-colors group-hover:border-foreground/30">
+              <Building2 className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <div className="min-w-0 text-left">
+              <p className="text-xs font-bold text-foreground">
+                Mewakili OPD / Dinas Pemerintah?
+              </p>
+              <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">
+                Daftarkan instansi untuk verifikasi &amp; pengelolaan proyek.
+              </p>
+            </div>
+          </div>
+
+          <span className="inline-flex shrink-0 items-center justify-center gap-1 self-end rounded-full border border-border bg-card px-3 py-1.5 text-xs font-bold text-foreground transition-colors group-hover:border-foreground group-hover:bg-foreground group-hover:text-background sm:self-auto">
+            <span>Ajukan Verifikasi</span>
+            <ArrowUpRight
+              className="h-3.5 w-3.5 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+          </span>
+        </Link>
       </div>
 
       {/* Demo Account Picker (NFR-15) */}

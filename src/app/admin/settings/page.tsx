@@ -1,27 +1,20 @@
 import { AdminSettingsView } from "@/components/admin/settings/admin-settings-view";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
-import { getSystemSettings } from "@/services/admin/admin-settings.service";
+import { getAdminContext } from "@/services/admin/admin-session.service";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminSettingsPage() {
-  let settings: Awaited<ReturnType<typeof getSystemSettings>> | null = null;
-  let errorMessage: string | null = null;
+  const admin = await getAdminContext();
 
-  try {
-    settings = await getSystemSettings();
-  } catch (err) {
-    errorMessage = err instanceof Error ? err.message : "Terjadi kesalahan saat membaca data.";
-  }
-
-  if (errorMessage || !settings) {
+  if (!admin) {
     return (
       <AdminErrorState
-        title="Gagal memuat pengaturan sistem"
-        message={errorMessage ?? "Data tidak tersedia."}
+        title="Gagal memuat profil admin"
+        message="Data sesi akun admin tidak tersedia."
       />
     );
   }
 
-  return <AdminSettingsView initial={settings} />;
+  return <AdminSettingsView profile={admin.profile} />;
 }
