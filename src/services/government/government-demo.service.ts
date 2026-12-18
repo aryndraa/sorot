@@ -1276,14 +1276,29 @@ export function updateGovernmentProjectBudget(
   const existing = store.projects[index];
   const todayIso = new Date().toISOString().slice(0, 10);
 
+  const normalizedCategories =
+    updatedCategories && updatedCategories.length > 0
+      ? updatedCategories.map((cat) => ({
+          ...cat,
+          name: cat.name.trim() || "Pos Anggaran",
+          allocated: Math.max(0, Number(cat.allocated) || 0),
+          realized: Math.max(0, Number(cat.realized) || 0),
+        }))
+      : existing.budgetData.categories;
+
+  const resolvedBudgetCeiling =
+    updatedCategories && updatedCategories.length > 0
+      ? normalizedCategories.reduce((sum, cat) => sum + cat.allocated, 0)
+      : values.budgetCeiling;
+
   const revisions =
-    values.budgetCeiling !== existing.budgetCeiling
+    resolvedBudgetCeiling !== existing.budgetCeiling
       ? [
           {
             id: `rev-${Date.now()}`,
             revisionDate: todayIso,
             previousCeiling: existing.budgetCeiling,
-            revisedCeiling: values.budgetCeiling,
+            revisedCeiling: resolvedBudgetCeiling,
             reason: values.notes,
             documentTitle: "Adendum Penyesuaian Pagu Kontrak",
           },
@@ -1293,15 +1308,15 @@ export function updateGovernmentProjectBudget(
 
   const updated: GovernmentProject = {
     ...existing,
-    budgetCeiling: values.budgetCeiling,
+    budgetCeiling: resolvedBudgetCeiling,
     realization: values.realization,
     contract: {
       ...existing.contract,
-      contractValue: values.budgetCeiling,
+      contractValue: resolvedBudgetCeiling,
     },
     budgetData: {
       ...existing.budgetData,
-      categories: updatedCategories ?? existing.budgetData.categories,
+      categories: normalizedCategories,
       revisions,
     },
     updatedAt: todayIso,

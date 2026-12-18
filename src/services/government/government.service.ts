@@ -1540,14 +1540,37 @@ export async function updateGovernmentProjectBudgetAsync(
     existing.updated_at.slice(0, 10)
   );
 
+  const normalizedCategories =
+    updatedCategories && updatedCategories.length > 0
+      ? updatedCategories.map((cat) => ({
+          ...cat,
+          name: cat.name.trim() || "Pos Anggaran",
+          allocated: Math.max(0, Number(cat.allocated) || 0),
+          realized: Math.max(0, Number(cat.realized) || 0),
+        }))
+      : currentBudget.categories;
+
+  const resolvedBudgetCeiling =
+    updatedCategories && updatedCategories.length > 0
+      ? normalizedCategories.reduce((sum, cat) => sum + cat.allocated, 0)
+      : values.budgetCeiling;
+
+  if (resolvedBudgetCeiling < 1_000_000) {
+    return {
+      data: null,
+      error: "Total pagu anggaran dari seluruh kategori minimal Rp 1.000.000.",
+      isLiveSupabase: true,
+    };
+  }
+
   const revisions: BudgetRevisionRecord[] =
-    values.budgetCeiling !== Number(existing.budget_ceiling)
+    resolvedBudgetCeiling !== Number(existing.budget_ceiling)
       ? [
           {
             id: `rev-${Date.now()}`,
             revisionDate: todayIso,
             previousCeiling: Number(existing.budget_ceiling),
-            revisedCeiling: values.budgetCeiling,
+            revisedCeiling: resolvedBudgetCeiling,
             reason: values.notes,
             documentTitle: "Adendum Penyesuaian Pagu Kontrak",
           },
@@ -1557,21 +1580,21 @@ export async function updateGovernmentProjectBudgetAsync(
 
   const nextBudgetData: GovernmentProjectBudgetData = {
     ...currentBudget,
-    categories: updatedCategories ?? currentBudget.categories,
+    categories: normalizedCategories,
     revisions,
   };
 
   const nextContract = safeObject<ProjectContractInfo>(existing.contract_info, {
-    contractValue: values.budgetCeiling,
+    contractValue: resolvedBudgetCeiling,
     startDate: existing.start_date,
     endDate: existing.end_date,
   });
-  nextContract.contractValue = values.budgetCeiling;
+  nextContract.contractValue = resolvedBudgetCeiling;
 
   const { error: updateErr } = await ctx.supabase
     .from("projects")
     .update({
-      budget_ceiling: values.budgetCeiling,
+      budget_ceiling: resolvedBudgetCeiling,
       realization: values.realization,
       contract_info: nextContract as unknown as Json,
       budget_data: nextBudgetData as unknown as Json,
@@ -1596,15 +1619,15 @@ export async function updateGovernmentProjectBudgetAsync(
   });
 
   await logGovernmentActivity(ctx, "update_budget", "project", id, {
-    budgetCeiling: values.budgetCeiling,
+    budgetCeiling: resolvedBudgetCeiling,
     realization: values.realization,
-    overrun: values.realization > values.budgetCeiling,
+    overrun: values.realization > resolvedBudgetCeiling,
   });
 
   void triggerClientCacheInvalidation({ event: "project_mutation" });
   return {
     data: {
-      budgetCeiling: values.budgetCeiling,
+      budgetCeiling: resolvedBudgetCeiling,
       realization: values.realization,
     },
     isLiveSupabase: true,

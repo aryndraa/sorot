@@ -57,6 +57,10 @@ type ExpenditureFormInput = z.input<typeof budgetExpenditureSchema>;
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const BUDGET_DOC_TYPES = ["RAB", "DPA", "Laporan Realisasi", "Adendum Anggaran", "SP2D / BAPP"];
 
+function sumCategoryAllocated(items: BudgetAllocationCategory[]): number {
+  return items.reduce((acc, item) => acc + Math.max(0, Number(item.allocated) || 0), 0);
+}
+
 function BudgetFormInner({ project }: { project: GovernmentProject }) {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -141,46 +145,73 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
     field: "name" | "allocated" | "realized",
     value: string
   ) => {
-    setCategories((prev) =>
-      prev.map((cat) => {
-        if (cat.id !== catId) return cat;
-        if (field === "name") return { ...cat, name: value };
-        return { ...cat, [field]: Math.max(0, Number(value) || 0) };
-      })
-    );
+    const nextCategories = categories.map((cat) => {
+      if (cat.id !== catId) return cat;
+      if (field === "name") return { ...cat, name: value };
+      return { ...cat, [field]: Math.max(0, Number(value) || 0) };
+    });
+    setCategories(nextCategories);
+    if (field === "allocated") {
+      setValue("budgetCeiling", sumCategoryAllocated(nextCategories), {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
+    }
   };
 
   const handleAddCategory = () => {
     if (!newCategoryName.trim()) return;
-    setCategories((prev) => [
-      ...prev,
+    const nextCategories: BudgetAllocationCategory[] = [
+      ...categories,
       {
         id: `cat-${Date.now()}`,
         name: newCategoryName.trim(),
         allocated: 0,
         realized: 0,
       },
-    ]);
+    ];
+    setCategories(nextCategories);
     setNewCategoryName("");
+    setValue("budgetCeiling", sumCategoryAllocated(nextCategories), {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
   };
 
   const handleRemoveCategory = (catId: string) => {
     if (categories.length <= 1) return;
-    setCategories((prev) => prev.filter((cat) => cat.id !== catId));
+    const nextCategories = categories.filter((cat) => cat.id !== catId);
+    setCategories(nextCategories);
+    setValue("budgetCeiling", sumCategoryAllocated(nextCategories), {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
+    if (watchedExpCategoryId === catId && nextCategories[0]) {
+      setValueExp("categoryId", nextCategories[0].id, { shouldValidate: true });
+    }
   };
 
   const handleSyncFromCategories = () => {
-    setValue("budgetCeiling", totalCategoryAllocated, { shouldValidate: true });
-    setValue("realization", totalCategoryRealized, { shouldValidate: true });
+    setValue("budgetCeiling", sumCategoryAllocated(categories), {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
   };
 
   const onSubmitBudget = async (values: ProjectBudgetValues) => {
     setErrorMessage(null);
     setSuccessMessage(null);
 
+    const computedCeiling =
+      categories.length > 0 ? sumCategoryAllocated(categories) : values.budgetCeiling;
+    const payloadValues: ProjectBudgetValues = {
+      ...values,
+      budgetCeiling: computedCeiling,
+    };
+
     const result = await updateGovernmentProjectBudgetAsync(
       project.id,
-      values,
+      payloadValues,
       categories
     );
     if (result.error) {
@@ -193,12 +224,16 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
       return;
     }
 
+    const savedCeiling = result.data?.budgetCeiling ?? computedCeiling;
+    const savedRealization = result.data?.realization ?? payloadValues.realization;
+    setValue("budgetCeiling", savedCeiling, { shouldValidate: true });
+    setValue("realization", savedRealization, { shouldValidate: true });
     await refreshGovernmentStore();
     setSuccessMessage(
       "Pagu, realisasi anggaran, dan rincian alokasi per kategori berhasil diperbarui di database."
     );
     notifyGovernment(
-      values.realization > values.budgetCeiling
+      savedRealization > savedCeiling
         ? {
             type: "warning",
             title: "Anggaran diperbarui (Realisasi melebihi pagu)",
@@ -208,7 +243,7 @@ function BudgetFormInner({ project }: { project: GovernmentProject }) {
         : {
             type: "success",
             title: "Pagu & kategori anggaran diperbarui",
-            description: `Realisasi tercatat ${formatCurrencyFull(values.realization)} dari pagu ${formatCurrencyFull(values.budgetCeiling)}.`,
+            description: `Realisasi tercatat ${formatCurrencyFull(savedRealization)} dari pagu ${formatCurrencyFull(savedCeiling)}.`,
           }
     );
   };
