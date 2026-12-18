@@ -1,8 +1,11 @@
 import { z } from "zod";
 
+const PG_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const pgUuid = (message = "ID tidak valid.") => z.string().trim().regex(PG_UUID_REGEX, message);
+
 export const agencyStatusActionSchema = z
   .object({
-    agencyId: z.string().uuid("ID instansi tidak valid."),
+    agencyId: pgUuid("ID instansi tidak valid."),
     nextStatus: z.enum(["verified", "rejected", "suspended"]),
     note: z.string().trim().max(500, "Catatan maksimal 500 karakter.").optional().default(""),
   })
@@ -43,7 +46,7 @@ export const deleteFeedbackActionSchema = z.object({
 
 export const userStatusActionSchema = z
   .object({
-    userId: z.string().uuid("ID pengguna tidak valid."),
+    userId: pgUuid("ID pengguna tidak valid."),
     nextStatus: z.enum(["active", "suspended"]),
     reason: z.string().trim().max(500, "Alasan maksimal 500 karakter.").optional().default(""),
   })
@@ -58,12 +61,12 @@ export const userStatusActionSchema = z
   });
 
 export const assignGovernmentRoleSchema = z.object({
-  userId: z.string().uuid("ID pengguna tidak valid."),
-  agencyId: z.string().uuid("Pilih instansi terverifikasi."),
+  userId: pgUuid("ID pengguna tidak valid."),
+  agencyId: pgUuid("Pilih instansi terverifikasi."),
 });
 
 export const revokeGovernmentRoleSchema = z.object({
-  userId: z.string().uuid("ID pengguna tidak valid."),
+  userId: pgUuid("ID pengguna tidak valid."),
 });
 
 export const regionFormSchema = z.object({
