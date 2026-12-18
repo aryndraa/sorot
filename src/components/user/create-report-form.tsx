@@ -88,15 +88,15 @@ const REPORT_ISSUE_CATEGORIES = [
 function hasValidProjectCoordinates(project: PublicProjectSummary | null): boolean {
   return Boolean(
     project &&
-      typeof project.latitude === "number" &&
-      typeof project.longitude === "number" &&
-      Number.isFinite(project.latitude) &&
-      Number.isFinite(project.longitude) &&
-      !(project.latitude === 0 && project.longitude === 0) &&
-      project.latitude >= -90 &&
-      project.latitude <= 90 &&
-      project.longitude >= -180 &&
-      project.longitude <= 180
+    typeof project.latitude === "number" &&
+    typeof project.longitude === "number" &&
+    Number.isFinite(project.latitude) &&
+    Number.isFinite(project.longitude) &&
+    !(project.latitude === 0 && project.longitude === 0) &&
+    project.latitude >= -90 &&
+    project.latitude <= 90 &&
+    project.longitude >= -180 &&
+    project.longitude <= 180
   );
 }
 
@@ -115,10 +115,10 @@ export function CreateReportForm({
   const [problemPin, setProblemPin] = React.useState<ReportProblemCoordinates | null>(() =>
     lockedProject && hasValidProjectCoordinates(lockedProject)
       ? {
-          latitude: lockedProject.latitude,
-          longitude: lockedProject.longitude,
-          isCustomPin: false,
-        }
+        latitude: lockedProject.latitude,
+        longitude: lockedProject.longitude,
+        isCustomPin: false,
+      }
       : null
   );
   const [coordError, setCoordError] = React.useState<string | null>(null);
@@ -338,9 +338,9 @@ export function CreateReportForm({
 
     const hasValidPin = Boolean(
       problemPin &&
-        Number.isFinite(problemPin.latitude) &&
-        Number.isFinite(problemPin.longitude) &&
-        !(problemPin.latitude === 0 && problemPin.longitude === 0)
+      Number.isFinite(problemPin.latitude) &&
+      Number.isFinite(problemPin.longitude) &&
+      !(problemPin.latitude === 0 && problemPin.longitude === 0)
     );
 
     if (!hasValidPin || !problemPin) {
@@ -402,10 +402,10 @@ export function CreateReportForm({
     syncPin(
       lockedProject && hasValidProjectCoordinates(lockedProject)
         ? {
-            latitude: lockedProject.latitude,
-            longitude: lockedProject.longitude,
-            isCustomPin: false,
-          }
+          latitude: lockedProject.latitude,
+          longitude: lockedProject.longitude,
+          isCustomPin: false,
+        }
         : null
     );
     handleRemovePhoto();
@@ -571,131 +571,131 @@ export function CreateReportForm({
                 </div>
               </div>
             ) : (
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <Input
-                id="report-project-search"
-                type="text"
-                role="combobox"
-                aria-expanded={isProjectDropdownOpen}
-                aria-controls="report-project-listbox"
-                aria-autocomplete="list"
-                aria-invalid={Boolean(errors.projectId)}
-                value={projectSearch}
-                onFocus={() => setIsProjectDropdownOpen(true)}
-                onKeyDown={handleComboboxKeyDown}
-                onChange={(e) => {
-                  const nextText = e.target.value;
-                  setProjectSearch(nextText);
-                  setHighlightedIndex(0);
-                  setIsProjectDropdownOpen(true);
-                  if (selectedProject && nextText !== selectedProject.name) {
-                    setValue("projectId", "", { shouldValidate: false });
-                    setProblemPin(null);
-                  }
-                }}
-                placeholder="Cari & pilih proyek (nama proyek, kode, atau kabupaten)..."
-                className={cn(
-                  "h-10 pr-16 pl-9 text-sm",
-                  errors.projectId && "border-destructive focus-visible:ring-destructive"
-                )}
-              />
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <Input
+                  id="report-project-search"
+                  type="text"
+                  role="combobox"
+                  aria-expanded={isProjectDropdownOpen}
+                  aria-controls="report-project-listbox"
+                  aria-autocomplete="list"
+                  aria-invalid={Boolean(errors.projectId)}
+                  value={projectSearch}
+                  onFocus={() => setIsProjectDropdownOpen(true)}
+                  onKeyDown={handleComboboxKeyDown}
+                  onChange={(e) => {
+                    const nextText = e.target.value;
+                    setProjectSearch(nextText);
+                    setHighlightedIndex(0);
+                    setIsProjectDropdownOpen(true);
+                    if (selectedProject && nextText !== selectedProject.name) {
+                      setValue("projectId", "", { shouldValidate: false });
+                      setProblemPin(null);
+                    }
+                  }}
+                  placeholder="Cari & pilih proyek (nama proyek, kode, atau kabupaten)..."
+                  className={cn(
+                    "h-10 pr-16 pl-9 text-sm",
+                    errors.projectId && "border-destructive focus-visible:ring-destructive"
+                  )}
+                />
 
-              <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
-                {(projectSearch || selectedProject) && (
+                <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
+                  {(projectSearch || selectedProject) && (
+                    <button
+                      type="button"
+                      onClick={handleClearProject}
+                      aria-label="Hapus pilihan proyek"
+                      className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={handleClearProject}
-                    aria-label="Hapus pilihan proyek"
+                    onClick={() => setIsProjectDropdownOpen((prev) => !prev)}
+                    aria-label="Buka daftar proyek"
                     className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <ChevronDown
+                      className={cn(
+                        "h-4 w-4 transition-transform duration-150",
+                        isProjectDropdownOpen && "rotate-180"
+                      )}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setIsProjectDropdownOpen((prev) => !prev)}
-                  aria-label="Buka daftar proyek"
-                  className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <ChevronDown
-                    className={cn(
-                      "h-4 w-4 transition-transform duration-150",
-                      isProjectDropdownOpen && "rotate-180"
-                    )}
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                </button>
-              </div>
+                </div>
 
-              {/* Searchable Dropdown Options */}
-              {isProjectDropdownOpen && (
-                <ul
-                  id="report-project-listbox"
-                  role="listbox"
-                  aria-label="Daftar proyek pembangunan"
-                  className="absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-2xl border border-border bg-card p-1.5 shadow-xl"
-                >
-                  {filteredProjects.length === 0 ? (
-                    <li className="px-3 py-4 text-center text-xs text-muted-foreground">
-                      Tidak ada proyek yang cocok dengan pencarian &ldquo;{projectSearch}&rdquo;.
-                    </li>
-                  ) : (
-                    filteredProjects.map((project, index) => {
-                      const isSelected = selectedProject?.id === project.id;
-                      const isHighlighted = highlightedIndex === index;
+                {/* Searchable Dropdown Options */}
+                {isProjectDropdownOpen && (
+                  <ul
+                    id="report-project-listbox"
+                    role="listbox"
+                    aria-label="Daftar proyek pembangunan"
+                    className="absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-2xl border border-border bg-card p-1.5 shadow-xl"
+                  >
+                    {filteredProjects.length === 0 ? (
+                      <li className="px-3 py-4 text-center text-xs text-muted-foreground">
+                        Tidak ada proyek yang cocok dengan pencarian &ldquo;{projectSearch}&rdquo;.
+                      </li>
+                    ) : (
+                      filteredProjects.map((project, index) => {
+                        const isSelected = selectedProject?.id === project.id;
+                        const isHighlighted = highlightedIndex === index;
 
-                      return (
-                        <li
-                          key={project.id}
-                          role="option"
-                          aria-selected={isSelected}
-                        >
-                          <button
-                            type="button"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onMouseEnter={() => setHighlightedIndex(index)}
-                            onClick={() => handleSelectProject(project)}
-                            className={cn(
-                              "flex w-full items-start justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors",
-                              isSelected
-                                ? "bg-foreground text-background"
-                                : isHighlighted
-                                  ? "bg-muted text-foreground"
-                                  : "text-foreground hover:bg-muted/70"
-                            )}
+                        return (
+                          <li
+                            key={project.id}
+                            role="option"
+                            aria-selected={isSelected}
                           >
-                            <div className="min-w-0 space-y-0.5">
-                              <p className="line-clamp-1 text-xs font-bold">{project.name}</p>
-                              <p
-                                className={cn(
-                                  "text-[11px]",
-                                  isSelected ? "text-zinc-200" : "text-muted-foreground"
-                                )}
-                              >
-                                <span className="font-mono">{project.code}</span> · {project.region}
-                              </p>
-                            </div>
-                            {isSelected && (
-                              <Check
-                                className="mt-0.5 h-4 w-4 shrink-0"
-                                strokeWidth={2}
-                                aria-hidden="true"
-                              />
-                            )}
-                          </button>
-                        </li>
-                      );
-                    })
-                  )}
-                </ul>
-              )}
-            </div>
+                            <button
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onMouseEnter={() => setHighlightedIndex(index)}
+                              onClick={() => handleSelectProject(project)}
+                              className={cn(
+                                "flex w-full items-start justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors",
+                                isSelected
+                                  ? "bg-foreground text-background"
+                                  : isHighlighted
+                                    ? "bg-muted text-foreground"
+                                    : "text-foreground hover:bg-muted/70"
+                              )}
+                            >
+                              <div className="min-w-0 space-y-0.5">
+                                <p className="line-clamp-1 text-xs font-bold">{project.name}</p>
+                                <p
+                                  className={cn(
+                                    "text-[11px]",
+                                    isSelected ? "text-zinc-200" : "text-muted-foreground"
+                                  )}
+                                >
+                                  <span className="font-mono">{project.code}</span> · {project.region}
+                                </p>
+                              </div>
+                              {isSelected && (
+                                <Check
+                                  className="mt-0.5 h-4 w-4 shrink-0"
+                                  strokeWidth={2}
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })
+                    )}
+                  </ul>
+                )}
+              </div>
             )}
 
             {errors.projectId && (
@@ -730,9 +730,9 @@ export function CreateReportForm({
                 projectCenter={
                   selectedProject && hasValidProjectCoordinates(selectedProject)
                     ? {
-                        latitude: selectedProject.latitude,
-                        longitude: selectedProject.longitude,
-                      }
+                      latitude: selectedProject.latitude,
+                      longitude: selectedProject.longitude,
+                    }
                     : null
                 }
                 pinPosition={problemPin}
@@ -759,12 +759,6 @@ export function CreateReportForm({
                   Koordinat lokasi proyek ini belum tersedia di database. Klik langsung pada peta untuk menentukan titik lokasi masalah.
                 </span>
               </div>
-            )}
-
-            {problemPin && (
-              <p className="font-mono text-[11px] font-medium text-zinc-700 tabular-nums">
-                Titik koordinat terpilih: {problemPin.latitude.toFixed(5)}, {problemPin.longitude.toFixed(5)}
-              </p>
             )}
 
             {coordError ? (
