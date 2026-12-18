@@ -408,11 +408,21 @@ export async function getCurrentCitizenProfile(): Promise<CitizenProfile | null>
       return null;
     }
 
-    const { data: profileRow, error: profileError } = await supabase
-      .from("profiles")
-      .select("id, full_name, email, role, status, agency_id")
-      .eq("id", user.id)
-      .maybeSingle();
+    const readProfileRow = () =>
+      supabase
+        .from("profiles")
+        .select("id, full_name, email, role, status, agency_id")
+        .eq("id", user.id)
+        .maybeSingle();
+
+    let { data: profileRow, error: profileError } = await readProfileRow();
+
+    if (!profileError && !profileRow) {
+      const { data: ensured } = await supabase.rpc("ensure_my_profile");
+      if (ensured) {
+        ({ data: profileRow, error: profileError } = await readProfileRow());
+      }
+    }
 
     if (profileError || !profileRow) {
       return null;

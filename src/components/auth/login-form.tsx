@@ -35,9 +35,20 @@ export function LoginForm() {
   const prefersReducedMotion = useReducedMotion();
 
   const callbackError = searchParams.get("error");
+  const callbackReason = searchParams.get("reason");
   const initialQueryError =
     callbackError === "auth_callback_failed" || callbackError === "auth_confirm_failed"
-      ? "Tautan verifikasi atau autentikasi tidak valid atau sudah kedaluwarsa. Silakan coba masuk kembali."
+      ? callbackReason === "denied"
+        ? "Izin akses Google dibatalkan. Silakan coba masuk kembali."
+        : callbackReason === "pkce"
+          ? "Sesi masuk Google tidak ditemukan di browser ini. Pastikan cookie aktif dan buka SOROT dari alamat yang sama saat memulai login, lalu coba lagi."
+          : callbackReason === "profile"
+            ? "Login Google berhasil, tetapi profil akun SOROT belum dapat dibaca dari database. Hubungi admin atau coba lagi beberapa saat."
+            : callbackReason === "suspended"
+              ? "Akun Anda sedang ditangguhkan oleh admin. Hubungi pengelola untuk informasi lebih lanjut."
+              : callbackReason === "provider"
+                ? "Penyedia autentikasi Google mengembalikan kesalahan. Periksa konfigurasi Google OAuth & Redirect URL di Supabase, lalu coba lagi."
+                : "Tautan verifikasi atau autentikasi tidak valid atau sudah kedaluwarsa. Silakan coba masuk kembali."
       : null;
 
   const [formError, setFormError] = React.useState<string | null>(initialQueryError);

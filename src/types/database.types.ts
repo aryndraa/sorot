@@ -874,6 +874,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      ensure_my_profile: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
       claim_due_project_risk_jobs: {
         Args: { p_limit?: number };
         Returns: Database["public"]["Tables"]["project_risk_analysis_jobs"]["Row"][];
