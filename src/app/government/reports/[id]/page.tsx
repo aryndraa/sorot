@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ReportDetailView } from "@/components/government/reports/report-detail-view";
 
 export const metadata: Metadata = {
-  title: "Detail & Tindak Lanjut Laporan | SOROT Bali",
+  title: "Tindak Lanjut Laporan",
 };
 
 export default async function GovernmentReportDetailPage({

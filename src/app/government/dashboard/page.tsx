@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { DashboardOverview } from "@/components/government/dashboard/dashboard-overview";
 
 export const metadata: Metadata = {
-  title: "Dashboard Instansi | SOROT Bali",
+  title: "Dashboard Instansi",
 };
 
 export default function GovernmentDashboardPage() {

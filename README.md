@@ -10,8 +10,8 @@ Dikembangkan secara orisinal untuk **Web Application Competition — TECHCOMFEST
 
 ### Tautan Pengumpulan Karya
 
-- **Website Live (Hosting):** `[Masukkan URL Live Hosting Vercel Anda di sini]`
-- **Video Demonstrasi (Google Drive):** `[Masukkan Tautan Google Drive Viewer Anda di sini]`
+- **Website Live (Hosting):** `https://sorot-sigma.vercel.app/`
+- **Video Demonstrasi (Google Drive):** `https://drive.google.com/file/d/1OZP5Mv3uo-c2qe7pcRsfQt0tmLdcu2nj/view?usp=sharing`
 
 ---
 
@@ -56,7 +56,73 @@ Dewan Juri dapat langsung menguji ketiga peran terautentikasi hanya dalam **1 kl
 
 ---
 
-## 5. Panduan Alur Demo (_Userflow_) per Peran
+## 5. Daftar Halaman per Panel
+
+### A. Halaman Publik (_Tanpa Login_)
+
+| Halaman            | Rute                    | Isi Halaman                                                                                                                                                                                                                                                                                |
+| :----------------- | :---------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Beranda**        | `/`                     | Pengantar SOROT, statistik pembangunan Bali (total proyek, berjalan, selesai, berisiko), laporan alokasi & serapan anggaran, proyek terbaru, cuplikan peta, dan berita terkini.                                                                                                            |
+| **Daftar Proyek**  | `/projects`             | Katalog proyek berjalan/selesai dengan pencarian serta filter wilayah, kategori, dan status.                                                                                                                                                                                               |
+| **Detail Proyek**  | `/projects/[kode]`      | Identitas & kontrak proyek, progres aktual vs target jadwal, indikator anomali, tab **Ringkasan**, **Anggaran** (kategori belanja, pencairan termin, revisi/adendum, dokumen RAB/DPA), **Linimasa** (foto tahapan), **Masukan**, tombol **Laporkan Kendala**, serta **Asisten AI Proyek**. |
+| **Rencana Proyek** | `/planned`              | Katalog proyek tahap pra-konstruksi beserta estimasi pagu dan tahun anggaran.                                                                                                                                                                                                              |
+| **Peta Proyek**    | `/map`                  | Peta interaktif 2 mode: **Titik Proyek** (pin koordinat) dan **Sebaran Anggaran** (_choropleth_ kabupaten/kota hingga kecamatan).                                                                                                                                                          |
+| **Berita**         | `/news`, `/news/[slug]` | Daftar dan detail artikel perkembangan pembangunan daerah dengan filter kategori & wilayah.                                                                                                                                                                                                |
+
+### B. Halaman Autentikasi
+
+| Halaman                     | Rute                                  | Isi Halaman                                                                                                       |
+| :-------------------------- | :------------------------------------ | :---------------------------------------------------------------------------------------------------------------- |
+| **Masuk**                   | `/login`                              | Form login email/kata sandi, login Google, dan **Pemilih Akun Demo 1-Klik**.                                      |
+| **Daftar Warga**            | `/register`                           | Pendaftaran akun warga baru.                                                                                      |
+| **Pengajuan Instansi**      | `/register/agency`                    | Form pendaftaran OPD/Dinas beserta profil instansi dan unggah dokumen **SK Penunjukan** untuk diverifikasi Admin. |
+| **Lupa & Atur Ulang Sandi** | `/forgot-password`, `/reset-password` | Pemulihan kata sandi melalui email.                                                                               |
+
+### C. Panel Warga (`/user/*`)
+
+| Halaman            | Rute                   | Isi Halaman                                                                                                                                   |
+| :----------------- | :--------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Dashboard**      | `/user/dashboard`      | Ringkasan partisipasi: jumlah laporan per status, masukan terjawab, dan aktivitas terbaru.                                                    |
+| **Laporan Saya**   | `/user/reports`        | Daftar seluruh laporan warga beserta status penanganannya.                                                                                    |
+| **Buat Laporan**   | `/user/reports/create` | Form laporan kendala: pilih proyek (lokasi & peta otomatis terkunci), kategori resmi, tanggal, kronologi, dan foto bukti.                     |
+| **Detail Laporan** | `/user/reports/[id]`   | Tracker tahapan penanganan, tanggapan resmi dinas, pratinjau peta lokasi, serta foto pelapor vs foto tindak lanjut instansi (_before–after_). |
+| **Masukan Saya**   | `/user/feedbacks`      | Riwayat masukan/pertanyaan ke proyek beserta balasan dinas dan form kirim masukan baru.                                                       |
+| **Profil**         | `/user/profile`        | Data akun warga (nama, email, peran) dan pengaturan profil.                                                                                   |
+
+### D. Panel Instansi (`/government/*`)
+
+| Halaman                  | Rute                                                            | Isi Halaman                                                                                                                       |
+| :----------------------- | :-------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------- |
+| **Dashboard**            | `/government/dashboard`                                         | Ringkasan proyek milik dinas, total pagu & serapan, proyek berisiko, antrean laporan baru, dan masukan yang belum dibalas.        |
+| **Daftar Proyek**        | `/government/projects`                                          | Seluruh proyek milik instansi beserta status, progres, dan indikator risiko.                                                      |
+| **Tambah / Edit Proyek** | `/government/projects/create`, `/government/projects/[id]/edit` | Form proyek: kode unik otomatis, kategori, wilayah, alamat + peta lokasi, kontrak, jadwal, foto sampul, dan dokumen pendukung.    |
+| **Detail Proyek**        | `/government/projects/[id]`                                     | Ringkasan proyek, perbandingan progres, linimasa, dokumen, serta pintasan ke anggaran & progres.                                  |
+| **Kelola Anggaran**      | `/government/projects/[id]/budget`                              | Pagu, kategori anggaran manual, pencatatan **pencairan termin** (realisasi otomatis), riwayat revisi, dan unggah dokumen RAB/DPA. |
+| **Update Progres**       | `/government/projects/[id]/progress`                            | Penambahan progres fisik bertahap (anti-penurunan) dengan foto dan dokumen lapangan.                                              |
+| **Rencana Proyek**       | `/government/planned`                                           | Daftar proyek tahap pra-konstruksi milik instansi.                                                                                |
+| **Laporan Warga**        | `/government/reports`, `/government/reports/[id]`               | Antrean laporan yang lolos moderasi, ubah status & prioritas, tanggapan resmi, dan unggah foto bukti penanganan.                  |
+| **Masukan Warga**        | `/government/feedbacks`                                         | Daftar masukan warga pada proyek instansi beserta form balasan.                                                                   |
+| **Profil Instansi**      | `/government/profile`                                           | Profil lengkap OPD (tingkat, wilayah kerja, pejabat/NIP, kontak, jam layanan) dan dokumen SK.                                     |
+
+### E. Panel Super Admin (`/admin/*`)
+
+| Halaman                 | Rute                                                         | Isi Halaman                                                                                                                                                                                           |
+| :---------------------- | :----------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Dashboard**           | `/admin/dashboard`                                           | KPI lintas Bali (instansi menunggu verifikasi, proyek berisiko, laporan menunggu moderasi, total pagu & serapan), grafik status & anggaran per wilayah, daftar perlu tindakan, dan aktivitas terbaru. |
+| **Verifikasi Instansi** | `/admin/agencies/verification`                               | Pengajuan instansi baru (`pending`) dengan pratinjau SK serta aksi **Verifikasi / Tolak**.                                                                                                            |
+| **Pemantauan Instansi** | `/admin/agencies`, `/admin/agencies/[id]`                    | Daftar instansi terdaftar beserta metrik kinerja (proyek, risiko, serapan, laporan), detail profil, petugas, dan aksi **Tangguhkan / Aktifkan Kembali**.                                              |
+| **Pengawasan Proyek**   | `/admin/oversight`                                           | Proyek beranomali se-Bali diurutkan berdasarkan risiko, filter indikator, dan panel **AI Risk Oversight**.                                                                                            |
+| **Semua Proyek**        | `/admin/projects`, `/admin/projects/[id]`                    | Daftar & detail seluruh proyek lintas instansi dalam mode **Read-Only**.                                                                                                                              |
+| **Moderasi Laporan**    | `/admin/reports`, `/admin/reports/[id]`                      | Moderasi laporan (**Setujui / Tandai / Sembunyikan**) dan penghapusan masukan tidak pantas.                                                                                                           |
+| **Kelola Berita**       | `/admin/news`, `/admin/news/create`, `/admin/news/[id]/edit` | Daftar artikel serta editor _Rich Markdown_ dengan unggah gambar dan pratinjau langsung.                                                                                                              |
+| **Pengguna**            | `/admin/users`, `/admin/users/[id]`                          | Monitoring akun warga & petugas: tangguhkan/aktifkan akun serta tetapkan/cabut peran petugas instansi.                                                                                                |
+| **Wilayah & Kategori**  | `/admin/regions`, `/admin/categories`                        | Master data hierarki wilayah Bali dan kategori proyek.                                                                                                                                                |
+| **Log Aktivitas**       | `/admin/activity-logs`                                       | Jejak audit seluruh tindakan pengguna dengan filter dan paginasi.                                                                                                                                     |
+| **Pengaturan Sistem**   | `/admin/settings`                                            | Pengaturan moderasi AI, mode pemeliharaan, notifikasi, dan batas unggah berkas.                                                                                                                       |
+
+---
+
+## 6. Panduan Alur Demo (_Userflow_) per Peran
 
 ### A. Alur Masyarakat Umum (_Public — Tanpa Login_)
 
@@ -85,7 +151,7 @@ Dewan Juri dapat langsung menguji ketiga peran terautentikasi hanya dalam **1 kl
 
 ---
 
-## 6. Teknologi yang Digunakan (_Tech Stack_)
+## 7. Teknologi yang Digunakan (_Tech Stack_)
 
 - **Framework & Bahasa:** Next.js (App Router, Server Components & Server Actions), React, TypeScript (`strict`)
 - **Styling & Sistem Desain Orisinal:** Tailwind CSS v4 (`@theme inline`), komponen primitif `shadcn/ui`, ikon `lucide-react`, animasi `motion`
@@ -100,7 +166,7 @@ Dewan Juri dapat langsung menguji ketiga peran terautentikasi hanya dalam **1 kl
 
 ---
 
-## 7. Kepatuhan Ketentuan Rulebook TECHCOMFEST 2027
+## 8. Kepatuhan Ketentuan Rulebook TECHCOMFEST 2027
 
 1. **Orisinalitas & Larangan Template (Bab G.1, G.3, G.5):** Seluruh antarmuka, arsitektur layanan, skema database, dan sistem visual SOROT dirancang serta dikembangkan secara orisinal menggunakan Next.js dan Tailwind CSS tanpa _website builder_ (Wix/WordPress) maupun _template_ siap pakai.
 2. **Keamanan Data & Pertanggungjawaban Penggunaan AI (Bab G.6):**
@@ -110,7 +176,7 @@ Dewan Juri dapat langsung menguji ketiga peran terautentikasi hanya dalam **1 kl
 
 ---
 
-## 8. Struktur Proyek & Menjalankan Secara Lokal (_Monorepo_)
+## 9. Struktur Proyek & Menjalankan Secara Lokal (_Monorepo_)
 
 Seluruh kode _frontend_, _server actions / API routes_, skema migrasi database, dan _seeder_ tergabung dalam satu repositori terpadu:
 
@@ -157,14 +223,13 @@ sorot/
 
 ---
 
-## 9. Tim Pengembang — TECHCOMFEST 2027
+## 10. Tim Pengembang — TECHCOMFEST 2027
 
-**Nama Tim:** `SAMSAM DEPAN KAMPUS`  
-**Instansi / Perguruan Tinggi:** `Primakara University`
+**Nama Tim:** `[Masukkan Nama Tim Anda]`  
+**Instansi / Perguruan Tinggi:** `[Masukkan Nama Kampus / Sekolah Anda]`
 
 | Nama Anggota | Peran dalam Tim                                | Tanggung Jawab Utama                                                                                                                                                                                   |
 | :----------- | :--------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Arya**     | **Full-Stack & Backend Engineer (Dev 1)**      | Arsitektur Database Supabase (Migrasi SQL `0001`–`0008`, Trigger & Kebijakan RLS/Storage), Pengembangan **Government Panel** (`/government/*`), serta **Super Admin Panel** (`/admin/*`).              |
 | **Sanjaya**  | **Frontend & Full-Stack Engineer (Dev 2)**     | Sistem Desain Editorial, **Public Website & Peta Interaktif 2 Mode** (`/`–`/news`), **Sistem Autentikasi** (`/login`–`/register/agency`), **User Panel** (`/user/*`), serta Integrasi Fitur AI Gemini. |
 | **Ryan**     | **Quality Assurance & Security Engineer (QA)** | Penyusunan Rencana Uji (`docs/qa-test-plan.md`), Pengujian End-to-End Lintas 4 Panel, Audit Keamanan Batas Peran & RLS, serta Verifikasi Responsivitas & Kelayakan Demo.                               |
-| .            |

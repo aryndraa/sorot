@@ -5,7 +5,7 @@ import { AgencyApplicationForm } from "@/components/auth/agency-application-form
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Ajukan Verifikasi Instansi — SOROT",
+  title: "Ajukan Verifikasi Instansi",
   description:
     "Formulir pengajuan verifikasi akun instansi pemerintah (OPD) di lingkungan Provinsi Bali.",
 };

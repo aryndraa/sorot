@@ -11,7 +11,7 @@ import { NewsExplorer } from "@/components/public/news/news-explorer";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Berita Pembangunan Bali — SOROT",
+  title: "Berita Pembangunan Bali",
   description:
     "Pusat informasi perkembangan proyek infrastruktur, konstruksi jalan dan jembatan, serta fasilitas publik di seluruh kabupaten/kota Provinsi Bali.",
 };

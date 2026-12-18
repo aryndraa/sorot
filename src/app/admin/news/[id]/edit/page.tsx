@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AdminNewsEditorForm } from "@/components/admin/news/admin-news-editor-form";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
@@ -7,6 +8,10 @@ import {
 } from "@/services/admin/admin-news.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Sunting Berita",
+};
 
 export default async function AdminNewsEditPage({
   params,

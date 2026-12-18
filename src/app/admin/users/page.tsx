@@ -1,8 +1,13 @@
+import type { Metadata } from "next";
 import { AdminUsersListView } from "@/components/admin/users/admin-users-list-view";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
 import { listUsers } from "@/services/admin/admin-users.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Kelola Pengguna",
+};
 
 export default async function AdminUsersPage() {
   let data: Awaited<ReturnType<typeof listUsers>> | null = null;

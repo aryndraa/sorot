@@ -6,7 +6,7 @@ import { GovernmentShell } from "@/components/government/government-shell";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Panel Instansi | SOROT Bali",
+  title: "Panel Instansi",
   description:
     "Panel manajemen proyek pembangunan daerah, serapan anggaran, dan tindak lanjut laporan masyarakat untuk instansi pemerintah Provinsi Bali.",
 };

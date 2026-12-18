@@ -6,7 +6,7 @@ import { UserDashboardView } from "@/components/user/user-dashboard-view";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Dashboard Warga — SOROT",
+  title: "Dashboard Warga",
   description:
     "Pantau ringkasan statistik laporan, status penanganan, dan aktivitas pelaporan warga di SOROT.",
 };

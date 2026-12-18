@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 
 export const metadata: Metadata = {
-  title: "Atur Ulang Kata Sandi",
+  title: "Atur Ulang Sandi",
   description: "Masukkan kata sandi baru untuk mengamankan akun SOROT Anda.",
 };
 

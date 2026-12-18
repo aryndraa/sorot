@@ -1,8 +1,13 @@
+import type { Metadata } from "next";
 import { AgenciesListView } from "@/components/admin/agencies/agencies-list-view";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
 import { listAgencies } from "@/services/admin/admin-agencies.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Pemantauan Instansi",
+};
 
 export default async function AdminAgenciesPage({
   searchParams,

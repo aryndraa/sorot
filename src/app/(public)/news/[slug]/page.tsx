@@ -18,12 +18,12 @@ export async function generateMetadata({ params }: NewsDetailPageProps): Promise
 
   if (!article) {
     return {
-      title: "Berita Tidak Ditemukan — SOROT",
+      title: "Berita Tidak Ditemukan",
     };
   }
 
   return {
-    title: `${article.title} — SOROT News`,
+    title: "Detail Berita",
     description: article.summary,
   };
 }

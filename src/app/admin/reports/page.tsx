@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ReportsModerationView } from "@/components/admin/reports/reports-moderation-view";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
 import {
@@ -6,6 +7,10 @@ import {
 } from "@/services/admin/admin-reports.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Moderasi Laporan",
+};
 
 export default async function AdminReportsPage({
   searchParams,

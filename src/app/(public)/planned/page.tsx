@@ -8,7 +8,7 @@ import { ProjectsErrorState } from "@/components/public/projects/projects-error-
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Rencana Proyek — SOROT",
+  title: "Rencana Proyek",
   description:
     "Daftar rencana proyek pembangunan infrastruktur publik di Provinsi Bali yang berada dalam tahap perencanaan.",
 };

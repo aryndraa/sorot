@@ -19,11 +19,16 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "SOROT — Platform Transparansi Pembangunan Bali",
-    template: "%s | SOROT Bali",
+    default: "Beranda — SOROT",
+    template: "%s — SOROT",
   },
   description:
     "Pantau progres fisik, realisasi anggaran, indikator risiko keterlambatan, serta sampaikan laporan pembangunan publik di seluruh Provinsi Bali.",
+  icons: {
+    icon: [{ url: "/assets/images/favicon-sorot.svg", type: "image/svg+xml" }],
+    shortcut: "/assets/images/favicon-sorot.svg",
+    apple: "/assets/images/favicon-sorot.svg",
+  },
 };
 
 export default function RootLayout({

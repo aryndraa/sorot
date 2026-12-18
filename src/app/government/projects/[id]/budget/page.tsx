@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ProjectBudgetForm } from "@/components/government/projects/project-budget-form";
 
 export const metadata: Metadata = {
-  title: "Perbarui Anggaran Proyek | SOROT Bali",
+  title: "Perbarui Anggaran Proyek",
 };
 
 export default async function GovernmentProjectBudgetPage({
