@@ -29,6 +29,24 @@ interface ReportProjectLocationMapProps {
   onPinPositionChange?: (next: ReportProblemCoordinates) => void;
   readOnly?: boolean;
   fitBothPins?: boolean;
+  allowMapClick?: boolean;
+}
+
+function isValidCoordinatePair(
+  coord: { latitude: number; longitude: number } | null | undefined
+): coord is { latitude: number; longitude: number } {
+  return Boolean(
+    coord &&
+      typeof coord.latitude === "number" &&
+      typeof coord.longitude === "number" &&
+      Number.isFinite(coord.latitude) &&
+      Number.isFinite(coord.longitude) &&
+      !(coord.latitude === 0 && coord.longitude === 0) &&
+      coord.latitude >= -90 &&
+      coord.latitude <= 90 &&
+      coord.longitude >= -180 &&
+      coord.longitude <= 180
+  );
 }
 
 function buildLockedPanBounds(
@@ -164,17 +182,11 @@ export function ReportProjectLocationMap({
   onPinPositionChange,
   readOnly = false,
   fitBothPins = false,
+  allowMapClick,
 }: ReportProjectLocationMapProps) {
-  const hasValidCenter = Boolean(
-    projectCenter &&
-      Number.isFinite(projectCenter.latitude) &&
-      Number.isFinite(projectCenter.longitude)
-  );
-  const hasValidPin = Boolean(
-    pinPosition &&
-      Number.isFinite(pinPosition.latitude) &&
-      Number.isFinite(pinPosition.longitude)
-  );
+  const hasValidCenter = isValidCoordinatePair(projectCenter);
+  const hasValidPin = isValidCoordinatePair(pinPosition);
+  const canClickMap = !readOnly && (allowMapClick ?? hasValidCenter);
   const lockBounds = readOnly && fitBothPins && (hasValidCenter || hasValidPin);
 
   const initialCenter: [number, number] =
@@ -210,7 +222,7 @@ export function ReportProjectLocationMap({
       />
 
       <MapClickPinHandler
-        enabled={!readOnly && hasValidCenter}
+        enabled={canClickMap}
         onSelectPoint={(latitude, longitude) =>
           onPinPositionChange?.({ latitude, longitude, isCustomPin: true })
         }

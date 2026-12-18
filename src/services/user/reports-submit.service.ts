@@ -71,6 +71,25 @@ export async function submitUserReportToSupabase(
       };
     }
 
+    const hasValidCoords =
+      typeof input.latitude === "number" &&
+      typeof input.longitude === "number" &&
+      Number.isFinite(input.latitude) &&
+      Number.isFinite(input.longitude) &&
+      !(input.latitude === 0 && input.longitude === 0) &&
+      input.latitude >= -90 &&
+      input.latitude <= 90 &&
+      input.longitude >= -180 &&
+      input.longitude <= 180;
+
+    if (!hasValidCoords) {
+      return {
+        ok: false,
+        errorMessage:
+          "Koordinat lokasi masalah belum valid. Pilih proyek dengan koordinat atau tentukan titik pada peta.",
+      };
+    }
+
     let uploadedPath: string | null = null;
 
     if (input.photoFile) {

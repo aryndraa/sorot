@@ -109,6 +109,8 @@ async function queryPublicProjectsListUncached(): Promise<PublicProjectSummary[]
       budget_ceiling,
       realization,
       end_date,
+      latitude,
+      longitude,
       is_planned,
       image_url,
       updated_at,
@@ -157,6 +159,13 @@ async function queryPublicProjectsListUncached(): Promise<PublicProjectSummary[]
         ? rawDesc.slice(0, MAX_LISTING_DESCRIPTION_LENGTH)
         : rawDesc;
 
+    const rawLat = row.latitude;
+    const rawLng = row.longitude;
+    const parsedLat =
+      rawLat !== null && rawLat !== undefined ? Number(rawLat) : Number.NaN;
+    const parsedLng =
+      rawLng !== null && rawLng !== undefined ? Number(rawLng) : Number.NaN;
+
     return {
       id: row.id,
       code: row.code,
@@ -171,8 +180,8 @@ async function queryPublicProjectsListUncached(): Promise<PublicProjectSummary[]
       contractor: "-",
       startDate: "",
       endDate: row.end_date,
-      latitude: 0,
-      longitude: 0,
+      latitude: Number.isFinite(parsedLat) ? parsedLat : Number.NaN,
+      longitude: Number.isFinite(parsedLng) ? parsedLng : Number.NaN,
       fundingSource: "-",
       description: compactDescription,
       imageUrl,
@@ -228,7 +237,7 @@ const fetchPublicProjectsListCached = unstable_cache(
     }
     return projects;
   },
-  ["public-projects-list-v2"],
+  ["public-projects-list-v3"],
   {
     revalidate: SOROT_CACHE_TTL.projectsSeconds,
     tags: [

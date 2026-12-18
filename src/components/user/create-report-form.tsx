@@ -87,7 +87,16 @@ const REPORT_ISSUE_CATEGORIES = [
 
 function hasValidProjectCoordinates(project: PublicProjectSummary | null): boolean {
   return Boolean(
-    project && Number.isFinite(project.latitude) && Number.isFinite(project.longitude)
+    project &&
+      typeof project.latitude === "number" &&
+      typeof project.longitude === "number" &&
+      Number.isFinite(project.latitude) &&
+      Number.isFinite(project.longitude) &&
+      !(project.latitude === 0 && project.longitude === 0) &&
+      project.latitude >= -90 &&
+      project.latitude <= 90 &&
+      project.longitude >= -180 &&
+      project.longitude <= 180
   );
 }
 
@@ -111,16 +120,6 @@ export function CreateReportForm({
           isCustomPin: false,
         }
       : null
-  );
-  const [latInput, setLatInput] = React.useState(() =>
-    lockedProject && hasValidProjectCoordinates(lockedProject)
-      ? lockedProject.latitude.toFixed(5)
-      : ""
-  );
-  const [lngInput, setLngInput] = React.useState(() =>
-    lockedProject && hasValidProjectCoordinates(lockedProject)
-      ? lockedProject.longitude.toFixed(5)
-      : ""
   );
   const [coordError, setCoordError] = React.useState<string | null>(null);
 
@@ -226,56 +225,9 @@ export function CreateReportForm({
     };
   }, [photo]);
 
-  const syncPinAndInputs = (nextPin: ReportProblemCoordinates | null) => {
+  const syncPin = (nextPin: ReportProblemCoordinates | null) => {
     setProblemPin(nextPin);
     setCoordError(null);
-    if (nextPin) {
-      setLatInput(nextPin.latitude.toFixed(5));
-      setLngInput(nextPin.longitude.toFixed(5));
-    } else {
-      setLatInput("");
-      setLngInput("");
-    }
-  };
-
-  const handleManualCoordChange = (field: "lat" | "lng", rawValue: string) => {
-    const nextLatStr = field === "lat" ? rawValue : latInput;
-    const nextLngStr = field === "lng" ? rawValue : lngInput;
-    if (field === "lat") setLatInput(rawValue);
-    else setLngInput(rawValue);
-
-    const trimmedLat = nextLatStr.trim();
-    const trimmedLng = nextLngStr.trim();
-    if (!trimmedLat && !trimmedLng) {
-      setCoordError(null);
-      return;
-    }
-
-    if (!trimmedLat || !trimmedLng) {
-      setCoordError(null);
-      return;
-    }
-
-    const parsedLat = Number(trimmedLat);
-    const parsedLng = Number(trimmedLng);
-    if (
-      !Number.isFinite(parsedLat) ||
-      !Number.isFinite(parsedLng) ||
-      parsedLat < -90 ||
-      parsedLat > 90 ||
-      parsedLng < -180 ||
-      parsedLng > 180
-    ) {
-      setCoordError("Koordinat tidak valid. Latitude harus -90 s.d. 90 dan Longitude -180 s.d. 180.");
-      return;
-    }
-
-    setCoordError(null);
-    setProblemPin({
-      latitude: parsedLat,
-      longitude: parsedLng,
-      isCustomPin: true,
-    });
   };
 
   const handleSelectProject = (project: PublicProjectSummary) => {
@@ -286,13 +238,13 @@ export function CreateReportForm({
     setHighlightedIndex(0);
 
     if (hasValidProjectCoordinates(project)) {
-      syncPinAndInputs({
+      syncPin({
         latitude: project.latitude,
         longitude: project.longitude,
         isCustomPin: false,
       });
     } else {
-      syncPinAndInputs(null);
+      syncPin(null);
     }
   };
 
@@ -300,14 +252,14 @@ export function CreateReportForm({
     if (lockedProject) return;
     setValue("projectId", "", { shouldValidate: true });
     setProjectSearch("");
-    syncPinAndInputs(null);
+    syncPin(null);
     setHighlightedIndex(0);
     setIsProjectDropdownOpen(true);
   };
 
   const handleResetPinToProject = () => {
     if (!selectedProject || !hasValidProjectCoordinates(selectedProject)) return;
-    syncPinAndInputs({
+    syncPin({
       latitude: selectedProject.latitude,
       longitude: selectedProject.longitude,
       isCustomPin: false,
@@ -382,44 +334,38 @@ export function CreateReportForm({
 
   const onSubmit = async (values: CreateReportInput) => {
     if (isSubmitting) return;
-    if (coordError) {
-      setSubmitError(coordError);
-      return;
-    }
     setSubmitError(null);
 
+    const hasValidPin = Boolean(
+      problemPin &&
+        Number.isFinite(problemPin.latitude) &&
+        Number.isFinite(problemPin.longitude) &&
+        !(problemPin.latitude === 0 && problemPin.longitude === 0)
+    );
+
+    if (!hasValidPin || !problemPin) {
+      const missingCoordMsg =
+        "Koordinat lokasi masalah belum tersedia. Pilih proyek dengan koordinat valid atau klik langsung pada peta untuk menentukan titik lokasi masalah.";
+      setCoordError(missingCoordMsg);
+      setSubmitError(missingCoordMsg);
+      return;
+    }
+
+    setCoordError(null);
     const effectiveProjectId = lockedProject ? lockedProject.id : values.projectId;
     const trimmedLocation = values.location.trim();
     const hasEmbeddedCoords = /(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/.test(trimmedLocation);
-    const parsedLat = Number(latInput.trim());
-    const parsedLng = Number(lngInput.trim());
-    const hasManualCoords =
-      latInput.trim().length > 0 &&
-      lngInput.trim().length > 0 &&
-      Number.isFinite(parsedLat) &&
-      Number.isFinite(parsedLng) &&
-      parsedLat >= -90 &&
-      parsedLat <= 90 &&
-      parsedLng >= -180 &&
-      parsedLng <= 180;
-    const activeCoords = hasManualCoords
-      ? { latitude: parsedLat, longitude: parsedLng }
-      : problemPin
-        ? { latitude: problemPin.latitude, longitude: problemPin.longitude }
-        : null;
-
-    const formattedLocation =
-      activeCoords && !hasEmbeddedCoords
-        ? `${trimmedLocation} (${activeCoords.latitude.toFixed(5)}, ${activeCoords.longitude.toFixed(5)})`
-        : trimmedLocation;
+    const formattedLocation = !hasEmbeddedCoords
+      ? `${trimmedLocation} (${problemPin.latitude.toFixed(5)}, ${problemPin.longitude.toFixed(5)})`
+      : trimmedLocation;
 
     const result = await submitUserReportToSupabase({
       projectId: effectiveProjectId,
       title: values.title,
       category: values.category,
       location: formattedLocation,
-      latitude: problemPin?.latitude ?? null,
-      longitude: problemPin?.longitude ?? null,
+      latitude: problemPin.latitude,
+      longitude: problemPin.longitude,
       description: values.description,
       photoFile: photo?.file ?? null,
     });
@@ -453,7 +399,7 @@ export function CreateReportForm({
     });
     setProjectSearch(lockedProject?.name ?? "");
     setIsProjectDropdownOpen(false);
-    syncPinAndInputs(
+    syncPin(
       lockedProject && hasValidProjectCoordinates(lockedProject)
         ? {
             latitude: lockedProject.latitude,
@@ -790,7 +736,8 @@ export function CreateReportForm({
                     : null
                 }
                 pinPosition={problemPin}
-                onPinPositionChange={syncPinAndInputs}
+                onPinPositionChange={syncPin}
+                allowMapClick={Boolean(selectedProject)}
               />
 
               {!selectedProject && (
@@ -802,51 +749,29 @@ export function CreateReportForm({
               )}
             </div>
 
-            {/* Coordinate Inputs (auto-filled on map click & editable manually) */}
-            <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label htmlFor="report-latitude" className="block text-xs font-bold text-foreground">
-                  Latitude (Lintang)
-                </label>
-                <Input
-                  id="report-latitude"
-                  type="text"
-                  inputMode="decimal"
-                  value={latInput}
-                  onChange={(e) => handleManualCoordChange("lat", e.target.value)}
-                  placeholder="Contoh: -8.67046"
-                  aria-invalid={Boolean(coordError)}
-                  className={cn(
-                    "font-mono text-xs tabular-nums",
-                    coordError && "border-destructive focus-visible:ring-destructive"
-                  )}
-                />
+            {selectedProject && !hasValidProjectCoordinates(selectedProject) && !problemPin && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-xs font-medium text-amber-900"
+              >
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                <span>
+                  Koordinat lokasi proyek ini belum tersedia di database. Klik langsung pada peta untuk menentukan titik lokasi masalah.
+                </span>
               </div>
+            )}
 
-              <div className="space-y-1.5">
-                <label htmlFor="report-longitude" className="block text-xs font-bold text-foreground">
-                  Longitude (Bujur)
-                </label>
-                <Input
-                  id="report-longitude"
-                  type="text"
-                  inputMode="decimal"
-                  value={lngInput}
-                  onChange={(e) => handleManualCoordChange("lng", e.target.value)}
-                  placeholder="Contoh: 115.21263"
-                  aria-invalid={Boolean(coordError)}
-                  className={cn(
-                    "font-mono text-xs tabular-nums",
-                    coordError && "border-destructive focus-visible:ring-destructive"
-                  )}
-                />
-              </div>
-            </div>
+            {problemPin && (
+              <p className="font-mono text-[11px] font-medium text-zinc-700 tabular-nums">
+                Titik koordinat terpilih: {problemPin.latitude.toFixed(5)}, {problemPin.longitude.toFixed(5)}
+              </p>
+            )}
+
             {coordError ? (
               <p className="text-xs font-medium text-destructive">{coordError}</p>
             ) : (
               <p className="text-[11px] text-muted-foreground">
-                Klik langsung pada peta untuk mengisi koordinat titik masalah secara otomatis, atau ketik manual.
+                Koordinat mengikuti proyek yang dipilih dan dapat disesuaikan dengan mengklik titik masalah langsung pada peta.
               </p>
             )}
 
