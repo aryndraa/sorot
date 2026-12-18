@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { BaliMapPreview } from "@/components/public/bali-map-preview";
 import { ClosingCtaSection } from "@/components/public/closing-cta-section";
 import { HeroSection } from "@/components/public/hero-section";
@@ -10,6 +11,10 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { fetchHomepageDataFromSupabase } from "@/services/public/homepage-supabase.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Beranda",
+};
 
 export default async function LandingPage() {
   const outcome = await fetchHomepageDataFromSupabase();

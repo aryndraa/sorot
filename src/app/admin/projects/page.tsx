@@ -1,8 +1,13 @@
+import type { Metadata } from "next";
 import { AdminProjectsListView } from "@/components/admin/projects/admin-projects-list-view";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
 import { listAllProjects } from "@/services/admin/admin-projects.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Semua Proyek",
+};
 
 export default async function AdminProjectsPage() {
   let data: Awaited<ReturnType<typeof listAllProjects>> | null = null;

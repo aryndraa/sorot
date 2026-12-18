@@ -11,7 +11,7 @@ import { UserReportsList } from "@/components/user/user-reports-list";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Laporan Saya — SOROT",
+  title: "Laporan Saya",
   description:
     "Daftar riwayat laporan kendala pembangunan warga beserta ringkasan status, pencarian, filter periode, dan pagination.",
 };

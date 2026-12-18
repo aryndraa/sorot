@@ -10,7 +10,7 @@ import { UserFeedbacksView } from "@/components/user/user-feedbacks-view";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Masukan Saya — SOROT",
+  title: "Masukan Saya",
   description:
     "Daftar masukan dan pertanyaan yang telah Anda kirim terkait proyek pembangunan Bali.",
 };

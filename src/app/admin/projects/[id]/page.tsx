@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AdminProjectDetailView } from "@/components/admin/projects/admin-project-detail-view";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
 import { getProjectOversightDetail } from "@/services/admin/admin-projects.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Detail Pengawasan Proyek",
+};
 
 export default async function AdminProjectDetailPage({
   params,

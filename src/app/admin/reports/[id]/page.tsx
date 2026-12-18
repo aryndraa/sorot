@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ReportModerationDetailView } from "@/components/admin/reports/report-moderation-detail-view";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
 import { getReportModerationDetail } from "@/services/admin/admin-reports.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Detail Moderasi Laporan",
+};
 
 export default async function AdminReportDetailPage({
   params,

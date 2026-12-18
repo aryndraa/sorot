@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AdminActivityLogsView } from "@/components/admin/activity-logs/admin-activity-logs-view";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
 import {
@@ -6,6 +7,10 @@ import {
 } from "@/services/admin/admin-activity.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Log Aktivitas",
+};
 
 export default async function AdminActivityLogsPage({
   searchParams,

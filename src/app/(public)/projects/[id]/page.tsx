@@ -25,13 +25,13 @@ export async function generateMetadata({ params }: ProjectDetailPageProps): Prom
     return {
       title:
         outcome.status === "not_found"
-          ? "Proyek Tidak Ditemukan — SOROT"
-          : "Detail Proyek — SOROT",
+          ? "Proyek Tidak Ditemukan"
+          : "Detail Proyek",
     };
   }
 
   return {
-    title: `${outcome.data.project.name} — SOROT`,
+    title: "Detail Proyek",
     description:
       outcome.data.project.description ||
       `Detail proyek ${outcome.data.project.code} di ${outcome.data.project.region}.`,

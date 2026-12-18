@@ -26,7 +26,10 @@
   fill: var(--splash-red);
 }
 
-.sorot-splash .word .red,
+.sorot-splash .word .red {
+  fill: var(--splash-red);
+}
+
 .sorot-splash .word .ink {
   fill: var(--foreground, #0d0d0f);
 }

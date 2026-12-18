@@ -1,8 +1,13 @@
+import type { Metadata } from "next";
 import { AgencyVerificationView } from "@/components/admin/agencies/agency-verification-view";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
 import { listAgencies } from "@/services/admin/admin-agencies.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Verifikasi Instansi Baru",
+};
 
 export default async function AdminAgencyVerificationPage() {
   let pendingAgencies: Awaited<ReturnType<typeof listAgencies>> | null = null;

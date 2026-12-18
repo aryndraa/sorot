@@ -11,7 +11,7 @@ import { ProjectsExplorer } from "@/components/public/projects/projects-explorer
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Proyek Publik — SOROT",
+  title: "Proyek Publik",
   description:
     "Telusuri dan pantau proyek pembangunan publik di Provinsi Bali lengkap dengan progres fisik, pagu anggaran, status, dan lokasi.",
 };

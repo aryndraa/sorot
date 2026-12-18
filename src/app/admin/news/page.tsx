@@ -1,8 +1,13 @@
+import type { Metadata } from "next";
 import { AdminNewsView } from "@/components/admin/news/admin-news-view";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
 import { listNews } from "@/services/admin/admin-news.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Kelola Berita",
+};
 
 export default async function AdminNewsPage() {
   let news: Awaited<ReturnType<typeof listNews>> | null = null;

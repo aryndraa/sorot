@@ -8,7 +8,7 @@ import type { PublicProjectSummary } from "@/types/project.types";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Buat Laporan — SOROT",
+  title: "Buat Laporan",
   description:
     "Kirim laporan kendala proyek pembangunan infrastruktur publik di Bali kepada instansi pelaksana.",
 };

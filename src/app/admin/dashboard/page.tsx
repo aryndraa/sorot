@@ -1,8 +1,13 @@
+import type { Metadata } from "next";
 import { AdminDashboardView } from "@/components/admin/dashboard/admin-dashboard-view";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
 import { getAdminDashboardData } from "@/services/admin/admin-dashboard.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Dashboard Admin",
+};
 
 export default async function AdminDashboardPage() {
   let data: Awaited<ReturnType<typeof getAdminDashboardData>> | null = null;

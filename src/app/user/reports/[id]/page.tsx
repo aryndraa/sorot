@@ -23,13 +23,13 @@ export async function generateMetadata({
     return {
       title:
         outcome.status === "not_found"
-          ? "Laporan Tidak Ditemukan — SOROT"
-          : "Detail Laporan — SOROT",
+          ? "Laporan Tidak Ditemukan"
+          : "Detail Laporan",
     };
   }
 
   return {
-    title: `${outcome.report.code}: ${outcome.report.title} — SOROT`,
+    title: "Detail Laporan",
     description: `Detail status penanganan dan tanggapan instansi untuk laporan ${outcome.report.code}.`,
   };
 }

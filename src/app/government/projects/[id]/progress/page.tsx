@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ProjectProgressForm } from "@/components/government/projects/project-progress-form";
 
 export const metadata: Metadata = {
-  title: "Perbarui Progres Proyek | SOROT Bali",
+  title: "Perbarui Progres Proyek",
 };
 
 export default async function GovernmentProjectProgressPage({

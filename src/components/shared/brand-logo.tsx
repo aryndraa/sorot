@@ -7,8 +7,8 @@ export type BrandSize = "sm" | "md" | "lg";
 interface BrandLogoProps {
   /**
    * Background tone where the brand lockup is placed:
-   * - "light": light background -> dark Bali icon + black "SOROT" + gray "Bali"
-   * - "dark": dark background -> light Bali icon + white "SOROT" + light gray "Bali"
+   * - "light": light background -> dark Bali icon + #e62e2d "SOROT" + gray "Bali"
+   * - "dark": dark background -> light Bali icon + #e62e2d "SOROT" + light gray "Bali"
    */
   tone?: BrandTone;
   size?: BrandSize;
@@ -67,9 +67,8 @@ export function BrandLogo({
       <span className="flex flex-col items-start text-left">
         <span
           className={cn(
-            "font-heading font-bold leading-none tracking-tight",
-            styles.wordmark,
-            isDarkBg ? "text-white" : "text-foreground"
+            "font-heading font-bold leading-none tracking-tight text-primary",
+            styles.wordmark
           )}
         >
           SOROT

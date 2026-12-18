@@ -7,7 +7,7 @@ import type { UserProfileSummary } from "@/types/report.types";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Profil Saya — SOROT",
+  title: "Profil Saya",
   description: "Kelola informasi pribadi dan keamanan akun warga Anda di platform SOROT.",
 };
 

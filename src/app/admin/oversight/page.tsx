@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { OversightView } from "@/components/admin/projects/oversight-view";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
 import { listAllProjects } from "@/services/admin/admin-projects.service";
 import { getAdminAiRiskOverview } from "@/services/admin/admin-ai-risk.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Pengawasan Proyek Berisiko",
+};
 
 export default async function AdminOversightPage() {
   let data: Awaited<ReturnType<typeof listAllProjects>> | null = null;

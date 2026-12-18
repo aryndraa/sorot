@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AdminUserDetailView } from "@/components/admin/users/admin-user-detail-view";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
@@ -5,6 +6,10 @@ import { getAdminContext } from "@/services/admin/admin-session.service";
 import { getUserDetail } from "@/services/admin/admin-users.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Detail Pengguna",
+};
 
 export default async function AdminUserDetailPage({
   params,

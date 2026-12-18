@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AgencyDetailView } from "@/components/admin/agencies/agency-detail-view";
 import { AdminErrorState } from "@/components/admin/admin-error-state";
 import { getAgencyDetail } from "@/services/admin/admin-agencies.service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Detail Instansi",
+};
 
 export default async function AdminAgencyDetailPage({
   params,
