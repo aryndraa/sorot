@@ -225,8 +225,8 @@ sorot/
 
 ## 10. Tim Pengembang — TECHCOMFEST 2027
 
-**Nama Tim:** `[Masukkan Nama Tim Anda]`  
-**Instansi / Perguruan Tinggi:** `[Masukkan Nama Kampus / Sekolah Anda]`
+**Nama Tim:** `SAMSAM DEPAN KAMPUS`  
+**Instansi / Perguruan Tinggi:** `Primakara University`
 
 | Nama Anggota | Peran dalam Tim                                | Tanggung Jawab Utama                                                                                                                                                                                   |
 | :----------- | :--------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
